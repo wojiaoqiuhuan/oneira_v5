@@ -65,6 +65,107 @@ async function inTransaction(work) {
 }
 // Goal progress is based on the actual received amount, never gross revenue.
 const reportRevenue = payload => Number(payload?.received ?? 0);
+// ---- 月度损益与工时工资（V5.3）----
+// 纯函数，不依赖数据库；单测直接抽取本段验证。
+const OVERTIME_RATE = 15; // 全职加班单价（元/时）
+const PARTTIME_RATE = 12.5; // 兼职时薪（元/时）
+const PL_COST_FIELDS = ['material_cost','packaging_cost','labor_social','dorm_fee','rent_commission','rent_fixed','marketing_fee','utilities_fee','office_fee','supplies_cost','storage_fee','payment_fee','other_fee','transport_fee','depreciation','non_operating_income','non_operating_expense','income_tax','vat'];
+const round2 = v => Math.round(Number(v || 0) * 100) / 100;
+// 每日工资：全职 日薪=月基数/应出勤天数，时薪=日薪/8，8小时内按时薪、超出按15元/时；兼职按12.5元/时；工时非法返回 null。
+function calcDailyWage(staff, hours) {
+  const h = Number(hours);
+  if (!Number.isFinite(h) || h < 0 || h > 24) return null;
+  const base = Number(staff?.monthly_base || 0);
+  const days = Number(staff?.workdays_per_month || 0);
+  if (!(base >= 0) || !(days > 0)) return null;
+  if (h === 0) return 0;
+  if (staff?.employment_type === 'part') return round2(h * PARTTIME_RATE);
+  const hourly = (base / days) / 8;
+  return round2(Math.min(h, 8) * hourly + Math.max(h - 8, 0) * OVERTIME_RATE);
+}
+// 损益表：收入取日报汇总，成本取月费用录入，人力取工时模块；全部金额保留 2 位小数。
+function buildPL(input = {}) {
+  const costs = input.costs || {};
+  const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const revenue = num(input.revenue);
+  const discounts = num(input.discounts);
+  const received = num(input.received);
+  const vat = num(input.vat);
+  const wasteByCat = { trial: num(input.wasteByCat?.trial), production: num(input.wasteByCat?.production), evening: num(input.wasteByCat?.evening), checkin: num(input.wasteByCat?.checkin), trialSale: num(input.wasteByCat?.trialSale) };
+  let wasteTotal = wasteByCat.trial + wasteByCat.production + wasteByCat.evening + wasteByCat.checkin + wasteByCat.trialSale;
+  if (wasteTotal === 0 && num(input.wasteAmountFallback) > 0) wasteTotal = num(input.wasteAmountFallback);
+  const materialCost = num(input.materialCost);
+  const packagingCost = num(input.packagingCost);
+  const afterTaxReceived = received - vat;
+  const preWasteIncome = revenue + wasteTotal;
+  const wasteMaterialTotal = preWasteIncome > 0 ? materialCost * wasteTotal / preWasteIncome : 0;
+  const wasteMaterialByCat = {};
+  for (const k of Object.keys(wasteByCat)) wasteMaterialByCat[k] = preWasteIncome > 0 ? wasteByCat[k] * materialCost / preWasteIncome : 0;
+  const normalMaterialCost = materialCost - wasteMaterialTotal;
+  const totalCost = materialCost + packagingCost;
+  const grossProfit = afterTaxReceived - totalCost;
+  const laborFront = num(input.laborFront);
+  const laborKitchen = num(input.laborKitchen);
+  const laborHq = num(input.laborHq);
+  const laborTotal = laborFront + laborKitchen + laborHq;
+  const salesExpenses = laborTotal + num(costs.labor_social) + num(costs.dorm_fee) + num(costs.rent_commission) + num(costs.rent_fixed) + num(costs.marketing_fee) + num(costs.utilities_fee) + num(costs.office_fee) + num(costs.supplies_cost) + num(costs.storage_fee) + num(costs.payment_fee) + num(costs.other_fee) + num(costs.transport_fee) + num(costs.depreciation);
+  const operatingProfit = grossProfit - salesExpenses;
+  const nonOperatingIncome = num(costs.non_operating_income);
+  const nonOperatingExpense = num(costs.non_operating_expense);
+  const totalProfit = operatingProfit + nonOperatingIncome - nonOperatingExpense;
+  const incomeTax = num(costs.income_tax);
+  const netFinance = totalProfit - incomeTax;
+  const netDividend = netFinance + num(costs.depreciation);
+  const r2obj = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, round2(v)]));
+  return {
+    revenue: round2(revenue), discounts: round2(discounts), received: round2(received), vat: round2(vat),
+    afterTaxReceived: round2(afterTaxReceived), preWasteIncome: round2(preWasteIncome),
+    wasteByCat: r2obj(wasteByCat), wasteTotal: round2(wasteTotal),
+    wasteMaterialByCat: r2obj(wasteMaterialByCat), wasteMaterialTotal: round2(wasteMaterialTotal),
+    materialCost: round2(materialCost), normalMaterialCost: round2(normalMaterialCost),
+    packagingCost: round2(packagingCost), totalCost: round2(totalCost), grossProfit: round2(grossProfit),
+    laborFront: round2(laborFront), laborKitchen: round2(laborKitchen), laborHq: round2(laborHq), laborTotal: round2(laborTotal),
+    costs: Object.fromEntries(PL_COST_FIELDS.map(f => [f, round2(num(costs[f]))])),
+    salesExpenses: round2(salesExpenses), operatingProfit: round2(operatingProfit),
+    nonOperatingIncome: round2(nonOperatingIncome), nonOperatingExpense: round2(nonOperatingExpense),
+    totalProfit: round2(totalProfit), incomeTax: round2(incomeTax),
+    netFinance: round2(netFinance), netDividend: round2(netDividend)
+  };
+}
+const PL_MONTH_RE = /^\d{4}-\d{2}$/;
+const validMonth = v => PL_MONTH_RE.test(String(v || '')) ? String(v) : null;
+const currentMonth = () => new Date().toISOString().slice(0, 7);
+const monthBounds = month => { const [y, m] = month.split('-').map(Number); const last = new Date(y, m, 0).getDate(); return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` }; };
+const validMoney = v => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : null; };
+// 月人力汇总：本店前厅/后厨按人按日自动算；总部按活跃门店数平摊。
+async function computeLaborMonth(storeId, month) {
+  const { from, to } = monthBounds(month);
+  const staffRows = await q("SELECT id,store_id,name,`group`,employment_type,monthly_base,workdays_per_month,position,enabled FROM staff WHERE enabled=1");
+  const hoursRows = await q("SELECT staff_id,DATE_FORMAT(work_date,'%Y-%m-%d') AS work_date,hours FROM work_hours WHERE work_date BETWEEN ? AND ?", [from, to]);
+  const hoursByStaff = new Map();
+  for (const h of hoursRows) { const list = hoursByStaff.get(Number(h.staff_id)) || []; list.push({ date: String(h.work_date).slice(0, 10), hours: Number(h.hours || 0) }); hoursByStaff.set(Number(h.staff_id), list); }
+  const storeCount = Number((await q("SELECT COUNT(*) AS count FROM stores WHERE status='active'"))[0]?.count || 0);
+  const perStaff = staffRows.map(s => {
+    const days = (hoursByStaff.get(Number(s.id)) || []).map(d => ({ date: d.date, hours: d.hours, wage: calcDailyWage(s, d.hours) }));
+    return { staffId: s.id, storeId: s.store_id, name: s.name, group: s.group, employmentType: s.employment_type, position: s.position, days, dayCount: days.length, monthTotal: round2(days.reduce((a, d) => a + Number(d.wage || 0), 0)) };
+  });
+  const hqStaff = perStaff.filter(x => x.storeId === null);
+  const hqTotal = round2(hqStaff.reduce((a, x) => a + x.monthTotal, 0));
+  if (storeId === null) {
+    return { staff: hqStaff, hqStaff, groupTotals: { front: 0, kitchen: 0, hq: hqTotal }, hqApportioned: 0, grandTotal: hqTotal, storeCount, staffCount: hqStaff.filter(x => x.dayCount > 0).length, dayCount: hqStaff.reduce((a, x) => a + x.dayCount, 0) };
+  }
+  const staff = perStaff.filter(x => Number(x.storeId) === Number(storeId));
+  const sumGroup = g => round2(staff.filter(x => x.group === g).reduce((a, x) => a + x.monthTotal, 0));
+  const front = sumGroup('front'), kitchen = sumGroup('kitchen');
+  const hqApportioned = storeCount > 0 ? round2(hqTotal / storeCount) : 0;
+  return { staff, hqStaff, groupTotals: { front, kitchen, hq: hqTotal }, hqApportioned, grandTotal: round2(front + kitchen + hqApportioned), storeCount, staffCount: staff.filter(x => x.dayCount > 0).length, dayCount: staff.reduce((a, x) => a + x.dayCount, 0) };
+}
+function plStoreScope(req, res, requested) {
+  if (req.user.role === 'store') return Number(req.user.storeId);
+  const id = Number(requested);
+  if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: '请选择门店' }); return null; }
+  return id;
+}
 const AUDIT_RETENTION_LIMIT = 5000;
 let auditWrites = 0;
 async function trimAuditLogs() {
@@ -120,6 +221,8 @@ async function migrateAndSeed() {
   if (!exceptionMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/008_operational_exceptions.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) await execSql(statement); await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['008_operational_exceptions']); }
   const [[weeklyReportMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['009_weekly_report_metrics']);
   if (!weeklyReportMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/009_weekly_report_metrics.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate column name/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['009_weekly_report_metrics']); }
+  const [[plLaborMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['010_pl_labor']);
+  if (!plLaborMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/010_pl_labor.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['010_pl_labor']); }
   await seedOrderingCatalog();
 }
 
@@ -137,7 +240,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.2.0-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.0-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 app.get('/api/sync/version', (_req, res) => res.json({ at: new Date().toISOString() }));
 app.get('/api/public/stores', async (_req, res) => res.json(await q("SELECT id,name FROM stores WHERE status='active' ORDER BY id")));
 app.post('/api/auth/store-login', async (req, res) => { const storeName = String(req.body.storeName || '').trim(); const name = String(req.body.name || '').trim().slice(0, 120); const code = String(req.body.code || '').trim(); if (!storeName || !code || !name) return res.status(400).json({ error: '请选择门店并填写本次提交姓名和门店口令' }); const rows = await q("SELECT s.id AS store_id,s.name AS store_name,u.id AS user_id FROM stores s LEFT JOIN users u ON u.store_id=s.id AND u.role='store' WHERE s.name=? AND s.login_code=? AND s.status='active' ORDER BY u.id LIMIT 1", [storeName, code]); if (!rows.length) return res.status(401).json({ error: '门店或口令错误' }); const identity = { id: rows[0].user_id || null, name, role: 'store', store_id: rows[0].store_id, store_name: rows[0].store_name }; const token = sign(identity); res.json({ token, user: { id: identity.id, name, role: 'store', storeId: identity.store_id, storeName: identity.store_name } }); });
@@ -240,6 +343,206 @@ app.get('/api/analytics', auth(['store','ops', 'admin']), async (req, res) => {
   for (const row of result.byStore) { const items=detailRows.filter(d=>Number(d.store_id||0)===Number(row.storeId)||d.store_name===row.storeName); for (const cfg of rankingConfigs) { const vals=items.map(d=>Number((d.payload||{})[cfg.source_key])).filter(Number.isFinite); row.metricValues[cfg.metric_key]=cfg.aggregation==='avg'?(vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0):vals.reduce((a,b)=>a+b,0); } }
   result.byStore.sort((a,b)=>Number(b.metricValues[metric]??metricValueForLegacy(b,metric))-Number(a.metricValues[metric]??metricValueForLegacy(a,metric)));
   res.json(result);
+});
+// ---- 损益与工时工资（V5.3）----
+app.get('/api/monthly-costs', auth(['store','ops','admin']), async (req, res) => {
+  const storeId = plStoreScope(req, res, req.query.storeId);
+  if (!storeId) return;
+  const month = validMonth(req.query.month) || currentMonth();
+  const row = (await q('SELECT * FROM monthly_costs WHERE store_id=? AND `month`=?', [storeId, month]))[0];
+  const costs = {};
+  for (const f of PL_COST_FIELDS) costs[f] = Number(row?.[f] || 0);
+  res.json({ storeId, month, costsEntered: !!row, costs });
+});
+app.put('/api/monthly-costs', auth(['ops','admin']), async (req, res) => {
+  const storeId = Number(req.body.storeId);
+  const month = validMonth(req.body.month);
+  if (!Number.isInteger(storeId) || storeId <= 0 || !month) return res.status(400).json({ error: '门店和月份必填，月份格式 YYYY-MM' });
+  const store = (await q("SELECT id FROM stores WHERE id=? AND status='active'", [storeId]))[0];
+  if (!store) return res.status(404).json({ error: '门店不存在或已停用' });
+  const costs = req.body.costs || {};
+  const values = {};
+  for (const f of PL_COST_FIELDS) { const v = validMoney(costs[f] ?? 0); if (v === null) return res.status(400).json({ error: '费用金额必须是非负数字' }); values[f] = v; }
+  await execSql(`INSERT INTO monthly_costs(store_id,\`month\`,${PL_COST_FIELDS.join(',')},created_by) VALUES(?,?,${PL_COST_FIELDS.map(() => '?').join(',')},?) ON DUPLICATE KEY UPDATE ${PL_COST_FIELDS.map(f => `${f}=VALUES(${f})`).join(',')},created_by=VALUES(created_by)`, [storeId, month, ...PL_COST_FIELDS.map(f => values[f]), req.user.id || null]);
+  await log(req, 'upsert', 'monthly_costs', `${storeId}:${month}`, { storeId, month });
+  changed();
+  res.json({ storeId, month, costsEntered: true, costs: values });
+});
+app.get('/api/staff', auth(['store','ops','admin']), async (req, res) => {
+  const base = "SELECT id,store_id,name,`group`,employment_type,monthly_base,workdays_per_month,position,enabled FROM staff";
+  let rows;
+  if (req.user.role === 'store') {
+    rows = await q(`${base} WHERE store_id=? ORDER BY enabled DESC,\`group\`,name`, [req.user.storeId]);
+  } else if (req.query.storeId === 'hq') {
+    rows = await q(`${base} WHERE store_id IS NULL ORDER BY enabled DESC,name`);
+  } else if (req.query.storeId && req.query.storeId !== 'all') {
+    const sid = Number(req.query.storeId);
+    if (!Number.isInteger(sid)) return res.status(400).json({ error: '门店参数不合法' });
+    rows = await q(`${base} WHERE store_id=? ORDER BY enabled DESC,\`group\`,name`, [sid]);
+  } else {
+    rows = await q(`${base} ORDER BY enabled DESC,store_id IS NULL,\`group\`,name`);
+  }
+  res.json(rows.map(r => ({ ...r, dailyWage: r.workdays_per_month ? round2(Number(r.monthly_base || 0) / Number(r.workdays_per_month)) : 0, hourlyWage: r.workdays_per_month ? round2(Number(r.monthly_base || 0) / Number(r.workdays_per_month) / 8) : 0 })));
+});
+app.post('/api/staff', auth(['admin']), async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  const group = req.body.group;
+  const employmentType = req.body.employmentType || 'full';
+  const monthlyBase = validMoney(req.body.monthlyBase);
+  const workdays = Number(req.body.workdaysPerMonth);
+  const position = String(req.body.position || '').trim().slice(0, 120);
+  const storeId = req.body.storeId === null || req.body.storeId === undefined || req.body.storeId === '' ? null : Number(req.body.storeId);
+  if (!name) return res.status(400).json({ error: '姓名必填' });
+  if (!['front','kitchen','hq'].includes(group)) return res.status(400).json({ error: '分组不合法' });
+  if (!['full','part'].includes(employmentType)) return res.status(400).json({ error: '用工类型不合法' });
+  if (monthlyBase === null) return res.status(400).json({ error: '月工资基数必须是非负数字' });
+  if (!Number.isInteger(workdays) || workdays < 1 || workdays > 31) return res.status(400).json({ error: '应出勤天数须为 1-31' });
+  if (storeId !== null && (!Number.isInteger(storeId) || storeId <= 0)) return res.status(400).json({ error: '门店不合法' });
+  if (group === 'hq' && storeId !== null) return res.status(400).json({ error: '总部员工不属于任何门店' });
+  if (group !== 'hq' && storeId === null) return res.status(400).json({ error: '门店员工必须选择门店' });
+  if (storeId !== null) { const st = (await q("SELECT id FROM stores WHERE id=? AND status='active'", [storeId]))[0]; if (!st) return res.status(404).json({ error: '门店不存在或已停用' }); }
+  try {
+    const r = await execSql('INSERT INTO staff(store_id,name,`group`,employment_type,monthly_base,workdays_per_month,position) VALUES(?,?,?,?,?,?)', [storeId, name, group, employmentType, monthlyBase, workdays, position]);
+    await log(req, 'create', 'staff', r.insertId, { storeId, name, group });
+    changed();
+    res.json((await q('SELECT * FROM staff WHERE id=?', [r.insertId]))[0]);
+  } catch (e) { if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: '该门店已有同名员工' }); throw e; }
+});
+app.patch('/api/staff/:id', auth(['admin']), async (req, res) => {
+  const row = (await q('SELECT * FROM staff WHERE id=?', [req.params.id]))[0];
+  if (!row) return res.status(404).json({ error: '员工不存在' });
+  const b = req.body;
+  const name = b.name === undefined ? null : String(b.name).trim();
+  if (name !== null && !name) return res.status(400).json({ error: '姓名不能为空' });
+  const group = b.group === undefined ? null : b.group;
+  if (group !== null && !['front','kitchen','hq'].includes(group)) return res.status(400).json({ error: '分组不合法' });
+  const employmentType = b.employmentType === undefined ? null : b.employmentType;
+  if (employmentType !== null && !['full','part'].includes(employmentType)) return res.status(400).json({ error: '用工类型不合法' });
+  const monthlyBase = b.monthlyBase === undefined ? null : validMoney(b.monthlyBase);
+  if (b.monthlyBase !== undefined && monthlyBase === null) return res.status(400).json({ error: '月工资基数必须是非负数字' });
+  const workdays = b.workdaysPerMonth === undefined ? null : Number(b.workdaysPerMonth);
+  if (workdays !== null && (!Number.isInteger(workdays) || workdays < 1 || workdays > 31)) return res.status(400).json({ error: '应出勤天数须为 1-31' });
+  const enabled = b.enabled === undefined ? null : (b.enabled ? 1 : 0);
+  const position = b.position === undefined ? null : String(b.position).trim().slice(0, 120);
+  const finalGroup = group ?? row.group;
+  if (row.store_id === null && finalGroup !== 'hq') return res.status(400).json({ error: '总部员工分组只能是总部' });
+  if (row.store_id !== null && finalGroup === 'hq') return res.status(400).json({ error: '门店员工分组不能改为总部' });
+  try {
+    await execSql('UPDATE staff SET name=COALESCE(?,name),`group`=COALESCE(?,`group`),employment_type=COALESCE(?,employment_type),monthly_base=COALESCE(?,monthly_base),workdays_per_month=COALESCE(?,workdays_per_month),position=COALESCE(?,position),enabled=COALESCE(?,enabled) WHERE id=?', [name, group, employmentType, monthlyBase, workdays, position, enabled, req.params.id]);
+  } catch (e) { if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: '该门店已有同名员工' }); throw e; }
+  await log(req, 'update', 'staff', req.params.id, b);
+  changed();
+  res.json((await q('SELECT * FROM staff WHERE id=?', [req.params.id]))[0]);
+});
+app.delete('/api/staff/:id', auth(['admin']), verifyActionPassword, async (req, res) => {
+  if (req.body.confirm !== 'DELETE') return res.status(400).json({ error: '需要二次确认' });
+  const row = (await q('SELECT * FROM staff WHERE id=?', [req.params.id]))[0];
+  if (!row) return res.status(404).json({ error: '员工不存在' });
+  const used = await q('SELECT COUNT(*) AS count FROM work_hours WHERE staff_id=?', [row.id]);
+  if (Number(used[0].count)) return res.status(409).json({ error: '该员工已有工时记录，请先停用而不要删除' });
+  await execSql('DELETE FROM staff WHERE id=?', [row.id]);
+  await log(req, 'delete', 'staff', row.id, { name: row.name });
+  changed();
+  res.json({ ok: true });
+});
+app.get('/api/work-hours', auth(['store','ops','admin']), async (req, res) => {
+  const date = String(req.query.date || '');
+  const month = validMonth(req.query.month);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) && !month) return res.status(400).json({ error: '请指定日期或月份' });
+  let staffScope = '1=1';
+  const params = [];
+  if (req.user.role === 'store') { staffScope = 's.store_id=?'; params.push(req.user.storeId); }
+  else if (req.query.storeId === 'hq') { staffScope = 's.store_id IS NULL'; }
+  else if (req.query.storeId && req.query.storeId !== 'all') {
+    const sid = Number(req.query.storeId);
+    if (!Number.isInteger(sid)) return res.status(400).json({ error: '门店参数不合法' });
+    staffScope = 's.store_id=?'; params.push(sid);
+  }
+  let dateScope = '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) { dateScope = ' AND w.work_date=?'; params.push(date); }
+  else { const { from, to } = monthBounds(month); dateScope = ' AND w.work_date BETWEEN ? AND ?'; params.push(from, to); }
+  const rows = await q(`SELECT w.id,w.staff_id,DATE_FORMAT(w.work_date,'%Y-%m-%d') AS work_date,w.hours,s.name,s.\`group\`,s.employment_type,s.store_id FROM work_hours w JOIN staff s ON s.id=w.staff_id WHERE ${staffScope}${dateScope} ORDER BY s.\`group\`,s.name,w.work_date`, params);
+  res.json(rows.map(r => ({ id: r.id, staffId: r.staff_id, date: String(r.work_date).slice(0, 10), hours: Number(r.hours || 0), name: r.name, group: r.group, employmentType: r.employment_type, storeId: r.store_id })));
+});
+app.put('/api/work-hours', auth(['store','ops','admin']), async (req, res) => {
+  const items = Array.isArray(req.body.items) ? req.body.items : [];
+  if (!items.length) return res.status(400).json({ error: '没有需要保存的工时' });
+  const normalized = [];
+  const seen = new Set();
+  for (const [i, it] of items.entries()) {
+    const staffId = Number(it.staffId);
+    const date = String(it.date || '');
+    const hours = Number(it.hours);
+    if (!Number.isInteger(staffId) || staffId <= 0) return res.status(400).json({ error: `第 ${i + 1} 行员工不合法` });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: `第 ${i + 1} 行日期不合法` });
+    if (!Number.isFinite(hours) || hours < 0 || hours > 24) return res.status(400).json({ error: `第 ${i + 1} 行工时须为 0-24 小时` });
+    const key = `${staffId}:${date}`;
+    if (seen.has(key)) return res.status(400).json({ error: `第 ${i + 1} 行工时重复` });
+    seen.add(key);
+    normalized.push({ staffId, date, hours });
+  }
+  const staffRows = await q(`SELECT id,store_id FROM staff WHERE id IN (${[...new Set(normalized.map(x => x.staffId))].map(() => '?').join(',')})`, [...new Set(normalized.map(x => x.staffId))]);
+  if (staffRows.length !== new Set(normalized.map(x => x.staffId)).size) return res.status(404).json({ error: '存在不存在的员工' });
+  if (req.user.role === 'store' && staffRows.some(r => Number(r.store_id) !== Number(req.user.storeId))) return res.status(403).json({ error: '只能录入本门店员工的工时' });
+  let saved = 0, deleted = 0;
+  await inTransaction(async ({ exec }) => {
+    for (const it of normalized) {
+      if (it.hours === 0) { const r = await exec('DELETE FROM work_hours WHERE staff_id=? AND work_date=?', [it.staffId, it.date]); deleted += r.affectedRows || 0; }
+      else { await exec('INSERT INTO work_hours(staff_id,work_date,hours) VALUES(?,?,?) ON DUPLICATE KEY UPDATE hours=VALUES(hours)', [it.staffId, it.date, it.hours]); saved++; }
+    }
+  });
+  await log(req, 'upsert', 'work_hours', 'batch', { count: normalized.length, saved, deleted });
+  changed();
+  res.json({ ok: true, saved, deleted });
+});
+app.get('/api/daily-wages', auth(['store','ops','admin']), async (req, res) => {
+  const month = validMonth(req.query.month) || currentMonth();
+  if (req.user.role === 'store') {
+    const labor = await computeLaborMonth(Number(req.user.storeId), month);
+    return res.json({ storeId: Number(req.user.storeId), month, ...labor });
+  }
+  if (req.query.storeId === 'hq') {
+    const labor = await computeLaborMonth(null, month);
+    return res.json({ storeId: 'hq', month, ...labor });
+  }
+  const storeId = plStoreScope(req, res, req.query.storeId);
+  if (!storeId) return;
+  const labor = await computeLaborMonth(storeId, month);
+  res.json({ storeId, month, ...labor });
+});
+app.get('/api/pl', auth(['store','ops','admin']), async (req, res) => {
+  const storeId = plStoreScope(req, res, req.query.storeId);
+  if (!storeId) return;
+  const month = validMonth(req.query.month) || currentMonth();
+  const { from, to } = monthBounds(month);
+  const totalRevenueSql = "COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.totalRevenue')) AS DECIMAL(14,4)),CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.revenue')) AS DECIMAL(14,4)),0)";
+  const receivedAmountSql = `COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.received')) AS DECIMAL(14,4)),${totalRevenueSql}-COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.discounts')) AS DECIMAL(14,4)),0),0)`;
+  const discountAmountSql = "COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.discounts')) AS DECIMAL(14,4)),0)";
+  const row = (await q(`SELECT
+    COALESCE(SUM(${totalRevenueSql}),0) AS revenue,
+    COALESCE(SUM(${receivedAmountSql}),0) AS received,
+    COALESCE(SUM(${discountAmountSql}),0) AS discounts,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.trialAmount')) AS DECIMAL(14,4))),0) AS waste_trial,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.productionWaste')) AS DECIMAL(14,4))),0) AS waste_production,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.eveningWaste')) AS DECIMAL(14,4))),0) AS waste_evening,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.checkinWaste')) AS DECIMAL(14,4))),0) AS waste_checkin,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.trialSaleWaste')) AS DECIMAL(14,4))),0) AS waste_trial_sale,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.wasteAmount')) AS DECIMAL(14,4))),0) AS waste_fallback,
+    COUNT(*) AS report_days
+    FROM daily_reports r WHERE r.store_id=? AND r.report_date BETWEEN ? AND ?`, [storeId, from, to]))[0];
+  const costsRow = (await q('SELECT * FROM monthly_costs WHERE store_id=? AND `month`=?', [storeId, month]))[0];
+  const costs = {};
+  for (const f of PL_COST_FIELDS) costs[f] = Number(costsRow?.[f] || 0);
+  const labor = await computeLaborMonth(storeId, month);
+  const pl = buildPL({
+    revenue: row.revenue, discounts: row.discounts, received: row.received, vat: costs.vat,
+    wasteByCat: { trial: row.waste_trial, production: row.waste_production, evening: row.waste_evening, checkin: row.waste_checkin, trialSale: row.waste_trial_sale },
+    wasteAmountFallback: row.waste_fallback,
+    materialCost: costs.material_cost, packagingCost: costs.packaging_cost,
+    laborFront: labor.groupTotals.front, laborKitchen: labor.groupTotals.kitchen, laborHq: labor.hqApportioned,
+    costs
+  });
+  res.json({ storeId, month, reportDays: Number(row.report_days || 0), costsEntered: !!costsRow, laborFrom: { staffCount: labor.staffCount, dayCount: labor.dayCount, storeCount: labor.storeCount, hqApportioned: labor.hqApportioned }, ...pl });
 });
 function metricValueForLegacy(row,metric){return metric==='orders'?Number(row.orders||0):metric==='wasteRate'?Number(row.wasteRate||0):metric==='members'?Number(row.members||0):Number(row.revenue||0)}
 function exceptionScope(req,res){const params=[];let where='1=1';if(req.user.role==='store'){where+=' AND e.store_id=?';params.push(req.user.storeId)}else if(req.query.storeId&&req.query.storeId!=='all'){where+=' AND e.store_id=?';params.push(Number(req.query.storeId))}if(/^\d{4}-\d{2}-\d{2}$/.test(req.query.from||'')){where+=' AND e.exception_date>=?';params.push(req.query.from)}if(/^\d{4}-\d{2}-\d{2}$/.test(req.query.to||'')){where+=' AND e.exception_date<=?';params.push(req.query.to)}return {where,params}}
