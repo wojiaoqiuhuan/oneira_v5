@@ -240,7 +240,31 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.1-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.2-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+/* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
+   免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
+const WX_CACHE = new Map();
+app.get('/api/weather', async (req, res) => {
+  const lat = Number(req.query.lat), lon = Number(req.query.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return res.status(400).json({ error: '经纬度参数无效' });
+  const city = String(req.query.city || '').slice(0, 40);
+  const key = lat + ',' + lon + (city ? ':' + city : '');
+  const cached = WX_CACHE.get(key);
+  if (cached && Date.now() - cached.at < 600000) return res.json(cached.data);
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&current=temperature_2m,weather_code&daily=weather_code&timezone=Asia%2FShanghai&forecast_days=7';
+    const r = await fetch(url, { signal: ctl.signal });
+    if (!r.ok) return res.status(502).json({ error: '天气服务暂不可用' });
+    const d = await r.json();
+    const out = { current: d.current || null, daily: d.daily || null };
+    if (!out.current && !out.daily) return res.status(502).json({ error: '天气服务暂不可用' });
+    WX_CACHE.set(key, { at: Date.now(), data: out });
+    res.json(out);
+  } catch { res.status(502).json({ error: '天气服务暂不可用' }); }
+  finally { clearTimeout(timer); }
+});
 app.get('/api/sync/version', (_req, res) => res.json({ at: new Date().toISOString() }));
 app.get('/api/public/stores', async (_req, res) => res.json(await q("SELECT id,name FROM stores WHERE status='active' ORDER BY id")));
 app.post('/api/auth/store-login', async (req, res) => { const storeName = String(req.body.storeName || '').trim(); const name = String(req.body.name || '').trim().slice(0, 120); const code = String(req.body.code || '').trim(); if (!storeName || !code || !name) return res.status(400).json({ error: '请选择门店并填写本次提交姓名和门店口令' }); const rows = await q("SELECT s.id AS store_id,s.name AS store_name,u.id AS user_id FROM stores s LEFT JOIN users u ON u.store_id=s.id AND u.role='store' WHERE s.name=? AND s.login_code=? AND s.status='active' ORDER BY u.id LIMIT 1", [storeName, code]); if (!rows.length) return res.status(401).json({ error: '门店或口令错误' }); const identity = { id: rows[0].user_id || null, name, role: 'store', store_id: rows[0].store_id, store_name: rows[0].store_name }; const token = sign(identity); res.json({ token, user: { id: identity.id, name, role: 'store', storeId: identity.store_id, storeName: identity.store_name } }); });

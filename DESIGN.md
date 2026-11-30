@@ -72,3 +72,16 @@ The mobile navigation uses an iOS-inspired floating dock: two labelled 54px acti
 ## Light material v4
 
 The recovered light theme now uses surface depth instead of bright outlines: warm-white planes, restrained inner highlights, and soft lower elevation. The mobile dock is viewport-bound with explicit width constraints and safe-area offsets; the sheet is height-capped and scroll-contained.
+
+## V5.3.2 设计规范摘要（v10 视觉方向，替代已废弃的 V5.4.0 马卡龙 Bento）
+
+- **底色与卡片**：底色 #f2f2f5；白卡 26px 圆角、顶部内高光；不要马卡龙彩色卡、不要彩色光斑、不要黑蓝色。
+- **阴影与描边**：卡片三层阴影（0 1px 2px + 0 10px 26px + 0 26px 56px）+ 1px 斜向渐变金属玻璃折射边（`linear-gradient(#fff,#fff) padding-box, gradient border-box`）；hero 卡用虹彩版描边；次要表面只弱一档阴影、不加渐变描边。
+- **天气**：不要大卡；总览顶栏日期边小 chip（跟随当前门店）+ 目标月历日期格右上角小天气符号（当天 + 未来 6 天）；走服务端 `/api/weather` 代理；门店坐标用前端 `STORES_GEO` 常量，奥莱店暂用西安数据并标注；无新数据库迁移。
+- **导航**：移动端悬浮底栏 5 项，中央 + 为 48×48px 圆钮、不凸出、20px 字、淡淡小投影；按角色分流（店长/管理员写日报、运营下发目标）。
+- **地图**：切页后 rAF + 120ms 懒初始化，每次切回 `invalidateSize()`，失败或容器高度 <50px 时内联 SVG 兜底（浅灰底、白主干道、黑水滴钉子，奥莱店无钉子）；容器底色 #eef0f3。
+- **优惠占比**：实时算 `优惠 ÷ 营业额`，不写死；优惠卡与环比对比区都显示。
+- **总览周期**：快捷 chips（今日/本周/本月/上月/自定义，选中=黑底白字 pill，默认本月），日期框只在自定义时展开；hero 标题随 chips 切换。
+- **手机端 390px**：hero 数字 ≤480px 时 34px；表格包 `.tableWrap` 横向滚动、min-width 560px；地图手机 300px；输入框 16px；可点目标 ≥44px；应用按钮手机端全宽 44px；日历格 390px 隐藏实收值、保留天气符号；safe-area。
+- **动效**：按压反馈在 pointer-down 瞬间给，只做 transform/opacity，120ms ease-out，`:active scale(.97)`；hover 只在细指针设备上；尊重 `prefers-reduced-motion`。
+- **真实数据原则**：能用真实数据的全部用真实数据；拿不到的要么不显示、要么明确标注“示例”，不编看着像真的数字。
