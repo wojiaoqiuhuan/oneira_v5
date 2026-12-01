@@ -575,7 +575,7 @@ async function loadAnalytics(){const from=state.analyticsFrom||monthStart(),to=s
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.16</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">正在加载门店…</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.17</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">正在加载门店…</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent='正在验证登录信息…'}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 function navItem(key,label,ico,show=true){return show?`<button class="${state.tab===key?'on':''}" onclick="tab('${key}')">${icon(ico)}${label}</button>`:''}
 window.openAIAnalysis=()=>{const job=state.aiAnalysis||{};modal(`<div class="sectionTitle"><div><h2>AI 经营分析</h2><span class="templateHint">关闭弹窗后仍会在后台运行，完成后可在分析页复制</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="form"><textarea class="input" id="aiPrompt" rows="3" placeholder="例如：重点找出营业额下降、损耗偏高和需要跟进的门店">请分析经营趋势、异常指标、门店差异和下一步行动建议。</textarea>${job.status==='running'?'<div class="aiProgress">分析任务正在后台运行，可关闭此弹窗。</div>':job.status==='done'?'<div class="aiAnswer">'+esc(job.content).replaceAll('\n','<br>')+'</div><button class="btn light small" onclick="copyAIResult()">一键复制分析</button>':job.status==='error'?'<div class="aiError">'+esc(job.error)+'</div>':''}<button class="btn orange" onclick="runAIAnalysis(this)" ${job.status==='running'?'disabled':''}>${job.status==='running'?'后台分析中…':'开始分析'}</button></div>`)};
@@ -969,9 +969,10 @@ async function loadLabor(){
   const sid=laborStoreId();
   if(sid===null){state.laborStaff=[];state.laborWages=null;return}
   const month=state.laborMonth||fmtDateLocal(new Date()).slice(0,7);
+  // V5.3.17 · 日工资只对运营/管理员开放：店长不请求 /daily-wages（服务端会 403），只取员工名单与工时
   const [staff,wages]=await Promise.all([
     api(`/staff?storeId=${encodeURIComponent(sid)}`),
-    api(`/daily-wages?storeId=${encodeURIComponent(sid)}&month=${month}`)
+    state.user.role==='store'?Promise.resolve(null):api(`/daily-wages?storeId=${encodeURIComponent(sid)}&month=${month}`)
   ]);
   state.laborStaff=staff;
   state.laborWages=wages;
@@ -999,17 +1000,18 @@ function labor(c){
   const u=state.user;
   const isStore=u.role==='store';
   const isAdmin=u.role==='admin';
+  const canWage=u.role==='ops'||u.role==='admin';
   const sid=laborStoreId();
   const month=state.laborMonth||fmtDateLocal(new Date()).slice(0,7);
   const storeName=sid==='hq'?'总部':((state.stores||[]).find(x=>Number(x.id)===Number(sid))?.name||u.storeName||'当前门店');
   const storeSelect=isStore?'':`<select class="input" onchange="setLaborStore(this.value)">${(state.stores||[]).filter(x=>x.status==='active').map(x=>`<option value="${x.id}" ${Number(sid)===Number(x.id)?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="hq" ${sid==='hq'?'selected':''}>总部</option></select>`;
-  const tab=state.laborTab||'staff';
-  c.innerHTML=`<section class="pageHead"><div><div class="eyebrow">LABOR · 工时与工资</div><h1>工时工资</h1><p>工资标准、每日工时与日工资自动测算；人力成本自动计入月度损益。</p></div></section>
+  const tab=canWage?(state.laborTab||'staff'):'hours';
+  c.innerHTML=`<section class="pageHead"><div><div class="eyebrow">LABOR · 工时与工资</div><h1>工时工资</h1><p>${canWage?'工资标准、每日工时与日工资自动测算；人力成本自动计入月度损益。':'每日工时录入；人力成本自动计入月度损益。'}</p></div></section>
   <section class="filters">${storeSelect}<div class="periodChips">${[['本月',0],['上月',-1]].map(([l,o])=>{const mv=monthStrOf(o);return `<button class="${month===mv?'on':''}" onclick="setLaborMonth('${mv}')">${l}</button>`}).join('')}</div><input class="input" type="month" value="${month}" onchange="setLaborMonth(this.value)"><span class="muted" style="align-self:center">${esc(storeName)}</span></section>
-  <div class="tabs"><button class="${tab==='staff'?'on':''}" onclick="setLaborTab('staff')">工资标准</button><button class="${tab==='hours'?'on':''}" onclick="setLaborTab('hours')">每日工时</button><button class="${tab==='wages'?'on':''}" onclick="setLaborTab('wages')">日工资</button></div>
-  ${tab==='staff'?laborStaffHtml(isAdmin):tab==='hours'?laborHoursHtml():laborWagesHtml()}`;
+  <div class="tabs">${canWage?`<button class="${tab==='staff'?'on':''}" onclick="setLaborTab('staff')">工资标准</button>`:''}<button class="${tab==='hours'?'on':''}" onclick="setLaborTab('hours')">每日工时</button>${canWage?`<button class="${tab==='wages'?'on':''}" onclick="setLaborTab('wages')">日工资</button>`:''}</div>
+  ${tab==='staff'?laborStaffHtml(canWage,isAdmin):tab==='hours'?laborHoursHtml():laborWagesHtml()}`;
 }
-function laborStaffHtml(isAdmin){
+function laborStaffHtml(canWage,isAdmin){
   const rows=state.laborStaff;
   if(rows===null)return `<section class="card"><div class="empty">加载中…</div></section>`;
   const groups=[['front','前厅'],['kitchen','后厨'],['hq','总部']];
@@ -1017,21 +1019,23 @@ function laborStaffHtml(isAdmin){
     const list=rows.filter(r=>r.group===g);
     if(!list.length)return '';
     const base=list.reduce((s,r)=>s+Number(r.monthly_base||0),0);
-    const head=`<tr class="laborGroupHead" onclick="toggleLaborGroup('staff-${g}',this)"><td colspan="${isAdmin?10:9}">${label} · ${list.length} 人 · 月基数合计 ${moneyPL(base)} <span class="tgl">▸</span></td></tr>`;
-    const body=list.map(r=>`<tr data-labor-group="staff-${g}" style="display:none"><td>${esc(r.name)}</td><td>${laborGroupName(r.group)}</td><td>${esc(r.position||'—')}</td><td>${laborTypeName(r.employment_type)}</td><td>${moneyPL(r.monthly_base)}</td><td>${r.workdays_per_month} 天</td><td>${moneyPL(r.dailyWage)}</td><td>${moneyPL(r.hourlyWage)}</td><td>${Number(r.enabled)?'<span class="pill">启用</span>':'<span class="pill red">停用</span>'}</td>${isAdmin?`<td><button class="btn light small" onclick="openStaffModal(${r.id})">编辑</button> <button class="btn light small" onclick="toggleStaff(${r.id},${Number(r.enabled)?0:1})">${Number(r.enabled)?'停用':'启用'}</button> <button class="btn light small" onclick="deleteStaff(${r.id})">删除</button></td>`:''}</tr>`).join('');
+    const head=`<tr class="laborGroupHead" onclick="toggleLaborGroup('staff-${g}',this)"><td colspan="${canWage?10:9}">${label} · ${list.length} 人 · 月基数合计 ${moneyPL(base)} <span class="tgl">▸</span></td></tr>`;
+    const body=list.map(r=>`<tr data-labor-group="staff-${g}" style="display:none"><td>${esc(r.name)}</td><td>${laborGroupName(r.group)}</td><td>${esc(r.position||'—')}</td><td>${laborTypeName(r.employment_type)}</td><td>${moneyPL(r.monthly_base)}</td><td>${r.workdays_per_month} 天</td><td>${moneyPL(r.dailyWage)}</td><td>${moneyPL(r.hourlyWage)}</td><td>${Number(r.enabled)?'<span class="pill">启用</span>':'<span class="pill red">停用</span>'}</td>${canWage?`<td><button class="btn light small" onclick="openStaffModal(${r.id})">编辑</button> <button class="btn light small" onclick="toggleStaff(${r.id},${Number(r.enabled)?0:1})">${Number(r.enabled)?'停用':'启用'}</button>${isAdmin?` <button class="btn light small" onclick="deleteStaff(${r.id})">删除</button>`:''}</td>`:''}</tr>`).join('');
     return head+body;
   }).join('');
-  return `<section class="card"><div class="sectionTitle"><div><h2>工资标准</h2><span class="muted">月工资基数与应出勤天数由管理员维护；日薪与时薪自动算出 · 自动算</span></div>${isAdmin?`<button class="btn light small" onclick="openStaffModal()">新增员工</button>`:''}</div>
-  ${rows.length?`<div class="tableWrap"><table class="table"><thead><tr><th>姓名</th><th>分组</th><th>职位</th><th>类型</th><th>月工资基数</th><th>应出勤天数</th><th>日薪</th><th>时薪</th><th>状态</th>${isAdmin?'<th>操作</th>':''}</tr></thead><tbody>${groupHtml}</tbody></table></div>`:'<div class="empty">暂无员工，请管理员新增</div>'}</section>`;
+  return `<section class="card"><div class="sectionTitle"><div><h2>工资标准</h2><span class="muted">月工资基数与应出勤天数由运营与管理员维护；日薪与时薪自动算出 · 自动算</span></div>${canWage?`<button class="btn light small" onclick="openStaffModal()">新增员工</button>`:''}</div>
+  ${rows.length?`<div class="tableWrap"><table class="table"><thead><tr><th>姓名</th><th>分组</th><th>职位</th><th>类型</th><th>月工资基数</th><th>应出勤天数</th><th>日薪</th><th>时薪</th><th>状态</th>${canWage?'<th>操作</th>':''}</tr></thead><tbody>${groupHtml}</tbody></table></div>`:'<div class="empty">暂无员工，请运营或管理员新增</div>'}</section>`;
 }
 function laborHoursHtml(){
   const date=state.laborDate||today();
+  const isStore=state.user.role==='store';
   const staff=(state.laborStaff||[]).filter(x=>Number(x.enabled));
   const hours=laborDraftHours();
   if(state.laborStaff===null)return `<section class="card"><div class="empty">加载中…</div></section>`;
   const groups=[['front','前场'],['kitchen','厨房'],['hq','总部']];
-  const totals=laborDayTotals();
-  const dayBoxes=groups.map(([g,label])=>{
+  // V5.3.17 · 每日工时页签不向店长显示任何工资金额：工资合计与当日工资列只对运营/管理员渲染
+  const totals=isStore?null:laborDayTotals();
+  const dayBoxes=isStore?'':groups.map(([g,label])=>{
     const list=staff.filter(x=>x.group===g);
     if(!list.length)return '';
     return `<div class="plMini"><label>${label}当日合计 · 自动算</label><b data-hours-total="${g}">${moneyPL(totals[g])}</b></div>`;
@@ -1039,9 +1043,10 @@ function laborHoursHtml(){
   const groupHtml=groups.map(([g,label])=>{
     const list=staff.filter(x=>x.group===g);
     if(!list.length)return '';
-    return `<h3 style="margin:16px 0 8px">${label} · ${list.length} 人 · 当日合计 <span data-hours-group-total="${g}">${moneyPL(totals[g])}</span></h3><div class="tableWrap"><table class="table"><thead><tr><th>姓名</th><th>职位</th><th>类型</th><th>工时（小时）</th><th>当日工资</th></tr></thead><tbody>${list.map(s=>{const h=hours[s.id]??'';const w=(h===''||h===null)?'—':moneyPL(calcWageFront(s,h));return `<tr><td>${esc(s.name)}</td><td>${esc(s.position||'—')}</td><td>${laborTypeName(s.employment_type)}</td><td><input class="input laborHours" type="number" min="0" max="24" step="0.5" data-staff-id="${s.id}" value="${h}" oninput="previewLaborWage(this)"></td><td data-wage-for="${s.id}">${w}</td></tr>`}).join('')}</tbody></table></div>`;
+    return `<h3 style="margin:16px 0 8px">${label} · ${list.length} 人${isStore?'':` · 当日合计 <span data-hours-group-total="${g}">${moneyPL(totals[g])}</span>`}</h3><div class="tableWrap"><table class="table"><thead><tr><th>姓名</th><th>职位</th><th>类型</th><th>工时（小时）</th>${isStore?'':'<th>当日工资</th>'}</tr></thead><tbody>${list.map(s=>{const h=hours[s.id]??'';const w=(h===''||h===null)?'—':moneyPL(calcWageFront(s,h));return `<tr><td>${esc(s.name)}</td><td>${esc(s.position||'—')}</td><td>${laborTypeName(s.employment_type)}</td><td><input class="input laborHours" type="number" min="0" max="24" step="0.5" data-staff-id="${s.id}" value="${h}" oninput="previewLaborWage(this)"></td>${isStore?'':`<td data-wage-for="${s.id}">${w}</td>`}</tr>`}).join('')}</tbody></table></div>`;
   }).join('');
-  return `<section class="card"><div class="sectionTitle"><div><h2>每日工时</h2><span class="muted">店长每天录入；0 表示当天无工时，保存后日工资自动算出</span></div><div class="headActions"><button class="btn orange small" onclick="fillAllLaborHours(8)">一键填 8 小时</button><button class="btn light small" onclick="fillAllLaborHours('')">清空</button><input class="input" type="date" value="${date}" style="max-width:180px" onchange="setLaborDate(this.value)"></div></div><div class="plSummary">${dayBoxes}<div class="plMini"><label>当日总计 · 自动算</label><b data-hours-total="all">${moneyPL(totals.all)}</b></div></div>${groupHtml||'<div class="empty">暂无启用员工</div>'}<div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end"><button class="btn orange" onclick="saveLaborHours(this)">保存当日工时</button></div></section>`;
+  const summary=isStore?'':`<div class="plSummary">${dayBoxes}<div class="plMini"><label>当日总计 · 自动算</label><b data-hours-total="all">${moneyPL(totals.all)}</b></div></div>`;
+  return `<section class="card"><div class="sectionTitle"><div><h2>每日工时</h2><span class="muted">店长每天录入；0 表示当天无工时，保存后日工资自动算出</span></div><div class="headActions"><button class="btn orange small" onclick="fillAllLaborHours(8)">一键填 8 小时</button><button class="btn light small" onclick="fillAllLaborHours('')">清空</button><input class="input" type="date" value="${date}" style="max-width:180px" onchange="setLaborDate(this.value)"></div></div>${summary}${groupHtml||'<div class="empty">暂无启用员工</div>'}<div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end"><button class="btn orange" onclick="saveLaborHours(this)">保存当日工时</button></div></section>`;
 }
 function laborDraftHours(){return state.laborDraftHours||state.laborHours||{}}
 function laborDayTotals(){
@@ -1137,7 +1142,7 @@ function laborWagesHtml(){
   ${staff.length?`<div style="margin-bottom:8px"><b>每人明细</b> <span class="tgl" onclick="toggleLaborGroup('grp-wages',this)">明细 ▸</span></div><div class="tableWrap"><table class="table"><thead><tr><th>姓名</th><th>分组</th><th>出勤天数</th><th>月工资合计</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">本月暂无工时记录</div>'}</section>`;
 }
 window.openStaffModal=id=>{
-  if(state.user.role!=='admin')return toast('仅管理员可维护工资标准');
+  if(state.user.role!=='ops'&&state.user.role!=='admin')return toast('仅运营与管理员可维护工资标准');
   const s=id?(state.laborStaff||[]).find(x=>Number(x.id)===Number(id)):null;
   const sid=laborStoreId();
   const storeName=sid==='hq'?'总部':((state.stores||[]).find(x=>Number(x.id)===Number(sid))?.name||'当前门店');

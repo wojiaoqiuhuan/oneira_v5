@@ -354,7 +354,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.16-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.17-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -566,9 +566,11 @@ app.get('/api/staff', auth(['store','ops','admin']), async (req, res) => {
   } else {
     rows = await q(`${base} ORDER BY enabled DESC,store_id IS NULL,\`group\`,name`);
   }
+  // V5.3.17 · 员工工资只对运营/管理员可见：店长只拿记工时需要的字段，不返回月工资基数/应出勤天数/日薪/时薪
+  if (req.user.role === 'store') return res.json(rows.map(r => ({ id: r.id, store_id: r.store_id, name: r.name, group: r.group, employment_type: r.employment_type, position: r.position, enabled: r.enabled })));
   res.json(rows.map(r => ({ ...r, dailyWage: r.workdays_per_month ? round2(Number(r.monthly_base || 0) / Number(r.workdays_per_month)) : 0, hourlyWage: r.workdays_per_month ? round2(Number(r.monthly_base || 0) / Number(r.workdays_per_month) / 8) : 0 })));
 });
-app.post('/api/staff', auth(['admin']), async (req, res) => {
+app.post('/api/staff', auth(['ops','admin']), async (req, res) => {
   const name = String(req.body.name || '').trim();
   const group = req.body.group;
   const employmentType = req.body.employmentType || 'full';
@@ -590,9 +592,9 @@ app.post('/api/staff', auth(['admin']), async (req, res) => {
     await log(req, 'create', 'staff', r.insertId, { storeId, name, group });
     changed();
     res.json((await q('SELECT * FROM staff WHERE id=?', [r.insertId]))[0]);
-  } catch (e) { if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: '该门店已有同名员工' }); throw e; }
+  } catch (e) { if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: '该门店已有同名员工' }); console.error('[staff-create]', e); return res.status(500).json({ error: '新增员工失败：' + (e.message || '服务器内部错误') }); }
 });
-app.patch('/api/staff/:id', auth(['admin']), async (req, res) => {
+app.patch('/api/staff/:id', auth(['ops','admin']), async (req, res) => {
   const row = (await q('SELECT * FROM staff WHERE id=?', [req.params.id]))[0];
   if (!row) return res.status(404).json({ error: '员工不存在' });
   const b = req.body;
@@ -613,7 +615,7 @@ app.patch('/api/staff/:id', auth(['admin']), async (req, res) => {
   if (row.store_id !== null && finalGroup === 'hq') return res.status(400).json({ error: '门店员工分组不能改为总部' });
   try {
     await execSql('UPDATE staff SET name=COALESCE(?,name),`group`=COALESCE(?,`group`),employment_type=COALESCE(?,employment_type),monthly_base=COALESCE(?,monthly_base),workdays_per_month=COALESCE(?,workdays_per_month),position=COALESCE(?,position),enabled=COALESCE(?,enabled) WHERE id=?', [name, group, employmentType, monthlyBase, workdays, position, enabled, req.params.id]);
-  } catch (e) { if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: '该门店已有同名员工' }); throw e; }
+  } catch (e) { if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: '该门店已有同名员工' }); console.error('[staff-update]', e); return res.status(500).json({ error: '保存员工失败：' + (e.message || '服务器内部错误') }); }
   await log(req, 'update', 'staff', req.params.id, b);
   changed();
   res.json((await q('SELECT * FROM staff WHERE id=?', [req.params.id]))[0]);
@@ -679,12 +681,8 @@ app.put('/api/work-hours', auth(['store','ops','admin']), async (req, res) => {
   changed();
   res.json({ ok: true, saved, deleted });
 });
-app.get('/api/daily-wages', auth(['store','ops','admin']), async (req, res) => {
+app.get('/api/daily-wages', auth(['ops','admin']), async (req, res) => { // V5.3.17 · 日工资含每人员工工资合计，只对运营/管理员开放
   const month = validMonth(req.query.month) || currentMonth();
-  if (req.user.role === 'store') {
-    const labor = await computeLaborMonth(Number(req.user.storeId), month);
-    return res.json({ storeId: Number(req.user.storeId), month, ...labor });
-  }
   if (req.query.storeId === 'hq') {
     const labor = await computeLaborMonth(null, month);
     return res.json({ storeId: 'hq', month, ...labor });
