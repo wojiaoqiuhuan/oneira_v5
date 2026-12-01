@@ -242,7 +242,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.5-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.7-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -722,6 +722,224 @@ app.put('/api/ordering/products/batch', auth(['store','ops','admin']), async (re
   res.json({ok:true,count:normalized.length,products:await q(`SELECT p.*,c.name AS category_name,c.category_code FROM ordering_products p LEFT JOIN ordering_categories c ON c.id=p.category_id WHERE p.store_id=? ORDER BY COALESCE(c.sort_order,999),p.sort_order,p.id`,[store.id])});
 });
 
+/* V5.3.7 · 每周报货表导入：解析店长填的每周报货表（Sheet1 格式）
+   表头行同时含“系统品项名称”和“销售单价”；日期行在表头上方（向上扫最多 5 行，取首个含日期的行；
+   实际表里表头在第 4 行、日期在第 2 行，中间隔着星期行，所以不能只看上一行）；日期列为单价列之后
+   表头为“数量”的列；产品行按名称匹配，汇总行（总计/差异/预估/西点金额/西点占比）即停。
+   纯函数，不依赖数据库；解析逻辑可离线抽取验证。 */
+const WEEKLY_ORDER_SUMMARY_LABELS = ['总计','差异','预估','西点金额','西点占比'];
+const normCell = v => String(v ?? '').replace(/\s+/g, '');
+function parseWeeklyCellDate(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (v instanceof Date && !isNaN(v)) return v.toISOString().slice(0,10);
+  if (typeof v === 'number' && Number.isFinite(v) && v > 30000 && v < 60000) return new Date(Math.round((v - 25569) * 86400 * 1000)).toISOString().slice(0,10);
+  const m = String(v).trim().match(/^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+  if (m) { const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])); if (!isNaN(d) && d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3])) return `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`; }
+  return null;
+}
+function parseWeeklyNumber(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'number') return v;
+  return Number(String(v).replace(/[,￥¥\s]/g, ''));
+}
+function parseWeeklyOrderWorkbook(wb) {
+  for (const sheetName of wb.SheetNames) {
+    const ws = wb.Sheets[sheetName];
+    const aoa = XLSX.utils.sheet_to_json(ws, {header:1, defval:'', raw:true});
+    if (!aoa.length) continue;
+    let headerRow = -1, nameCol = -1, priceCol = -1, catCol = -1;
+    for (let r = 0; r < aoa.length; r++) {
+      let n = -1, p = -1, c = -1;
+      for (let col = 0; col < aoa[r].length; col++) {
+        const t = normCell(aoa[r][col]);
+        if (t.includes('系统品项名称')) n = col;
+        if (t.includes('销售单价')) p = col;
+        if (t === '大类') c = col;
+      }
+      if (n >= 0 && p >= 0) { headerRow = r; nameCol = n; priceCol = p; catCol = c; break; }
+    }
+    if (headerRow < 0) continue;
+    const qtyCols = [];
+    for (let c = priceCol + 1; c < aoa[headerRow].length; c++) if (normCell(aoa[headerRow][c]) === '数量') qtyCols.push(c);
+    if (!qtyCols.length) continue;
+    if (qtyCols.length > 7) return {error:'日期列超过 7 天，请按每周一张表导入'};
+    let dates = null;
+    for (let r = headerRow - 1; r >= Math.max(0, headerRow - 5); r--) {
+      const ds = qtyCols.map(c => parseWeeklyCellDate(aoa[r][c]));
+      if (ds.some(d => d)) {
+        if (ds.some(d => !d)) return {error:`第 ${r + 1} 行日期不完整，请补全每天的日期`};
+        dates = ds; break;
+      }
+    }
+    if (!dates) return {error:'未找到日期行，请确认表头上方有日期（Excel 日期或 YYYY-MM-DD）'};
+    const products = [], errors = [];
+    let carryCat = '';
+    for (let r = headerRow + 1; r < aoa.length; r++) {
+      const row = aoa[r];
+      const priceLabel = String(row[priceCol] ?? '').trim();
+      if (WEEKLY_ORDER_SUMMARY_LABELS.includes(priceLabel)) break;
+      const name = String(row[nameCol] ?? '').trim();
+      if (!name) continue;
+      const catRaw = catCol >= 0 ? String(row[catCol] ?? '').trim() : '';
+      if (catRaw) carryCat = catRaw;
+      const price = parseWeeklyNumber(row[priceCol]);
+      if (price === null || !Number.isFinite(price) || price < 0) { errors.push({line:r + 1, message:`${name}：销售单价无效`}); continue; }
+      const quantities = [];
+      let bad = false;
+      for (const c of qtyCols) {
+        const qv = parseWeeklyNumber(row[c]);
+        if (qv === null) { quantities.push(0); continue; }
+        if (!Number.isFinite(qv) || qv < 0) { errors.push({line:r + 1, message:`${name}：数量必须是非负数字`}); bad = true; break; }
+        quantities.push(qv);
+      }
+      if (bad) continue;
+      products.push({line:r + 1, name, price, category:carryCat, quantities});
+    }
+    const seen = new Set(), deduped = [];
+    for (const p of products) {
+      const k = normCell(p.name).toLowerCase();
+      if (seen.has(k)) { errors.push({line:p.line, message:`${p.name}：在表中重复出现，只保留第一次出现`}); continue; }
+      seen.add(k); deduped.push(p);
+    }
+    if (!deduped.length) return {error:'未识别到产品行，请确认表格格式'};
+    return {sheet:sheetName, headerRow, dates, products:deduped, errors};
+  }
+  return {error:'未找到每周报货表（表头需同时含“系统品项名称”和“销售单价”）'};
+}
+/* V5.3.7 · 每周报货表导入：按名称匹配该店产品、同步价格、按日写入报货（草稿）。
+   预览只校验不写库；确认写入时一个事务内完成：新建分类/产品 → 更新价格 → 按日保存订单（用表里数量替换当日原有报货）。
+   注意与 PUT /api/ordering/orders/:date 的区别：PUT 会沿用已有订单行的旧价格快照，本导入按刚同步的新单价重算金额。 */
+app.post('/api/ordering/orders/import-weekly', auth(['store','ops','admin']), async (req,res) => {
+  const store = await requireOrderStore(req,res,req.body.storeId);
+  if (!store) return;
+  const encoded = String(req.body.fileBase64 || '').replace(/^data:.*?;base64,/, '');
+  if (!encoded) return res.status(400).json({error:'没有收到 Excel 文件'});
+  let wb;
+  try { wb = XLSX.read(Buffer.from(encoded,'base64'), {type:'buffer', cellDates:false}); }
+  catch (e) { return res.status(400).json({error:'Excel 无法读取，请使用 .xlsx 或 .xls 文件'}); }
+  const parsed = parseWeeklyOrderWorkbook(wb);
+  if (parsed.error) return res.status(400).json({error:parsed.error});
+  const {dates, products, errors} = parsed;
+  const categories = await q('SELECT id,name,category_code FROM ordering_categories WHERE store_id=?', [store.id]);
+  const catByName = new Map(categories.map(x => [normCell(x.name).toLowerCase(), x]));
+  const catById = new Map(categories.map(x => [Number(x.id), x]));
+  const existing = await q('SELECT * FROM ordering_products WHERE store_id=?', [store.id]);
+  const byName = new Map(), ambiguous = new Set();
+  for (const p of existing) {
+    const k = normCell(p.name).toLowerCase();
+    if (byName.has(k)) ambiguous.add(k); else byName.set(k, p);
+  }
+  const newCatNames = [];
+  const resolved = [];
+  for (const p of products) {
+    const k = normCell(p.name).toLowerCase();
+    if (ambiguous.has(k)) { errors.push({line:p.line, message:`${p.name}：门店内有多个同名产品，请先处理`}); continue; }
+    const old = byName.get(k);
+    if (old) {
+      resolved.push({...p, status:Number(old.unit_price) === Number(p.price) ? 'matched' : 'priceChanged', oldPrice:Number(old.unit_price), productId:old.id, categoryId:old.category_id, categoryName:(catById.get(Number(old.category_id))?.name) || '其他', reenabled:Number(old.enabled) === 0});
+    } else {
+      let categoryId = null, categoryName = p.category || '其他', willCreateCategory = false;
+      if (p.category) {
+        const c = catByName.get(normCell(p.category).toLowerCase());
+        if (c) { categoryId = c.id; categoryName = c.name; }
+        else { willCreateCategory = true; if (!newCatNames.includes(p.category)) newCatNames.push(p.category); }
+      }
+      resolved.push({...p, status:'created', oldPrice:null, productId:null, categoryId, categoryName, willCreateCategory, reenabled:false});
+    }
+  }
+  let autoN = 0;
+  const skuTaken = new Set(existing.map(x => String(x.sku || '').toLowerCase()));
+  for (const x of existing) { const m = String(x.sku || '').match(/^AUTO-(\d+)$/i); if (m) autoN = Math.max(autoN, Number(m[1])); }
+  for (const p of resolved) {
+    if (p.status !== 'created') continue;
+    let sku;
+    do { sku = 'AUTO-' + String(++autoN).padStart(3,'0'); } while (skuTaken.has(sku.toLowerCase()));
+    skuTaken.add(sku.toLowerCase());
+    p.newSku = sku;
+  }
+  const counts = {matched:0, created:0, priceChanged:0};
+  for (const p of resolved) counts[p.status === 'matched' ? 'matched' : p.status === 'created' ? 'created' : 'priceChanged']++;
+  const daily = dates.map((date, j) => {
+    let totalQty = 0, totalAmount = 0;
+    for (const p of resolved) { const qv = Number(p.quantities[j] || 0); if (qv > 0) { totalQty += qv; totalAmount += qv * Number(p.price); } }
+    return {date, totalQty, totalAmount:Math.round(totalAmount * 100) / 100, overwritten:false, overwrittenStatus:null};
+  });
+  const prior = await q(`SELECT order_date,status FROM daily_orders WHERE store_id=? AND order_date IN (${dates.map(() => '?').join(',')})`, [store.id, ...dates]);
+  for (const o of prior) {
+    const d = daily.find(x => x.date === String(o.order_date).slice(0,10));
+    if (d) { d.overwritten = true; d.overwrittenStatus = o.status; }
+  }
+  const payload = {ok:true, preview:req.body.preview === true, storeId:store.id, sheet:parsed.sheet, dates, rows:products.length, validCount:resolved.length, errors, counts,
+    products:resolved.map(p => ({line:p.line, name:p.name, price:p.price, oldPrice:p.oldPrice, category:p.categoryName, status:p.status, sku:p.newSku || undefined, reenabled:p.reenabled})),
+    daily, overwritten:daily.filter(d => d.overwritten).map(d => ({date:d.date, status:d.overwrittenStatus}))};
+  if (req.body.preview !== true) {
+    if (errors.length) return res.status(400).json({error:'报货表存在异常行，请修正后重新导入', ...payload});
+    try {
+      const result = await inTransaction(async ({q:tq, exec}) => {
+        const catIds = new Map([...catByName].map(([k, v]) => [k, Number(v.id)]));
+        let catCodeN = 0;
+        for (const c of categories) { const m = String(c.category_code || '').match(/^AUTO(\d+)$/i); if (m) catCodeN = Math.max(catCodeN, Number(m[1])); }
+        const catCodes = new Set(categories.map(x => String(x.category_code || '').toLowerCase()));
+        let catSort = Math.max(0, ...categories.map(x => Number(x.sort_order || 0)));
+        for (const name of newCatNames) {
+          let code;
+          do { code = 'AUTO' + (++catCodeN); } while (catCodes.has(code.toLowerCase()));
+          catCodes.add(code.toLowerCase());
+          catSort += 10;
+          const r = await exec('INSERT INTO ordering_categories(store_id,category_code,name,sort_order,enabled) VALUES(?,?,?,?,1)', [store.id, code, name, catSort]);
+          catIds.set(normCell(name).toLowerCase(), r.insertId);
+        }
+        const prodByKey = new Map();
+        let prodSort = Math.max(0, ...existing.map(x => Number(x.sort_order || 0)));
+        for (const p of resolved) {
+          if (p.status === 'created') {
+            const catId = p.category ? (catIds.get(normCell(p.category).toLowerCase()) ?? null) : null;
+            prodSort += 1;
+            const r = await exec('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order,enabled,note) VALUES(?,?,?,?,?,?,?,?,?)', [store.id, catId, p.newSku, p.name, '个', p.price, prodSort, 1, '']);
+            prodByKey.set(normCell(p.name).toLowerCase(), {id:r.insertId, sku:p.newSku, name:p.name, categoryName:p.categoryName, unit:'个', unitPrice:p.price, sortOrder:prodSort});
+          } else {
+            await exec('UPDATE ordering_products SET unit_price=?, enabled=1 WHERE id=?', [p.price, p.productId]);
+            const old = byName.get(normCell(p.name).toLowerCase());
+            prodByKey.set(normCell(p.name).toLowerCase(), {id:old.id, sku:old.sku, name:old.name, categoryName:p.categoryName, unit:old.unit, unitPrice:p.price, sortOrder:old.sort_order});
+          }
+        }
+        let daysWritten = 0;
+        for (let j = 0; j < dates.length; j++) {
+          const date = dates[j];
+          const items = [];
+          let totalQty = 0, totalAmount = 0;
+          for (const p of resolved) {
+            const qv = Number(p.quantities[j] || 0);
+            if (!(qv > 0)) continue;
+            const prod = prodByKey.get(normCell(p.name).toLowerCase());
+            const amount = Math.round(qv * Number(prod.unitPrice) * 100) / 100;
+            totalQty += qv; totalAmount += amount;
+            items.push([prod.id, prod.sku, prod.name, prod.categoryName, prod.unit, prod.unitPrice, qv, amount, prod.sortOrder]);
+          }
+          totalAmount = Math.round(totalAmount * 100) / 100;
+          const locked = (await tq('SELECT id,target_value FROM daily_orders WHERE store_id=? AND order_date=? FOR UPDATE', [store.id, date]))[0];
+          if (!locked && totalQty <= 0) continue;
+          let id;
+          if (locked) {
+            id = locked.id;
+            await exec("UPDATE daily_orders SET target_value=?,status='draft',total_quantity=?,total_amount=?,submitted_by=?,submitted_by_name=? WHERE id=?", [Number(locked.target_value || 0), totalQty, totalAmount, req.user.id || null, req.user.name, id]);
+            await exec('DELETE FROM daily_order_items WHERE order_id=?', [id]);
+          } else {
+            id = (await exec("INSERT INTO daily_orders(store_id,order_date,target_value,status,total_quantity,total_amount,created_by,submitted_by,submitted_by_name,submitted_at) VALUES(?,?,0,'draft',?,?,?,?,?,NULL)", [store.id, date, totalQty, totalAmount, req.user.id || null, req.user.id || null, req.user.name])).insertId;
+          }
+          for (const item of items) await exec('INSERT INTO daily_order_items(order_id,product_id,sku,product_name,category_name,unit,unit_price,quantity,amount,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?)', [id, ...item]);
+          daysWritten++;
+        }
+        await exec('INSERT INTO ordering_imports(store_id,source_name,row_count,summary,imported_by) VALUES(?,?,?,?,?)', [store.id, String(req.body.sourceName || '每周报货表'), resolved.length, JSON.stringify({...counts, dates, mode:'weekly'}), req.user.id || null]);
+        return {daysWritten};
+      });
+      try { await log(req,'import','daily_orders',store.id,{storeId:store.id,dates,...counts,daysWritten:result.daysWritten}); } catch (e) { console.error('weekly order import audit log failed', e); }
+      changed();
+      return res.json({...payload, preview:false, daysWritten:result.daysWritten});
+    } catch (e) { return res.status(400).json({error:e.code === 'ER_DUP_ENTRY' ? '产品或分类重复，未导入任何数据' : '报货表导入失败，未导入任何数据'}); }
+  }
+  res.json(payload);
+});
 app.post('/api/ordering/products/import-xlsx', auth(['store','ops','admin']), async (req,res) => {
   const store = await requireOrderStore(req,res,req.body.storeId);
   if (!store) return;
