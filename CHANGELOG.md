@@ -1,3 +1,12 @@
+## 2026-12-01 · 周期快捷选择推广到各日期选择 + 新增上周 V5.3.5
+
+- 总览周期 chips 增加“上周”（今日/本周/上周/本月/上月/自定义，共 6 个）：新增 lastWeekRangeOf（本周一减 7 天为上周一、加 6 天为上周日，用 weekRangeOf 动态算，不写死日期），applyOverviewPreset 增加 lastweek 分支，hero 文案“上周实收 · MM-DD 至 MM-DD”，总览打开时按 from/to 反推 preset 的逻辑同样能识别上周。
+- 经营分析 filters 增加同一套 6 个 chips（复用 .periodChips 样式，选中=黑底白字 pill）：点 chips 设置起止日期并触发 applyAnalytics()；点“自定义”只聚焦日期框、不刷新；当前 from/to 由 deriveOverviewPreset 反推 preset，默认 11 月整月识别为自定义（反推为上月时，只有用户点过“上月”chip 才高亮上月），不硬标成本月；切换门店/指标时 render 按 from/to 重新反推，preset 状态保持。
+- 月份选择框旁加“本月 / 上月”快捷 chips：月度损益（调现有 setPlMonth）、工时工资（调现有 setLaborMonth）、报货管理历史报货（调现有 loadOrderHistoryArchive），月份用 monthStrOf 动态算，当前月高亮。
+- 目标月历月份切换处加“回到本月”小按钮（已在本月时隐藏，点即回到当前月并重新加载）。
+- 明确不做：日报日期、出货日期、每日工时日期等单日选择框；周月复盘（已有周/月切换+周期导航）；目标下发弹窗月份框；反馈、稽核等其他日期框。
+- 保留 V5.3.0/V5.3.1/V5.3.2/V5.3.3/V5.3.4 全部功能与计算逻辑不变；无新增迁移；无新增依赖；无密钥入代码。
+
 ## 2026-12-01 · 底栏根因修复 + 指标卡层级 + 优惠占比 + 渠道卡片上移 V5.3.4
 
 - 手机端底栏图标巨大修复（根因已定位）：V5.3.3 修“中间按钮看不清”时加的 `.mobileNav .mnavBtn span{width:auto;height:auto;...}` 误伤图标 span——`icon()` 返回的是 `<span class="icon"><svg viewBox="0 0 24 24">…</svg></span>`，class 在 span 上不在 svg 上；该规则与 `.mobileNav button .icon{width:18px;height:18px}` 特异度同为 (0,2,1) 但文档顺序更晚，于是把图标 span 的尺寸也改成 auto，svg 的 `width:100%` 失去确定基准、退回 300×150 默认尺寸，flex/grid 再挤压成约 90px 巨图标，撑爆底栏后把中央 + 号挤到约 7px（手机浏览器在线上实测确认：4 图标约 80–95 CSS px、底栏约 418×128 CSS px）。修复：所有底栏标签放开规则改 `span:not(.icon)`（含旧两键块的同类规则）；图标用更高特异度规则 `.mobileNav .mnavBtn .icon{width:18px!important;height:18px!important;flex:0 0 auto}` 显式锁定 18px；网格中央轨道由 `auto` 改固定 `48px`，`.mnavPlus` 加 `min-width:48px`，底栏固定高度 64px。教训：以后凡是 `span` 通配规则必须写成 `span:not(.icon)`，图标尺寸须用更高特异度显式锁定。
