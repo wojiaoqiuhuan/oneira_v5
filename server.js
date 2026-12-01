@@ -70,6 +70,59 @@ const reportRevenue = payload => Number(payload?.received ?? 0);
 const OVERTIME_RATE = 15; // 全职加班单价（元/时）
 const PARTTIME_RATE = 12.5; // 兼职时薪（元/时）
 const PL_COST_FIELDS = ['material_cost','packaging_cost','labor_social','dorm_fee','rent_commission','rent_fixed','marketing_fee','utilities_fee','office_fee','supplies_cost','storage_fee','payment_fee','other_fee','transport_fee','depreciation','non_operating_income','non_operating_expense','income_tax','vat'];
+/* V5.3.13 · 费用中文名（与前端 PL_COST_META 一致，供费用导入按名匹配与模板生成） */
+const PL_COST_LABELS = {material_cost:'原料成本',packaging_cost:'包材成本',labor_social:'人力成本（社保、公积金等）',dorm_fee:'员工宿舍费',rent_commission:'提成租金',rent_fixed:'固定租金、物业费',marketing_fee:'推广费',utilities_fee:'水电费',office_fee:'办公费用',supplies_cost:'物料成本',storage_fee:'仓储费',payment_fee:'收款手续费',other_fee:'其他费用',transport_fee:'运输费',depreciation:'折旧摊销费',vat:'增值税',non_operating_income:'营业外收入',non_operating_expense:'营业外支出',income_tax:'所得税费用'};
+const PL_COST_LABEL_TO_FIELD = Object.fromEntries(Object.entries(PL_COST_LABELS).map(([f, label]) => [label.replace(/\s+/g, ''), f]));
+/* V5.3.13 · 费用导入解析（纯函数）：表格两列 费用项目/金额，按中文名精确匹配（去空格）；返回 {items:[{field,label,value,line}], unknown:[{line,label,raw}], invalid:[{line,label,raw,reason}]}；同名重复行以后者为准 */
+function parseCostImportRows(aoa) {
+  const norm = v => String(v ?? '').replace(/\s+/g, '');
+  const parseAmt = v => {
+    if (v === null || v === undefined || String(v).trim() === '') return null;
+    const n = Number(String(v).replace(/[,￥¥\s]/g, ''));
+    return Number.isFinite(n) ? n : null;
+  };
+  let headerRow = -1, labelCol = -1, amountCol = -1;
+  for (let r = 0; r < (aoa || []).length; r++) {
+    const row = aoa[r] || [];
+    for (let c = 0; c < row.length; c++) if (norm(row[c]) === '费用项目') { headerRow = r; labelCol = c; break; }
+    if (headerRow >= 0) break;
+  }
+  if (headerRow < 0) return { items: [], unknown: [], invalid: [], error: '未找到“费用项目”列' };
+  const header = aoa[headerRow] || [];
+  for (let c = 0; c < header.length; c++) if (['金额', '金额（元）', '金额(元）', '金额(元)', '金额元'].includes(norm(header[c]))) { amountCol = c; break; }
+  if (amountCol < 0) amountCol = labelCol + 1;
+  const byField = new Map(), unknown = [], invalid = [];
+  for (let r = headerRow + 1; r < aoa.length; r++) {
+    const row = aoa[r] || [];
+    const label = String(row[labelCol] ?? '').trim();
+    const raw = row[amountCol];
+    if (!label && (raw === '' || raw === null || raw === undefined)) continue;
+    if (!label) { unknown.push({ line: r + 1, label: '', raw: String(raw ?? '') }); continue; }
+    const field = PL_COST_LABEL_TO_FIELD[norm(label)];
+    if (!field) { unknown.push({ line: r + 1, label, raw: String(raw ?? '') }); continue; }
+    const v = parseAmt(raw);
+    if (v === null || v < 0) { invalid.push({ line: r + 1, label, raw: String(raw ?? ''), reason: v === null ? '金额不是数字' : '金额不能为负' }); continue; }
+    byField.set(field, { field, label: PL_COST_LABELS[field], value: v, line: r + 1 });
+  }
+  return { items: [...byField.values()], unknown, invalid };
+}
+/* V5.3.13 · 费用导入合并（纯函数）：未列出的项保持原值，绝不置零 */
+function mergeCostImport(current, items) {
+  const next = {};
+  for (const f of PL_COST_FIELDS) next[f] = Number(current?.[f] || 0);
+  for (const it of items || []) if (PL_COST_FIELDS.includes(it.field)) next[it.field] = Number(it.value) || 0;
+  return next;
+}
+/* V5.3.13 · 费用模板（纯函数）：返回 XLSX workbook；19 项两列，金额预填当前值 */
+function buildCostTemplateWorkbook(costs) {
+  const rows = [['费用项目', '金额（元）']];
+  for (const f of PL_COST_FIELDS) rows.push([PL_COST_LABELS[f], Number(costs?.[f] || 0)]);
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{ wch: 28 }, { wch: 16 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '本月费用');
+  return wb;
+}
 const round2 = v => Math.round(Number(v || 0) * 100) / 100;
 // 每日工资：全职 日薪=月基数/应出勤天数，时薪=日薪/8，8小时内按时薪、超出按15元/时；兼职按12.5元/时；工时非法返回 null。
 function calcDailyWage(staff, hours) {
@@ -131,6 +184,61 @@ function buildPL(input = {}) {
     totalProfit: round2(totalProfit), incomeTax: round2(incomeTax),
     netFinance: round2(netFinance), netDividend: round2(netDividend)
   };
+}
+/* V5.3.13 · 损益表导出行（纯函数）：与前端 plSection 同样的顺序与项目名；金额保留 2 位小数 */
+function plCsvRows(p) {
+  const c = p.costs || {}, w = p.wasteByCat || {}, wm = p.wasteMaterialByCat || {};
+  const m2 = v => (Math.round(Number(v || 0) * 100) / 100).toFixed(2);
+  return [
+    ['营业额流水', m2(p.revenue)],
+    ['优惠组成（财务）', m2(-Number(p.discounts || 0))],
+    ['实收金额（财务）', m2(p.received)],
+    ['增值税', m2(p.vat)],
+    ['税后实收', m2(p.afterTaxReceived)],
+    ['折前及报废前收入', m2(p.preWasteIncome)],
+    ['报废', m2(p.wasteTotal)],
+    ['其中：试吃报废', m2(w.trial)],
+    ['生产报废', m2(w.production)],
+    ['晚间报废', m2(w.evening)],
+    ['打卡及其他报废', m2(w.checkin)],
+    ['试卖报废', m2(w.trialSale)],
+    ['综合总成本', m2(p.totalCost)],
+    ['包材成本', m2(p.packagingCost)],
+    ['原料总成本', m2(p.materialCost)],
+    ['其中：正常售卖食材成本', m2(p.normalMaterialCost)],
+    ['报废食材成本', m2(p.wasteMaterialTotal)],
+    ['其中：试吃报废食材成本', m2(wm.trial)],
+    ['生产报废食材成本', m2(wm.production)],
+    ['晚间报废食材成本', m2(wm.evening)],
+    ['打卡及其他报废食材成本', m2(wm.checkin)],
+    ['试卖报废食材成本', m2(wm.trialSale)],
+    ['营业毛利', m2(p.grossProfit)],
+    ['减：销售费用', m2(p.salesExpenses)],
+    ['人力成本（人员工资）', m2(p.laborTotal)],
+    ['其中：前厅工资', m2(p.laborFront)],
+    ['后厨工资', m2(p.laborKitchen)],
+    ['总部工资（按活跃门店平摊）', m2(p.laborHq)],
+    ['人力成本（社保、公积金等）', m2(c.labor_social)],
+    ['人力成本（员工宿舍费）', m2(c.dorm_fee)],
+    ['提成租金', m2(c.rent_commission)],
+    ['固定租金、物业费', m2(c.rent_fixed)],
+    ['推广费', m2(c.marketing_fee)],
+    ['水电费', m2(c.utilities_fee)],
+    ['办公费用', m2(c.office_fee)],
+    ['物料成本', m2(c.supplies_cost)],
+    ['仓储费', m2(c.storage_fee)],
+    ['其他费用-收款手续费', m2(c.payment_fee)],
+    ['其他费用', m2(c.other_fee)],
+    ['运输费', m2(c.transport_fee)],
+    ['折旧摊销费', m2(c.depreciation)],
+    ['营业利润', m2(p.operatingProfit)],
+    ['加：营业外收入', m2(c.non_operating_income)],
+    ['减：营业外支出', m2(c.non_operating_expense)],
+    ['利润总额', m2(p.totalProfit)],
+    ['减：所得税费用', m2(c.income_tax)],
+    ['净利润-财务口径（含折摊）', m2(p.netFinance)],
+    ['净利润-分红口径（不含折摊）', m2(p.netDividend)],
+  ];
 }
 const PL_MONTH_RE = /^\d{4}-\d{2}$/;
 const validMonth = v => PL_MONTH_RE.test(String(v || '')) ? String(v) : null;
@@ -244,7 +352,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.12-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.13-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -394,6 +502,10 @@ app.get('/api/monthly-costs', auth(['store','ops','admin']), async (req, res) =>
   for (const f of PL_COST_FIELDS) costs[f] = Number(row?.[f] || 0);
   res.json({ storeId, month, costsEntered: !!row, costs });
 });
+/* V5.3.13 · 月费用 upsert（PUT 与费用导入共用同一条写入 SQL） */
+async function upsertMonthlyCosts(storeId, month, values, userId) {
+  await execSql(`INSERT INTO monthly_costs(store_id,\`month\`,${PL_COST_FIELDS.join(',')},created_by) VALUES(?,?,${PL_COST_FIELDS.map(() => '?').join(',')},?) ON DUPLICATE KEY UPDATE ${PL_COST_FIELDS.map(f => `${f}=VALUES(${f})`).join(',')},created_by=VALUES(created_by)`, [storeId, month, ...PL_COST_FIELDS.map(f => values[f]), userId || null]);
+}
 app.put('/api/monthly-costs', auth(['ops','admin']), async (req, res) => {
   const storeId = Number(req.body.storeId);
   const month = validMonth(req.body.month);
@@ -403,10 +515,40 @@ app.put('/api/monthly-costs', auth(['ops','admin']), async (req, res) => {
   const costs = req.body.costs || {};
   const values = {};
   for (const f of PL_COST_FIELDS) { const v = validMoney(costs[f] ?? 0); if (v === null) return res.status(400).json({ error: '费用金额必须是非负数字' }); values[f] = v; }
-  await execSql(`INSERT INTO monthly_costs(store_id,\`month\`,${PL_COST_FIELDS.join(',')},created_by) VALUES(?,?,${PL_COST_FIELDS.map(() => '?').join(',')},?) ON DUPLICATE KEY UPDATE ${PL_COST_FIELDS.map(f => `${f}=VALUES(${f})`).join(',')},created_by=VALUES(created_by)`, [storeId, month, ...PL_COST_FIELDS.map(f => values[f]), req.user.id || null]);
+  await upsertMonthlyCosts(storeId, month, values, req.user.id || null);
   await log(req, 'upsert', 'monthly_costs', `${storeId}:${month}`, { storeId, month });
   changed();
   res.json({ storeId, month, costsEntered: true, costs: values });
+});
+/* V5.3.13 · 费用导入：表格两列 费用项目/金额，按中文名匹配；preview 只校验不写库；确认写入时未列出的项保持原值，绝不置零 */
+app.post('/api/monthly-costs/import', auth(['ops','admin']), async (req, res) => {
+  const storeId = Number(req.body.storeId);
+  const month = validMonth(req.body.month);
+  if (!Number.isInteger(storeId) || storeId <= 0 || !month) return res.status(400).json({ error: '门店和月份必填，月份格式 YYYY-MM' });
+  const store = (await q("SELECT id FROM stores WHERE id=? AND status='active'", [storeId]))[0];
+  if (!store) return res.status(404).json({ error: '门店不存在或已停用' });
+  const encoded = String(req.body.fileBase64 || '').replace(/^data:.*?;base64,/, '');
+  if (!encoded) return res.status(400).json({ error: '没有收到 Excel 文件' });
+  let wb;
+  try { wb = XLSX.read(Buffer.from(encoded,'base64'), {type:'buffer', cellDates:false}); }
+  catch (e) { return res.status(400).json({ error: 'Excel 无法读取，请使用 .xlsx 或 .xls 文件' }); }
+  const first = wb.SheetNames[0];
+  if (!first) return res.status(400).json({ error: 'Excel 没有工作表' });
+  const aoa = XLSX.utils.sheet_to_json(wb.Sheets[first], {header:1, defval:'', raw:false});
+  const parsed = parseCostImportRows(aoa);
+  if (parsed.error) return res.status(400).json({ error: parsed.error });
+  if (!parsed.items.length && !parsed.unknown.length && !parsed.invalid.length) return res.status(400).json({ error: '未找到费用项目行，请确认表格有“费用项目”和“金额”两列' });
+  const row = (await q('SELECT * FROM monthly_costs WHERE store_id=? AND `month`=?', [storeId, month]))[0];
+  const current = {};
+  for (const f of PL_COST_FIELDS) current[f] = Number(row?.[f] || 0);
+  const items = parsed.items.map(it => ({ field: it.field, label: it.label, oldValue: current[it.field], newValue: it.value, changed: current[it.field] !== it.value }));
+  if (req.body.preview) return res.json({ storeId, month, costsEntered: !!row, items, unknown: parsed.unknown, invalid: parsed.invalid });
+  if (parsed.invalid.length) return res.status(400).json({ error: '有 ' + parsed.invalid.length + ' 行金额无效，请修正后重新导入', invalid: parsed.invalid });
+  const values = mergeCostImport(current, parsed.items);
+  await upsertMonthlyCosts(storeId, month, values, req.user.id || null);
+  await log(req, 'upsert', 'monthly_costs', `${storeId}:${month}`, { storeId, month, via: 'import' });
+  changed();
+  res.json({ storeId, month, costsEntered: true, costs: values, items, unknown: parsed.unknown });
 });
 app.get('/api/staff', auth(['store','ops','admin']), async (req, res) => {
   const base = "SELECT id,store_id,name,`group`,employment_type,monthly_base,workdays_per_month,position,enabled FROM staff";
@@ -550,10 +692,8 @@ app.get('/api/daily-wages', auth(['store','ops','admin']), async (req, res) => {
   const labor = await computeLaborMonth(storeId, month);
   res.json({ storeId, month, ...labor });
 });
-app.get('/api/pl', auth(['store','ops','admin']), async (req, res) => {
-  const storeId = plStoreScope(req, res, req.query.storeId);
-  if (!storeId) return;
-  const month = validMonth(req.query.month) || currentMonth();
+/* V5.3.13 · 损益取数（/api/pl 与损益导出共用；返回值与原 /api/pl 一致，另加 storeName） */
+async function getPLData(storeId, month) {
   const { from, to } = monthBounds(month);
   const totalRevenueSql = "COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.totalRevenue')) AS DECIMAL(14,4)),CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.revenue')) AS DECIMAL(14,4)),0)";
   const receivedAmountSql = `COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.received')) AS DECIMAL(14,4)),${totalRevenueSql}-COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.discounts')) AS DECIMAL(14,4)),0),0)`;
@@ -574,6 +714,7 @@ app.get('/api/pl', auth(['store','ops','admin']), async (req, res) => {
   const costs = {};
   for (const f of PL_COST_FIELDS) costs[f] = Number(costsRow?.[f] || 0);
   const labor = await computeLaborMonth(storeId, month);
+  const storeRow = (await q('SELECT name FROM stores WHERE id=?', [storeId]))[0];
   const pl = buildPL({
     revenue: row.revenue, discounts: row.discounts, received: row.received, vat: costs.vat,
     wasteByCat: { trial: row.waste_trial, production: row.waste_production, evening: row.waste_evening, checkin: row.waste_checkin, trialSale: row.waste_trial_sale },
@@ -582,7 +723,13 @@ app.get('/api/pl', auth(['store','ops','admin']), async (req, res) => {
     laborFront: labor.groupTotals.front, laborKitchen: labor.groupTotals.kitchen, laborHq: labor.hqApportioned,
     costs
   });
-  res.json({ storeId, month, reportDays: Number(row.report_days || 0), costsEntered: !!costsRow, laborFrom: { staffCount: labor.staffCount, dayCount: labor.dayCount, storeCount: labor.storeCount, hqApportioned: labor.hqApportioned }, ...pl });
+  return { storeId, month, storeName: storeRow?.name || '', reportDays: Number(row.report_days || 0), costsEntered: !!costsRow, laborFrom: { staffCount: labor.staffCount, dayCount: labor.dayCount, storeCount: labor.storeCount, hqApportioned: labor.hqApportioned }, ...pl };
+}
+app.get('/api/pl', auth(['store','ops','admin']), async (req, res) => {
+  const storeId = plStoreScope(req, res, req.query.storeId);
+  if (!storeId) return;
+  const month = validMonth(req.query.month) || currentMonth();
+  res.json(await getPLData(storeId, month));
 });
 function metricValueForLegacy(row,metric){return metric==='orders'?Number(row.orders||0):metric==='wasteRate'?Number(row.wasteRate||0):metric==='members'?Number(row.members||0):Number(row.revenue||0)}
 function exceptionScope(req,res){const params=[];let where='1=1';if(req.user.role==='store'){where+=' AND e.store_id=?';params.push(req.user.storeId)}else if(req.query.storeId&&req.query.storeId!=='all'){where+=' AND e.store_id=?';params.push(Number(req.query.storeId))}if(/^\d{4}-\d{2}-\d{2}$/.test(req.query.from||'')){where+=' AND e.exception_date>=?';params.push(req.query.from)}if(/^\d{4}-\d{2}-\d{2}$/.test(req.query.to||'')){where+=' AND e.exception_date<=?';params.push(req.query.to)}return {where,params}}
@@ -1114,6 +1261,10 @@ app.post('/api/audit/cleanup', auth(['admin']), verifyActionPassword, removeAudi
 app.get('/api/export/ordering.csv', async (req,res)=>{let identity;try{identity=jwt.verify(req.query.token||'',secret());if(!['store','ops','admin'].includes(identity.role))throw new Error('forbidden')}catch{return res.status(401).json({error:'登录已失效'})}const month=String(req.query.month||currentMonth());const sid=identity.role==='store'?Number(identity.storeId):Number(req.query.storeId||0);if(!sid)return res.status(400).json({error:'缺少门店'});const rows=await q('SELECT o.order_date,s.name AS store_name,o.status,i.sku,i.product_name,i.category_name,i.unit,i.quantity,i.unit_price,i.amount FROM daily_orders o JOIN stores s ON s.id=o.store_id JOIN daily_order_items i ON i.order_id=o.id WHERE o.store_id=? AND DATE_FORMAT(o.order_date,\'%Y-%m\')=? ORDER BY o.order_date,i.category_name,i.sort_order',[sid,month]);const lines=['日期,门店,状态,分类,SKU,产品,单位,数量,单价,金额'];for(const r of rows)lines.push([r.order_date,r.store_name,r.status==='submitted'?'已提交':'草稿',r.category_name,r.sku,r.product_name,r.unit,r.quantity,r.unit_price,r.amount].map(x=>'\"'+String(x??'').replaceAll('\"','\"\"')+'\"').join(','));res.setHeader('Content-Type','text/csv; charset=utf-8');res.setHeader('Content-Disposition',`attachment; filename=\"oneira-ordering-${month}.csv\"`);res.send('\ufeff'+lines.join('\n'));});
 app.get('/api/export/ops-pack.csv', async (req,res) => { let identity; try { identity=jwt.verify(req.query.token||'',secret()); if(!['store','ops','admin'].includes(identity.role)) throw new Error('forbidden'); } catch { return res.status(401).json({error:'登录已失效'}); } const month=String(req.query.month||currentMonth()); const from=String(req.query.from||`${month}-01`),to=String(req.query.to||`${month}-${new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate()}`); const storeClause=identity.role==='store'?' AND r.store_id=?':''; const reportParams=identity.role==='store'?[from,to,identity.storeId]:[from,to]; const issueParams=identity.role==='store'?[from+' 00:00:00',to+' 23:59:59',identity.storeId]:[from+' 00:00:00',to+' 23:59:59']; const reports=await q("SELECT r.report_date,s.name AS store_name,r.payload,COALESCE(r.submitted_by_name,u.name) AS submitter_name FROM daily_reports r JOIN stores s ON s.id=r.store_id LEFT JOIN users u ON u.id=r.submitted_by WHERE r.report_date BETWEEN ? AND ?"+storeClause+" ORDER BY r.report_date,s.id",reportParams); const issues=await q("SELECT i.created_at,s.name AS store_name,i.type,i.status,i.content FROM issues i JOIN stores s ON s.id=i.store_id WHERE i.created_at BETWEEN ? AND ?"+(identity.role==='store'?' AND i.store_id=?':''),issueParams); const lines=['ONEIRA 运营报表包,'+from+' 至 '+to,'','日报汇总','日期,门店,实收金额,试吃率,报损率,提交人']; for(const r of reports){const p=json(r.payload);lines.push([r.report_date,r.store_name,p.received??'',p.trialRatio??'',p.wasteRatio??'',r.submitter_name||''].map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(','))} lines.push('','反馈闭环','创建时间,门店,类型,状态,内容'); for(const i of issues)lines.push([i.created_at,i.store_name,i.type,i.status,i.content].map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(','));res.setHeader('Content-Type','text/csv; charset=utf-8');res.setHeader('Content-Disposition',`attachment; filename="oneira-ops-pack-${from}-${to}.csv"`);res.send('﻿'+lines.join('\n')); });
 app.get('/api/export/reports.csv', async (req, res) => { let identity; try { identity = jwt.verify(req.query.token || '', secret()); if (!['store','ops', 'admin'].includes(identity.role)) throw new Error('forbidden'); } catch { return res.status(401).json({ error: '登录已失效' }); } const month = req.query.month || currentMonth(); const storeClause=identity.role==='store'?' AND r.store_id=?':''; const rows = await q("SELECT r.report_date,s.name AS store_name,r.payload,COALESCE(r.submitted_by_name,u.name) AS submitter_name FROM daily_reports r JOIN stores s ON s.id=r.store_id LEFT JOIN users u ON u.id=r.submitted_by WHERE DATE_FORMAT(r.report_date,'%Y-%m')=?"+storeClause+" ORDER BY r.report_date,s.id", identity.role==='store'?[month,identity.storeId]:[month]); const lines = ['日期,门店,总营业额,优惠折扣,实收金额,平台收入,会员卡消费,会员卡充值,现金,到店微信支付宝云闪付,试吃数量,报损数量,试吃金额,试吃占比,报损金额,报损占比,会员实体卡余量,提交人']; for (const r of rows) { const p = json(r.payload); lines.push([r.report_date, r.store_name, p.totalRevenue ?? p.revenue ?? '', p.discounts ?? '', p.received ?? '', p.platformTotal ?? '', p.memberCardConsumption ?? '', p.memberCardRecharge ?? '', p.cash ?? '', p.onsiteDigital ?? '', p.trialCount ?? '', p.wasteCount ?? '', p.trialAmount ?? '', p.trialRatio ?? '', p.wasteAmount ?? '', p.wasteRatio ?? '', p.physicalCardBalance ?? '', r.submitter_name || ''].map(x => '"' + String(x).replaceAll('"', '""') + '"').join(',')); } res.setHeader('Content-Type', 'text/csv; charset=utf-8'); res.setHeader('Content-Disposition', `attachment; filename="oneira-reports-${month}.csv"`); res.send('\ufeff' + lines.join('\n')); });
+/* V5.3.13 · 导出损益表 CSV：复用 getPLData（与 /api/pl 同一取数逻辑）；店长只能导自己门店 */
+app.get('/api/export/pl.csv', async (req, res) => { let identity; try { identity = jwt.verify(req.query.token || '', secret()); if (!['store','ops', 'admin'].includes(identity.role)) throw new Error('forbidden'); } catch { return res.status(401).json({ error: '登录已失效' }); } const month = validMonth(req.query.month) || currentMonth(); let storeId; if (identity.role === 'store') storeId = Number(identity.storeId); else { storeId = Number(req.query.storeId); if (!Number.isInteger(storeId) || storeId <= 0) return res.status(400).json({ error: '请选择门店' }); } const store = (await q("SELECT id, name FROM stores WHERE id=? AND status='active'", [storeId]))[0]; if (!store) return res.status(404).json({ error: '门店不存在或已停用' }); const data = await getPLData(storeId, month); const csvCell = v => '"' + String(v).replaceAll('"', '""') + '"'; const lines = [`门店,${store.name}`, `月份,${month}`, `日报天数,${data.reportDays}`, `费用录入状态,${data.costsEntered ? '已录入' : '未录入（成本按 0 计算）'}`, '', '项目,金额（元）']; for (const [label, amount] of plCsvRows(data)) lines.push(csvCell(label) + ',' + amount); const asciiName = `oneira-pl-${month}.csv`; const utf8Name = encodeURIComponent(`oneira-pl-${store.name}-${month}.csv`); res.setHeader('Content-Type', 'text/csv; charset=utf-8'); res.setHeader('Content-Disposition', `attachment; filename="${asciiName}"; filename*=UTF-8''${utf8Name}`); res.send('\ufeff' + lines.join('\n')); });
+/* V5.3.13 · 下载费用模板 xlsx：19 项两列，金额预填当前已保存值（无则 0） */
+app.get('/api/export/monthly-costs-template.xlsx', async (req, res) => { let identity; try { identity = jwt.verify(req.query.token || '', secret()); if (!['ops','admin'].includes(identity.role)) throw new Error('forbidden'); } catch { return res.status(401).json({ error: '登录已失效' }); } const month = validMonth(req.query.month) || currentMonth(); const storeId = Number(req.query.storeId); if (!Number.isInteger(storeId) || storeId <= 0) return res.status(400).json({ error: '请选择门店' }); const row = (await q('SELECT * FROM monthly_costs WHERE store_id=? AND `month`=?', [storeId, month]))[0]; const costs = {}; for (const f of PL_COST_FIELDS) costs[f] = Number(row?.[f] || 0); const buf = XLSX.write(buildCostTemplateWorkbook(costs), { type: 'buffer', bookType: 'xlsx' }); const storeRow = (await q('SELECT name FROM stores WHERE id=?', [storeId]))[0]; const asciiName = `oneira-monthly-costs-${month}.xlsx`; const utf8Name = encodeURIComponent(`oneira-费用模板-${storeRow?.name || ''}-${month}.xlsx`); res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', `attachment; filename="${asciiName}"; filename*=UTF-8''${utf8Name}`); res.send(buf); });
 
 io.on('connection', socket => socket.emit('ready', { ok: true }));
 app.use((req, res, next) => { if (req.method !== 'GET' || req.path.startsWith('/api/')) return next(); res.sendFile(path.join(__dirname, 'public', 'index.html')); });
