@@ -1,3 +1,16 @@
+## 2026-12-01 · 报货表导入自动识别日期 + 导入进度动画 V5.3.11
+
+- 报货表导入不再因“日期列超过 7 天”报错：改为自动识别——先对每个数量列从表头上方 5 行内解析日期，只保留能解析出日期的列；再按日期值找出最长的连续天数段（相邻差 1 天），选最长的一段（并列选数量非空格最多的段，再并列选结束日期最晚的）；超过 7 天取前 7 列（按文件列顺序），不足 7 天有几天用几天；其余日期列忽略，并在预览里写明“已忽略 N 列不在本周内的日期：11-02、06-17”。用户那张 9 列的表（7 天本周 11-28～12-04 + 2 列模板残留旧日期）现可正常导入，43 个产品、7 天数量合计与原表总计行一致；没有任何数量列能解析出日期时仍报“未找到日期行”。
+- 导入加分阶段进度动画：读取文件 → 识别表格 → 生成预览 → 写入数据，当前步骤转圈、已完成打勾，配一条动态进度条；报货表导入与产品导入共用同一个 helper；上传+解析是一次服务端往返、没有真实百分比，只显示“正在识别…”加动态条，绝不编造假百分比；写入时确认按钮沿用 busy 机制禁用；弹窗沿用 .modalbox（390px 下 max-height/overflow 已有），尊重 prefers-reduced-motion。
+- 优惠占比再加“占实收的占比”：经营分析优惠金额 KPI 卡副标题、环比对比区、营收渠道卡片（卡片摘要与弹窗详情）、日报表（管理员日报表与店长日报历史表）的优惠占比单元格，都同时显示占营业额与占实收两个比值，保留一位小数；实收为 0 或缺失时占实收显示“—”。公式一律 discounts / received，字段均取各处已有数据（a.totals.received、channelData 的 totals.received、日报表 payload.received），服务端无须新增字段；11 月数验算：优惠 216362 / 营业额 1310814 = 16.5%，/ 实收 1094452 = 19.8%。
+- 保留 V5.3.0–V5.3.10 全部功能与计算逻辑不变；无新增迁移；无新增依赖；无密钥入代码。图片 OCR 导入不在本版本做，下一版本再做。
+
+## 2026-12-01 · 手机端导入报货表修复 V5.3.10
+
+- 手机端点“导入报货表”没反应：触发按钮是用代码 `.click()` 去点一个 `hidden`（display:none）的文件选择框，安卓手机浏览器打不开这种藏起来的文件选择器。修法改成 label 触发：按钮改成 `<label class="btn light" for="orderWeeklyInput">`，文件框去掉 `hidden`、改成视觉隐藏但仍可激活（position:absolute + 1px + opacity:0 + pointer-events:none，不用 display:none、不用 clip——clip 是 V5.3.9 底栏 bug 的教训）；`accept=".xlsx,.xls"` 与 `onchange="handleWeeklyOrderUpload(this)"` 不动，导入逻辑与服务端 `/ordering/orders/import-weekly` 不动，按钮外观、位置、文案不变。
+- 产品导入同一个 bug 一起修：`orderXlsxInput` 的“导入 Excel”按钮同样改成 label 触发，`onchange="handleOrderXlsxUpload(this)"` 与服务端 `/ordering/products/import-xlsx` 不动。
+- 导入预览弹窗手机端已查过无需改动：`.modalbox` 基础即 `max-height:calc(100dvh - 32px);overflow:auto`，≤600px 时 `max-height:calc(100dvh - 20px)`，且 `.modalbox{touch-action:auto}`，确认/取消按钮在内容末尾、可滚动到达。
+
 ## 2026-12-01 · 底栏真机渲染修复 + 日历补节日 V5.3.9
 
 - 手机端底栏真机渲染修复：V5.3.8 上线后真机上图标仍看不见、中央 + 号仍是白色灰字；根因是两条旧样式规则在层叠里赢了新规则——旧规则把导航按钮内所有 span 裁成零尺寸（clip:rect(0,0,0,0)，只留图标的旧设计残留），V5.3.3 只给文字标签复位了、图标漏了；旧规则 .mobileNav button 的 transparent 背景与灰字优先级高于 .mnavPlus，盖掉了紫渐变和白字。修法只加新规则、不删旧规则：图标补 position:static/overflow:visible/clip:auto 复位；+ 号用 .mobileNav button.mnavPlus 强选择器重写渐变与白字，并加 min-height:48px!important 压住旧的 min-height:52px!important（≤390px 断点），尺寸仍为 48px；胶囊 72px/max-width 400px、图标 22px、标签 11px 全部不动。

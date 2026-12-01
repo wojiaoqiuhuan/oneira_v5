@@ -242,7 +242,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.9-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.11-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -726,6 +726,10 @@ app.put('/api/ordering/products/batch', auth(['store','ops','admin']), async (re
    表头行同时含“系统品项名称”和“销售单价”；日期行在表头上方（向上扫最多 5 行，取首个含日期的行；
    实际表里表头在第 4 行、日期在第 2 行，中间隔着星期行，所以不能只看上一行）；日期列为单价列之后
    表头为“数量”的列；产品行按名称匹配，汇总行（总计/差异/预估/西点金额/西点占比）即停。
+   V5.3.11 · 自动识别日期列：不再因“数量列超过 7 天”直接报错——先对每列解析日期，只保留能解析出
+   日期的列，再按日期值找最长的连续天数段（相邻差 1 天）；选最长的一段（并列选数量非空格最多的段，
+   再并列选结束日期最晚的），超过 7 天取前 7 列（按文件列顺序），不足 7 天有几天用几天；其余日期列
+   忽略并记入 ignoredDates，在预览里展示。
    纯函数，不依赖数据库；解析逻辑可离线抽取验证。 */
 const WEEKLY_ORDER_SUMMARY_LABELS = ['总计','差异','预估','西点金额','西点占比'];
 const normCell = v => String(v ?? '').replace(/\s+/g, '');
@@ -759,19 +763,48 @@ function parseWeeklyOrderWorkbook(wb) {
       if (n >= 0 && p >= 0) { headerRow = r; nameCol = n; priceCol = p; catCol = c; break; }
     }
     if (headerRow < 0) continue;
-    const qtyCols = [];
-    for (let c = priceCol + 1; c < aoa[headerRow].length; c++) if (normCell(aoa[headerRow][c]) === '数量') qtyCols.push(c);
-    if (!qtyCols.length) continue;
-    if (qtyCols.length > 7) return {error:'日期列超过 7 天，请按每周一张表导入'};
-    let dates = null;
+    const allQtyCols = [];
+    for (let c = priceCol + 1; c < aoa[headerRow].length; c++) if (normCell(aoa[headerRow][c]) === '数量') allQtyCols.push(c);
+    if (!allQtyCols.length) continue;
+    /* V5.3.11 · 自动识别日期列：对每个数量列从表头上方 5 行内解析日期，只保留能解析出日期的列；
+       再按日期值分组，找出最长的连续天数段（相邻两天差 1 天）；选最长的一段（并列时选数量非空格最
+       多的段，再并列选结束日期最晚的）；该段超过 7 天时取其前 7 列（按文件列顺序），不足 7 天有几天
+       用几天；未被选中的日期列全部忽略，记入 ignoredDates。没有任何数量列能解析出日期时才报错。 */
+    let dated = null;
     for (let r = headerRow - 1; r >= Math.max(0, headerRow - 5); r--) {
-      const ds = qtyCols.map(c => parseWeeklyCellDate(aoa[r][c]));
-      if (ds.some(d => d)) {
-        if (ds.some(d => !d)) return {error:`第 ${r + 1} 行日期不完整，请补全每天的日期`};
-        dates = ds; break;
+      const ds = allQtyCols.map(c => parseWeeklyCellDate(aoa[r][c]));
+      if (ds.some(d => d)) { dated = allQtyCols.map((c, i) => ({col:c, date:ds[i]})).filter(x => x.date); break; }
+    }
+    if (!dated || !dated.length) return {error:'未找到日期行，请确认表头上方有日期（Excel 日期或 YYYY-MM-DD）'};
+    const dayDiff = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
+    const sorted = [...dated].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.col - b.col);
+    const runs = [];
+    for (const x of sorted) {
+      const last = runs[runs.length - 1];
+      if (last && dayDiff(last[last.length - 1].date, x.date) === 1) last.push(x);
+      else runs.push([x]);
+    }
+    const nonEmptyQty = cols => {
+      let n = 0;
+      for (let r = headerRow + 1; r < aoa.length; r++) {
+        if (WEEKLY_ORDER_SUMMARY_LABELS.includes(String(aoa[r][priceCol] ?? '').trim())) break;
+        if (String(aoa[r][nameCol] ?? '').trim() === '') continue;
+        for (const x of cols) { const v = aoa[r][x.col]; if (v !== '' && v !== null && v !== undefined) n++; }
+      }
+      return n;
+    };
+    let best = runs[0];
+    for (const run of runs) {
+      if (run.length > best.length) best = run;
+      else if (run.length === best.length && run !== best) {
+        const cRun = nonEmptyQty(run), cBest = nonEmptyQty(best);
+        if (cRun > cBest || (cRun === cBest && run[run.length - 1].date > best[best.length - 1].date)) best = run;
       }
     }
-    if (!dates) return {error:'未找到日期行，请确认表头上方有日期（Excel 日期或 YYYY-MM-DD）'};
+    const chosen = [...best].sort((a, b) => a.col - b.col).slice(0, 7);
+    const qtyCols = chosen.map(x => x.col);
+    const dates = chosen.map(x => x.date);
+    const ignoredDates = dated.filter(x => !qtyCols.includes(x.col)).map(x => x.date);
     const products = [], errors = [];
     let carryCat = '';
     for (let r = headerRow + 1; r < aoa.length; r++) {
@@ -802,7 +835,7 @@ function parseWeeklyOrderWorkbook(wb) {
       seen.add(k); deduped.push(p);
     }
     if (!deduped.length) return {error:'未识别到产品行，请确认表格格式'};
-    return {sheet:sheetName, headerRow, dates, products:deduped, errors};
+    return {sheet:sheetName, headerRow, dates, products:deduped, errors, ignoredDates};
   }
   return {error:'未找到每周报货表（表头需同时含“系统品项名称”和“销售单价”）'};
 }
@@ -819,7 +852,7 @@ app.post('/api/ordering/orders/import-weekly', auth(['store','ops','admin']), as
   catch (e) { return res.status(400).json({error:'Excel 无法读取，请使用 .xlsx 或 .xls 文件'}); }
   const parsed = parseWeeklyOrderWorkbook(wb);
   if (parsed.error) return res.status(400).json({error:parsed.error});
-  const {dates, products, errors} = parsed;
+  const {dates, products, errors, ignoredDates} = parsed;
   const categories = await q('SELECT id,name,category_code FROM ordering_categories WHERE store_id=?', [store.id]);
   const catByName = new Map(categories.map(x => [normCell(x.name).toLowerCase(), x]));
   const catById = new Map(categories.map(x => [Number(x.id), x]));
@@ -869,7 +902,7 @@ app.post('/api/ordering/orders/import-weekly', auth(['store','ops','admin']), as
     const d = daily.find(x => x.date === String(o.order_date).slice(0,10));
     if (d) { d.overwritten = true; d.overwrittenStatus = o.status; }
   }
-  const payload = {ok:true, preview:req.body.preview === true, storeId:store.id, sheet:parsed.sheet, dates, rows:products.length, validCount:resolved.length, errors, counts,
+  const payload = {ok:true, preview:req.body.preview === true, storeId:store.id, sheet:parsed.sheet, dates, ignoredDates:ignoredDates || [], rows:products.length, validCount:resolved.length, errors, counts,
     products:resolved.map(p => ({line:p.line, name:p.name, price:p.price, oldPrice:p.oldPrice, category:p.categoryName, status:p.status, sku:p.newSku || undefined, reenabled:p.reenabled})),
     daily, overwritten:daily.filter(d => d.overwritten).map(d => ({date:d.date, status:d.overwrittenStatus}))};
   if (req.body.preview !== true) {
