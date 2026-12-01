@@ -223,6 +223,8 @@ async function migrateAndSeed() {
   if (!weeklyReportMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/009_weekly_report_metrics.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate column name/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['009_weekly_report_metrics']); }
   const [[plLaborMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['010_pl_labor']);
   if (!plLaborMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/010_pl_labor.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['010_pl_labor']); }
+  const [[reportWxMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['012_report_weather']);
+  if (!reportWxMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/012_report_weather.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['012_report_weather']); }
   await seedOrderingCatalog();
 }
 
@@ -240,7 +242,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.2-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.3-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -286,7 +288,7 @@ app.put('/api/report-fields', auth(['admin']), async (req, res) => { if (req.bod
 
 app.get('/api/reports', auth(), async (req, res) => { const conditions = []; const params = []; if (req.user.role === 'store') { conditions.push('r.store_id=?'); params.push(req.user.storeId); } else if (req.query.storeId) { conditions.push('r.store_id=?'); params.push(req.query.storeId); } if (req.query.month) { conditions.push("DATE_FORMAT(r.report_date,'%Y-%m')=?"); params.push(req.query.month); } const rows = await q(`SELECT r.*,s.name AS store_name,COALESCE(r.submitted_by_name,u.name) AS submitter_name FROM daily_reports r JOIN stores s ON s.id=r.store_id LEFT JOIN users u ON u.id=r.submitted_by ${conditions.length ? 'WHERE ' + conditions.join(' AND ') : ''} ORDER BY r.report_date DESC,r.id DESC${req.user.role==='admin'&&!req.query.month?'':' LIMIT 500'}`, params); res.json(rows.map(r => ({ ...r, payload: json(r.payload) }))); });
 app.delete('/api/reports/:id', auth(['store', 'admin']), verifyActionPassword, async (req, res) => { const rows=await q('SELECT id,store_id,report_date FROM daily_reports WHERE id=?',[req.params.id]); if(!rows.length)return res.status(404).json({error:'日报不存在'}); const r=rows[0]; if(req.user.role==='store'&&Number(r.store_id)!==Number(req.user.storeId))return res.status(403).json({error:'只能删除本门店日报'}); await inTransaction(async ({exec})=>{await exec('DELETE FROM daily_reports WHERE id=?',[r.id]);await exec("UPDATE tasks SET actual_value=0,status='pending' WHERE store_id=? AND task_date=?",[r.store_id,r.report_date]);}); await log(req,'delete','daily_reports',r.id,{storeId:r.store_id,date:r.report_date}); changed(); res.json({ok:true}); });
-app.post('/api/reports', auth(['store','admin']), async (req,res) => { const storeId=req.user.role==='store'?req.user.storeId:Number(req.body.storeId); const {date,payload={}}=req.body; if(!storeId||!date)return res.status(400).json({error:'缺少门店或日期'}); const required=await q('SELECT `key`,label,field_type FROM report_fields WHERE enabled=1 AND required=1'); const missing=required.filter(f=>payload[f.key]===undefined||payload[f.key]===null||String(payload[f.key]).trim()===''); if(missing.length)return res.status(400).json({error:'请填写必填项：'+missing.map(f=>f.label).join('、'),missing:missing.map(f=>f.key)}); const result=await inTransaction(async ({q:tq,exec})=>{const old=await tq('SELECT id,version FROM daily_reports WHERE store_id=? AND report_date=?',[storeId,date]);let reportId;if(old.length){reportId=old[0].id;await exec('UPDATE daily_reports SET payload=?,submitted_by=?,submitted_by_name=?,version=version+1 WHERE id=?',[JSON.stringify(payload),req.user.id||null,req.user.name,reportId]);}else{reportId=(await exec('INSERT INTO daily_reports(store_id,report_date,submitted_by,submitted_by_name,payload,version) VALUES(?,?,?,?,?,1)',[storeId,date,req.user.id||null,req.user.name,JSON.stringify(payload)])).insertId;}const revenue=reportRevenue(payload);await exec("UPDATE tasks SET actual_value=?,status=IF(? >= target_value,'done','pending') WHERE store_id=? AND task_date=?",[revenue,revenue,storeId,date]);return {reportId,updated:old.length>0};});await log(req,result.updated?'update':'create','daily_reports',result.reportId,{date});changed();res.json((await q('SELECT * FROM daily_reports WHERE id=?',[result.reportId]))[0]); });
+app.post('/api/reports', auth(['store','admin']), async (req,res) => { const storeId=req.user.role==='store'?req.user.storeId:Number(req.body.storeId); const {date,payload={}}=req.body; const _wx=req.body.weather&&typeof req.body.weather==='object'?req.body.weather:null;let wxCode=null,wxTemp=null,wxDesc=null;if(_wx){const _c=Number(_wx.code);if(Number.isInteger(_c)&&_c>=0&&_c<=99){wxCode=_c;const _t=Number(_wx.temp);if(Number.isFinite(_t))wxTemp=Math.round(_t*10)/10;if(typeof _wx.desc==='string'&&_wx.desc.trim())wxDesc=_wx.desc.trim().slice(0,20);}} if(!storeId||!date)return res.status(400).json({error:'缺少门店或日期'}); const required=await q('SELECT `key`,label,field_type FROM report_fields WHERE enabled=1 AND required=1'); const missing=required.filter(f=>payload[f.key]===undefined||payload[f.key]===null||String(payload[f.key]).trim()===''); if(missing.length)return res.status(400).json({error:'请填写必填项：'+missing.map(f=>f.label).join('、'),missing:missing.map(f=>f.key)}); const result=await inTransaction(async ({q:tq,exec})=>{const old=await tq('SELECT id,version FROM daily_reports WHERE store_id=? AND report_date=?',[storeId,date]);let reportId;if(old.length){reportId=old[0].id;await exec('UPDATE daily_reports SET payload=?,submitted_by=?,submitted_by_name=?,weather_code=COALESCE(?,weather_code),weather_temp=COALESCE(?,weather_temp),weather_desc=COALESCE(?,weather_desc),version=version+1 WHERE id=?',[JSON.stringify(payload),req.user.id||null,req.user.name,wxCode,wxTemp,wxDesc,reportId]);}else{reportId=(await exec('INSERT INTO daily_reports(store_id,report_date,submitted_by,submitted_by_name,payload,weather_code,weather_temp,weather_desc,version) VALUES(?,?,?,?,?,?,?,?,1)',[storeId,date,req.user.id||null,req.user.name,JSON.stringify(payload),wxCode,wxTemp,wxDesc])).insertId;}const revenue=reportRevenue(payload);await exec("UPDATE tasks SET actual_value=?,status=IF(? >= target_value,'done','pending') WHERE store_id=? AND task_date=?",[revenue,revenue,storeId,date]);return {reportId,updated:old.length>0};});await log(req,result.updated?'update':'create','daily_reports',result.reportId,{date});changed();res.json((await q('SELECT * FROM daily_reports WHERE id=?',[result.reportId]))[0]); });
 app.get('/api/goals', auth(), async (req, res) => { const store = req.user.role === 'store' ? req.user.storeId : req.query.storeId; const month = req.query.month || new Date().toISOString().slice(0, 7); const params = [month]; let where = 'g.month=?'; if (store) { where += ' AND g.store_id=?'; params.push(store); } res.json(await q(`SELECT g.*,s.name AS store_name FROM monthly_goals g JOIN stores s ON s.id=g.store_id WHERE ${where} ORDER BY g.id`, params)); });
 app.post('/api/goals', auth(['ops','admin']), async (req,res) => {
   const {storeId,month,goalValue,rule='average',title='实收金额目标',customTargets,locked=false,reason=''}=req.body;
@@ -339,7 +341,15 @@ app.get('/api/analytics', auth(['store','ops', 'admin']), async (req, res) => {
     COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.orders')) AS DECIMAL(14,2))),0) AS orders,
     COALESCE(AVG(${trialRateSql}),0) AS trial_rate,
     COALESCE(AVG(${wasteRateSql}),0) AS waste_rate,
-    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.members')) AS DECIMAL(14,2))),0) AS members
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.members')) AS DECIMAL(14,2))),0) AS members,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.onlineMeituanGroup')) AS DECIMAL(14,2))),0) AS ch_meituanGroup,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.onlineMeituanDelivery')) AS DECIMAL(14,2))),0) AS ch_meituanDelivery,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.onlineDouyinGroup')) AS DECIMAL(14,2))),0) AS ch_douyinGroup,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.onlineTaobaoFlash')) AS DECIMAL(14,2))),0) AS ch_taobaoFlash,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.memberCardConsumption')) AS DECIMAL(14,2))),0) AS ch_memberCardConsumption,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.cash')) AS DECIMAL(14,2))),0) AS ch_cash,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.onsiteDigital')) AS DECIMAL(14,2))),0) AS ch_onsiteDigital,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.memberCardRecharge')) AS DECIMAL(14,2))),0) AS ch_memberCardRecharge
     FROM daily_reports r JOIN stores s ON s.id=r.store_id ${filter}
     GROUP BY r.store_id,s.name ORDER BY ${metric === 'orders' ? 'orders' : metric === 'wasteRate' ? 'waste_rate' : metric === 'members' ? 'members' : 'revenue'} DESC`, params);
   const byDay = await q(`SELECT DATE_FORMAT(r.report_date,'%Y-%m-%d') AS day,
@@ -355,11 +365,15 @@ app.get('/api/analytics', auth(['store','ops', 'admin']), async (req, res) => {
     revenue: acc.revenue + Number(row.revenue || 0), received: acc.received + Number(row.received || 0), discounts: acc.discounts + Number(row.discounts || 0), orders: acc.orders + Number(row.orders || 0),
     members: acc.members + Number(row.members || 0), reportDays: acc.reportDays + Number(row.report_days || 0),
     trialRateSum: acc.trialRateSum + Number(row.trial_rate || 0) * Number(row.report_days || 0),
-    wasteRateSum: acc.wasteRateSum + Number(row.waste_rate || 0) * Number(row.report_days || 0)
-  }), { revenue: 0, received: 0, discounts: 0, orders: 0, members: 0, reportDays: 0, trialRateSum: 0, wasteRateSum: 0 });
+    wasteRateSum: acc.wasteRateSum + Number(row.waste_rate || 0) * Number(row.report_days || 0),
+    meituanGroup: acc.meituanGroup + Number(row.ch_meituanGroup || 0), meituanDelivery: acc.meituanDelivery + Number(row.ch_meituanDelivery || 0),
+    douyinGroup: acc.douyinGroup + Number(row.ch_douyinGroup || 0), taobaoFlash: acc.taobaoFlash + Number(row.ch_taobaoFlash || 0),
+    memberCardConsumption: acc.memberCardConsumption + Number(row.ch_memberCardConsumption || 0), cash: acc.cash + Number(row.ch_cash || 0),
+    onsiteDigital: acc.onsiteDigital + Number(row.ch_onsiteDigital || 0), memberCardRecharge: acc.memberCardRecharge + Number(row.ch_memberCardRecharge || 0)
+  }), { revenue: 0, received: 0, discounts: 0, orders: 0, members: 0, reportDays: 0, trialRateSum: 0, wasteRateSum: 0, meituanGroup: 0, meituanDelivery: 0, douyinGroup: 0, taobaoFlash: 0, memberCardConsumption: 0, cash: 0, onsiteDigital: 0, memberCardRecharge: 0 });
   const result = {
     from, to, metric,
-    totals: { revenue: totals.revenue, received: totals.received, discounts: totals.discounts, orders: totals.orders, members: totals.members, reportDays: totals.reportDays, trialRate: totals.reportDays ? totals.trialRateSum / totals.reportDays : 0, wasteRate: totals.reportDays ? totals.wasteRateSum / totals.reportDays : 0, avgOrderValue: totals.orders ? totals.revenue / totals.orders : 0 },
+    totals: { revenue: totals.revenue, received: totals.received, discounts: totals.discounts, orders: totals.orders, members: totals.members, reportDays: totals.reportDays, trialRate: totals.reportDays ? totals.trialRateSum / totals.reportDays : 0, wasteRate: totals.reportDays ? totals.wasteRateSum / totals.reportDays : 0, avgOrderValue: totals.orders ? totals.revenue / totals.orders : 0, channels: { meituanGroup: totals.meituanGroup, meituanDelivery: totals.meituanDelivery, douyinGroup: totals.douyinGroup, taobaoFlash: totals.taobaoFlash, platformTotal: totals.meituanGroup + totals.meituanDelivery + totals.douyinGroup + totals.taobaoFlash, memberCardConsumption: totals.memberCardConsumption, cash: totals.cash, onsiteDigital: totals.onsiteDigital, memberCardRecharge: totals.memberCardRecharge } },
     byStore: byStore.map(row => ({ storeId: row.store_id, storeName: row.store_name, reportDays: Number(row.report_days || 0), revenue: Number(row.revenue || 0), received: Number(row.received || 0), discounts: Number(row.discounts || 0), orders: Number(row.orders || 0), trialRate: Number(row.trial_rate || 0), wasteRate: Number(row.waste_rate || 0), members: Number(row.members || 0), avgOrderValue: Number(row.orders || 0) ? Number(row.revenue || 0) / Number(row.orders || 0) : 0, metricValues: {} })),
     byDay: byDay.map(row => ({ day: row.day, revenue: Number(row.revenue || 0), received: Number(row.received || 0), discounts: Number(row.discounts || 0), orders: Number(row.orders || 0), trialRate: Number(row.trial_rate || 0), wasteRate: Number(row.waste_rate || 0), members: Number(row.members || 0), avgOrderValue: Number(row.orders || 0) ? Number(row.revenue || 0) / Number(row.orders || 0) : 0 })), details: (await q(`SELECT r.id,r.report_date,r.created_at,r.updated_at,r.submitted_by_name,s.name AS store_name,r.payload FROM daily_reports r JOIN stores s ON s.id=r.store_id WHERE r.report_date BETWEEN ? AND ? ${requestedStore&&requestedStore!=='all'?'AND r.store_id=?':''} ORDER BY r.report_date DESC,r.id DESC`, requestedStore&&requestedStore!=='all'?[from,to,Number(requestedStore)]:[from,to])).map(r=>({...r,payload:json(r.payload)}))
   };
@@ -850,5 +864,41 @@ app.get('/api/export/reports.csv', async (req, res) => { let identity; try { ide
 
 io.on('connection', socket => socket.emit('ready', { ok: true }));
 app.use((req, res, next) => { if (req.method !== 'GET' || req.path.startsWith('/api/')) return next(); res.sendFile(path.join(__dirname, 'public', 'index.html')); });
-async function boot() { await migrateAndSeed(); server.listen(PORT, '0.0.0.0', () => console.log(`ONEIRA Manus Space running on ${PORT}`)); }
+/* V5.3.3 · 11 月天气补录：启动时一次性、异步执行，只补 weather_code 为空的 2026-11 月日报行；
+   补录记当日最高温（temperature_2m_max），与提交时记的“当时”实况温度口径不同；单店 8 秒超时，失败跳过记日志，绝不阻塞启动。
+   门店→坐标与前端 STORES_GEO 一致；奥莱店无坐标，暂用西安 [34.34,108.94]。 */
+const WX_DESC={0:'晴',1:'多云',2:'多云',3:'阴',45:'雾',48:'雾',51:'毛毛雨',53:'毛毛雨',55:'毛毛雨',61:'雨',63:'雨',65:'雨',66:'冻雨',67:'冻雨',71:'雪',73:'雪',75:'雪',77:'雪',80:'阵雨',81:'阵雨',82:'阵雨',85:'阵雪',86:'阵雪',95:'雷阵雨'};
+const SERVER_STORES_GEO=[{key:'沣西吾悦',lat:34.305,lng:108.765},{key:'咸阳',lat:34.3296,lng:108.7091},{key:'阎良',lat:34.6649,lng:109.2356},{key:'华清池',lat:34.365,lng:109.2072}];
+const SERVER_OULEI_GEO={lat:34.34,lng:108.94};
+async function backfillNovemberWeather(){
+  try{
+    const rows=await q("SELECT id,store_id,DATE_FORMAT(report_date,'%Y-%m-%d') AS report_date FROM daily_reports WHERE report_date BETWEEN '2026-11-01' AND '2026-11-30' AND weather_code IS NULL ORDER BY store_id,report_date");
+    if(!rows.length){console.log('[weather-backfill] 11 月日报均已有天气，无需补录');return}
+    const stores=await q('SELECT id,name FROM stores');
+    const byStore=new Map();
+    for(const r of rows){if(!byStore.has(r.store_id))byStore.set(r.store_id,[]);byStore.get(r.store_id).push(r)}
+    for(const [storeId,list] of byStore){
+      const st=stores.find(x=>Number(x.id)===Number(storeId));
+      const name=st?.name||('门店'+storeId);
+      let g=SERVER_STORES_GEO.find(x=>name.includes(x.key));
+      let note='';
+      if(!g&&name.includes('奥莱')){g=SERVER_OULEI_GEO;note='奥莱店无坐标，暂用西安 [34.34,108.94]'}
+      if(!g){console.log('[weather-backfill] 跳过 '+name+'：无坐标映射');continue}
+      const ctl=new AbortController();
+      const timer=setTimeout(()=>ctl.abort(),8000);
+      try{
+        const resp=await fetch('https://archive-api.open-meteo.com/v1/archive?latitude='+g.lat+'&longitude='+g.lng+'&start_date=2026-11-01&end_date=2026-11-30&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FShanghai',{signal:ctl.signal});
+        if(!resp.ok)throw new Error('archive '+resp.status);
+        const d=await resp.json();
+        const times=d.daily?.time||[],codes=d.daily?.weather_code||[],maxs=d.daily?.temperature_2m_max||[];
+        const byDate=new Map(times.map((t,i)=>[t,{code:codes[i],max:maxs[i]}]));
+        let n=0;
+        for(const r of list){const w=byDate.get(r.report_date);if(!w||w.code===undefined||w.code===null||!Number.isFinite(Number(w.max)))continue;const res=await execSql('UPDATE daily_reports SET weather_code=?,weather_temp=?,weather_desc=? WHERE id=? AND weather_code IS NULL',[Number(w.code),Number(w.max),WX_DESC[Number(w.code)]||'阴',r.id]);n+=res.affectedRows||0}
+        console.log('[weather-backfill] '+name+' 补录 '+n+'/'+list.length+' 条'+(note?'（'+note+'）':''));
+      }catch(e){console.log('[weather-backfill] '+name+' 补录失败，已跳过：'+(e&&e.message?e.message:e))}
+      finally{clearTimeout(timer)}
+    }
+  }catch(e){console.log('[weather-backfill] 补录失败，不阻塞启动：'+(e&&e.message?e.message:e))}
+}
+async function boot() { await migrateAndSeed(); server.listen(PORT, '0.0.0.0', () => console.log(`ONEIRA Manus Space running on ${PORT}`)); backfillNovemberWeather(); }
 boot().catch(error => { console.error(error); process.exit(1); });
