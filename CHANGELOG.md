@@ -1,3 +1,11 @@
+## 2026-12-01 · 底栏根因修复 + 指标卡层级 + 优惠占比 + 渠道卡片上移 V5.3.4
+
+- 手机端底栏图标巨大修复（根因已定位）：V5.3.3 修“中间按钮看不清”时加的 `.mobileNav .mnavBtn span{width:auto;height:auto;...}` 误伤图标 span——`icon()` 返回的是 `<span class="icon"><svg viewBox="0 0 24 24">…</svg></span>`，class 在 span 上不在 svg 上；该规则与 `.mobileNav button .icon{width:18px;height:18px}` 特异度同为 (0,2,1) 但文档顺序更晚，于是把图标 span 的尺寸也改成 auto，svg 的 `width:100%` 失去确定基准、退回 300×150 默认尺寸，flex/grid 再挤压成约 90px 巨图标，撑爆底栏后把中央 + 号挤到约 7px（手机浏览器在线上实测确认：4 图标约 80–95 CSS px、底栏约 418×128 CSS px）。修复：所有底栏标签放开规则改 `span:not(.icon)`（含旧两键块的同类规则）；图标用更高特异度规则 `.mobileNav .mnavBtn .icon{width:18px!important;height:18px!important;flex:0 0 auto}` 显式锁定 18px；网格中央轨道由 `auto` 改固定 `48px`，`.mnavPlus` 加 `min-width:48px`，底栏固定高度 64px。教训：以后凡是 `span` 通配规则必须写成 `span:not(.icon)`，图标尺寸须用更高特异度显式锁定。
+- PC 端指标卡层级：经营分析页 8 张指标卡主数字由 26px 降为 22px（手机端 24px 降为 20px），标签加粗加深（font-weight:700、ink 色），副信息不被挤；hasHint 的 72px 右边距修复不动。
+- 优惠占比更明显：优惠金额卡金额下方单独一行大号百分比（`.statRate`，20px 加粗）+ “占营业额 · 优惠 / 折扣券合计”文字，不再只是副标题里的小字；营收渠道卡片摘要里的优惠占比同样加粗放大（`.chRate b` 17px）；占比仍用 `discountRateOf`/实时 `discountRate` 计算，不写死。
+- 营收渠道卡片上移：经营分析页从 8 张 KPI 卡之后移到筛选条件之后、地图之前，一进页面就能看到；其余顺序（环比、健康度、趋势/排行、月度损益、汇总明细）不变；卡片内容、弹窗、权限逻辑不动。
+- 保留 V5.3.0/V5.3.1/V5.3.2/V5.3.3 全部功能与计算逻辑不变；无新增迁移；无新增依赖；无密钥入代码。
+
 ## 2026-12-01 · 地图换高德 + 天气更明显 + 日报记天气 V5.3.3
 
 - 地图换高德：底图由 CARTO 换成高德瓦片（webrd0{s}.is.autonavi.com，style=8），Leaflet CSS/JS 由 unpkg 换成 bootcdn 1.9.4；保留黑水滴钉子、点钉子切换门店、懒初始化 + 每次切回 invalidateSize()、#analyticsMap 底色 #eef0f3；新增瓦片超时兜底——地图初始化后 8 秒内无瓦片加载成功则显示 SVG 兜底地图，不再空白等待。
