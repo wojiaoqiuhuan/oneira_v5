@@ -269,13 +269,17 @@ function buildDailyPL(input = {}) {
     marks: Array.isArray(input.marks) ? input.marks.slice() : []
   };
 }
-/* V5.3.18 · 日报 payload 解析（与 getPLData 的 SQL 口径一致：totalRevenue fallback revenue；received 缺失时按 营业额−优惠 推算；5 类报废全 0 时 fallback 到旧字段 wasteAmount） */
+/* V5.3.18 · 日报 payload 解析（与 getPLData 的 SQL 口径一致：totalRevenue fallback revenue；received 缺失时按 营业额−优惠 推算）；
+   V5.3.21 · 报废串联（用户 2026-12-02 定）：试吃报废＝试吃金额（trialAmount），生产报废＝生产报损（productionWaste，日报表新增字段），
+   晚间报废＝报损金额（wasteAmount），打卡及其他报废＝蛋挞赠送金额（eggTartGiftAmount）；试卖报废仍读 trialSaleWaste。
+   旧字段 eveningWaste / checkinWaste 不再有入口（表单里没有），不再读。wasteAmountFallback 仍保留：5 类全 0 且 wasteAmount>0 时才兜底，
+   但 wasteAmount 现已是晚间报废，所以该兜底正常情况下不会触发，仅防旧数据。 */
 function parseDailyReportPayload(p) {
   const n = v => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
   const revenue = n(p?.totalRevenue ?? p?.revenue);
   const discounts = n(p?.discounts);
   const received = (p?.received === undefined || p?.received === null) ? revenue - discounts : n(p.received);
-  const wasteByCat = { trial: n(p?.trialAmount), production: n(p?.productionWaste), evening: n(p?.eveningWaste), checkin: n(p?.checkinWaste), trialSale: n(p?.trialSaleWaste) };
+  const wasteByCat = { trial: n(p?.trialAmount), production: n(p?.productionWaste), evening: n(p?.wasteAmount), checkin: n(p?.eggTartGiftAmount), trialSale: n(p?.trialSaleWaste) };
   let wasteTotal = wasteByCat.trial + wasteByCat.production + wasteByCat.evening + wasteByCat.checkin + wasteByCat.trialSale;
   if (wasteTotal === 0 && n(p?.wasteAmount) > 0) wasteTotal = n(p.wasteAmount);
   return { revenue, discounts, received, wasteByCat, wasteTotal, wasteAmountFallback: n(p?.wasteAmount) };
@@ -436,6 +440,9 @@ async function migrateAndSeed() {
   /* V5.3.19 · 门店经纬度进库（不再写死在前端 STORES_GEO 里）：新店在管理后台填城市/经纬度即上地图、有天气 */
   const [[storeGeoMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['014_store_geo']);
   if (!storeGeoMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/014_store_geo.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['014_store_geo']); }
+  /* V5.3.21 · 日报加“生产报损”字段（productionWaste）：不进 report_fields 模板的话，前端 fieldMeta 会把它隐藏，所以迁移里一并写入模板并启用 */
+  const [[prodWasteFieldMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['015_production_waste_field']);
+  if (!prodWasteFieldMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/015_production_waste_field.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['015_production_waste_field']); }
   await seedOrderingCatalog();
 }
 
@@ -453,7 +460,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.20-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.21-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -814,8 +821,8 @@ async function getPLData(storeId, month) {
     COALESCE(SUM(${discountAmountSql}),0) AS discounts,
     COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.trialAmount')) AS DECIMAL(14,4))),0) AS waste_trial,
     COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.productionWaste')) AS DECIMAL(14,4))),0) AS waste_production,
-    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.eveningWaste')) AS DECIMAL(14,4))),0) AS waste_evening,
-    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.checkinWaste')) AS DECIMAL(14,4))),0) AS waste_checkin,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.wasteAmount')) AS DECIMAL(14,4))),0) AS waste_evening,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.eggTartGiftAmount')) AS DECIMAL(14,4))),0) AS waste_checkin,
     COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.trialSaleWaste')) AS DECIMAL(14,4))),0) AS waste_trial_sale,
     COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.wasteAmount')) AS DECIMAL(14,4))),0) AS waste_fallback,
     COUNT(*) AS report_days
