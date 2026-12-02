@@ -5,7 +5,7 @@
 - **正式地址**：<https://oneira-4v8y8pei.manus.space>
 - **GitHub**：<https://github.com/wojiaoqiuhuan/oneira_v5>
 - **运行方式**：Manus Space Server + Managed MySQL
-- **当前版本**：V5.3.19（持续增量更新）
+- **当前版本**：V5.3.20（持续增量更新）
 
 ## 项目定位
 

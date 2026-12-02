@@ -453,7 +453,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.19-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.20-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -734,7 +734,8 @@ app.delete('/api/staff/:id', auth(['admin']), verifyActionPassword, async (req, 
   const row = (await q('SELECT * FROM staff WHERE id=?', [req.params.id]))[0];
   if (!row) return res.status(404).json({ error: '员工不存在' });
   const used = await q('SELECT COUNT(*) AS count FROM work_hours WHERE staff_id=?', [row.id]);
-  if (Number(used[0].count)) return res.status(409).json({ error: '该员工已有工时记录，请先停用而不要删除' });
+  /* V5.3.20 · 删员工死循环修好：以前只要有工时记录就一律拦删，提示却说“请先停用”，但停用并不删工时记录，所以停用后还是删不掉。现在改成：有工时且仍在启用状态才拦（提示先停用，停用后可删）；已停用的允许删，工时记录随员工一并删（work_hours 外键 ON DELETE CASCADE），历史人力成本会相应变化，删前弹窗会提醒。 */
+  if (Number(used[0].count) && Number(row.enabled)) return res.status(409).json({ error: '该员工已有工时记录，请先停用，停用后可删除' });
   await execSql('DELETE FROM staff WHERE id=?', [row.id]);
   await log(req, 'delete', 'staff', row.id, { name: row.name });
   changed();
