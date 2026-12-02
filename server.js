@@ -433,6 +433,9 @@ async function migrateAndSeed() {
   /* V5.3.18 · 迁移 013：预判表 pl_forecasts（损益表逐项百分比预判 + 锁定） */
   const [[plForecastMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['013_pl_forecasts']);
   if (!plForecastMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/013_pl_forecasts.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['013_pl_forecasts']); }
+  /* V5.3.19 · 门店经纬度进库（不再写死在前端 STORES_GEO 里）：新店在管理后台填城市/经纬度即上地图、有天气 */
+  const [[storeGeoMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['014_store_geo']);
+  if (!storeGeoMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/014_store_geo.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['014_store_geo']); }
   await seedOrderingCatalog();
 }
 
@@ -450,7 +453,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.18-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.19-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -480,11 +483,11 @@ app.get('/api/public/stores', async (_req, res) => res.json(await q("SELECT id,n
 app.post('/api/auth/store-login', async (req, res) => { const storeName = String(req.body.storeName || '').trim(); const name = String(req.body.name || '').trim().slice(0, 120); const code = String(req.body.code || '').trim(); if (!storeName || !code || !name) return res.status(400).json({ error: '请选择门店并填写本次提交姓名和门店口令' }); const rows = await q("SELECT s.id AS store_id,s.name AS store_name,u.id AS user_id FROM stores s LEFT JOIN users u ON u.store_id=s.id AND u.role='store' WHERE s.name=? AND s.login_code=? AND s.status='active' ORDER BY u.id LIMIT 1", [storeName, code]); if (!rows.length) return res.status(401).json({ error: '门店或口令错误' }); const identity = { id: rows[0].user_id || null, name, role: 'store', store_id: rows[0].store_id, store_name: rows[0].store_name }; const token = sign(identity); res.json({ token, user: { id: identity.id, name, role: 'store', storeId: identity.store_id, storeName: identity.store_name } }); });
 app.post('/api/auth/staff-login', async (req, res) => { const { name, password, role } = req.body; const rows = await q('SELECT * FROM users WHERE name=? AND role=?', [name, role]); if (!rows.length || !(await bcrypt.compare(password || '', rows[0].password_hash || ''))) return res.status(401).json({ error: '账号或密码错误' }); const token = sign(rows[0]); res.json({ token, user: { id: rows[0].id, name: rows[0].name, role: rows[0].role } }); });
 app.post('/api/auth/verify-password', auth(['store','ops','admin']), verifyActionPassword, (_req,res) => res.json({ ok:true }));
-app.get('/api/me', auth(), (req, res) => res.json({ user: req.user }));
+app.get('/api/me', auth(), async (req, res) => { let store=null; if (req.user.storeId) { const rows=await q('SELECT id,name,city,lat,lng FROM stores WHERE id=?', [req.user.storeId]); if (rows[0]) store={id:rows[0].id,name:rows[0].name,city:rows[0].city||'',lat:rows[0].lat,lng:rows[0].lng}; } res.json({ user: {...req.user, store} }); });
 
-app.get('/api/stores', auth(['ops', 'admin']), async (_req, res) => res.json(await q('SELECT id,name,address,manager_name,status,created_at FROM stores ORDER BY id')));
-app.post('/api/stores', auth(['admin']), async (req, res) => { const { name, address = '', managerName = '', code } = req.body; if (!name || !code) return res.status(400).json({ error: '门店名称和口令必填' }); const r = await execSql('INSERT INTO stores(name,address,manager_name,login_code) VALUES(?,?,?,?)', [name, address, managerName, code]); await seedOrderingCatalogForStore(r.insertId); if (managerName) await execSql("INSERT INTO users(name,store_id,role) VALUES(?,?, 'store')", [managerName, r.insertId]); await log(req, 'create', 'stores', r.insertId, { name }); changed(); res.json({ id: r.insertId, name, address, manager_name: managerName, status: 'active' }); });
-app.patch('/api/stores/:id', auth(['admin']), async (req, res) => { const { name = null, address = null, managerName = null, code = null, status = null } = req.body; await execSql('UPDATE stores SET name=COALESCE(?,name),address=COALESCE(?,address),manager_name=COALESCE(?,manager_name),login_code=COALESCE(?,login_code),status=COALESCE(?,status) WHERE id=?', [name, address, managerName, code, status, req.params.id]); if (managerName) await execSql("UPDATE users SET name=? WHERE store_id=? AND role='store'", [managerName, req.params.id]); await log(req, 'update', 'stores', req.params.id, { changed: req.body }); changed(); res.json((await q('SELECT * FROM stores WHERE id=?', [req.params.id]))[0]); });
+app.get('/api/stores', auth(['ops', 'admin']), async (_req, res) => res.json(await q('SELECT id,name,address,city,lat,lng,manager_name,status,created_at FROM stores ORDER BY id')));
+app.post('/api/stores', auth(['admin']), async (req, res) => { const { name, address = '', managerName = '', code, city = '', lat = null, lng = null } = req.body; if (!name || !code) return res.status(400).json({ error: '门店名称和口令必填' }); const cityV=String(city||'').trim().slice(0,60); const latV=lat===null||lat===''||lat===undefined?null:Number(lat); const lngV=lng===null||lng===''||lng===undefined?null:Number(lng); if ((latV!==null&&(!Number.isFinite(latV)||latV<-90||latV>90))||(lngV!==null&&(!Number.isFinite(lngV)||lngV<-180||lngV>180))) return res.status(400).json({ error: '经纬度无效' }); const r = await execSql('INSERT INTO stores(name,address,city,lat,lng,manager_name,login_code) VALUES(?,?,?,?,?,?,?)', [name, address, cityV, latV, lngV, managerName, code]); await seedOrderingCatalogForStore(r.insertId); if (managerName) await execSql("INSERT INTO users(name,store_id,role) VALUES(?,?, 'store')", [managerName, r.insertId]); await log(req, 'create', 'stores', r.insertId, { name }); changed(); res.json({ id: r.insertId, name, address, city: cityV, lat: latV, lng: lngV, manager_name: managerName, status: 'active' }); });
+app.patch('/api/stores/:id', auth(['admin']), async (req, res) => { const { name = null, address = null, managerName = null, code = null, status = null, city = null, lat = null, lng = null } = req.body; const cityV=city===null||city===undefined?null:String(city).trim().slice(0,60); const latV=lat===null||lat===''||lat===undefined?null:Number(lat); const lngV=lng===null||lng===''||lng===undefined?null:Number(lng); if ((latV!==null&&(!Number.isFinite(latV)||latV<-90||latV>90))||(lngV!==null&&(!Number.isFinite(lngV)||lngV<-180||lngV>180))) return res.status(400).json({ error: '经纬度无效' }); await execSql('UPDATE stores SET name=COALESCE(?,name),address=COALESCE(?,address),city=COALESCE(?,city),lat=COALESCE(?,lat),lng=COALESCE(?,lng),manager_name=COALESCE(?,manager_name),login_code=COALESCE(?,login_code),status=COALESCE(?,status) WHERE id=?', [name, address, cityV, latV, lngV, managerName, code, status, req.params.id]); if (managerName) await execSql("UPDATE users SET name=? WHERE store_id=? AND role='store'", [managerName, req.params.id]); await log(req, 'update', 'stores', req.params.id, { changed: req.body }); changed(); res.json((await q('SELECT * FROM stores WHERE id=?', [req.params.id]))[0]); });
 app.delete('/api/stores/:id', auth(['admin']), verifyActionPassword, async (req, res) => { if (req.body.confirm !== 'DELETE') return res.status(400).json({ error: '需要二次确认' }); await execSql("UPDATE stores SET status='archived' WHERE id=?", [req.params.id]); await log(req, 'archive', 'stores', req.params.id); changed(); res.json({ ok: true }); });
 app.get('/api/users', auth(['admin']), async (_req, res) => res.json(await q("SELECT u.id,u.name,u.store_id,u.role,s.name AS store_name,u.created_at FROM users u LEFT JOIN stores s ON s.id=u.store_id WHERE u.role='store' ORDER BY s.id,u.id")));
 app.get('/api/admin/accounts', auth(['admin']), async (_req,res) => res.json(await q("SELECT id,name,role,created_at FROM users WHERE role IN ('ops','admin') ORDER BY role,id")));
@@ -694,7 +697,7 @@ app.post('/api/staff', auth(['ops','admin']), async (req, res) => {
   if (group !== 'hq' && storeId === null) return res.status(400).json({ error: '门店员工必须选择门店' });
   if (storeId !== null) { const st = (await q("SELECT id FROM stores WHERE id=? AND status='active'", [storeId]))[0]; if (!st) return res.status(404).json({ error: '门店不存在或已停用' }); }
   try {
-    const r = await execSql('INSERT INTO staff(store_id,name,`group`,employment_type,monthly_base,workdays_per_month,position) VALUES(?,?,?,?,?,?)', [storeId, name, group, employmentType, monthlyBase, workdays, position]);
+    const r = await execSql('INSERT INTO staff(store_id,name,`group`,employment_type,monthly_base,workdays_per_month,position) VALUES(?,?,?,?,?,?,?)', [storeId, name, group, employmentType, monthlyBase, workdays, position]);
     await log(req, 'create', 'staff', r.insertId, { storeId, name, group });
     changed();
     res.json((await q('SELECT * FROM staff WHERE id=?', [r.insertId]))[0]);
@@ -1933,21 +1936,20 @@ io.on('connection', socket => socket.emit('ready', { ok: true }));
 app.use((req, res, next) => { if (req.method !== 'GET' || req.path.startsWith('/api/')) return next(); res.sendFile(path.join(__dirname, 'public', 'index.html')); });
 /* V5.3.3 · 11 月天气补录：启动时一次性、异步执行，只补 weather_code 为空的 2026-11 月日报行；
    补录记当日最高温（temperature_2m_max），与提交时记的“当时”实况温度口径不同；单店 8 秒超时，失败跳过记日志，绝不阻塞启动。
-   门店→坐标与前端 STORES_GEO 一致；奥莱店无坐标，暂用西安 [34.34,108.94]。 */
+   门店→坐标读门店表的 lat/lng（迁移 014）；奥莱店无坐标，暂用西安 [34.34,108.94]。 */
 const WX_DESC={0:'晴',1:'多云',2:'多云',3:'阴',45:'雾',48:'雾',51:'毛毛雨',53:'毛毛雨',55:'毛毛雨',61:'雨',63:'雨',65:'雨',66:'冻雨',67:'冻雨',71:'雪',73:'雪',75:'雪',77:'雪',80:'阵雨',81:'阵雨',82:'阵雨',85:'阵雪',86:'阵雪',95:'雷阵雨'};
-const SERVER_STORES_GEO=[{key:'沣西吾悦',lat:34.305,lng:108.765},{key:'咸阳',lat:34.3296,lng:108.7091},{key:'阎良',lat:34.6649,lng:109.2356},{key:'华清池',lat:34.365,lng:109.2072}];
 const SERVER_OULEI_GEO={lat:34.34,lng:108.94};
 async function backfillNovemberWeather(){
   try{
     const rows=await q("SELECT id,store_id,DATE_FORMAT(report_date,'%Y-%m-%d') AS report_date FROM daily_reports WHERE report_date BETWEEN '2026-11-01' AND '2026-11-30' AND weather_code IS NULL ORDER BY store_id,report_date");
     if(!rows.length){console.log('[weather-backfill] 11 月日报均已有天气，无需补录');return}
-    const stores=await q('SELECT id,name FROM stores');
+    const stores=await q('SELECT id,name,city,lat,lng FROM stores');
     const byStore=new Map();
     for(const r of rows){if(!byStore.has(r.store_id))byStore.set(r.store_id,[]);byStore.get(r.store_id).push(r)}
     for(const [storeId,list] of byStore){
       const st=stores.find(x=>Number(x.id)===Number(storeId));
       const name=st?.name||('门店'+storeId);
-      let g=SERVER_STORES_GEO.find(x=>name.includes(x.key));
+      let g=(st&&st.lat&&st.lng)?{lat:Number(st.lat),lng:Number(st.lng)}:null;
       let note='';
       if(!g&&name.includes('奥莱')){g=SERVER_OULEI_GEO;note='奥莱店无坐标，暂用西安 [34.34,108.94]'}
       if(!g){console.log('[weather-backfill] 跳过 '+name+'：无坐标映射');continue}
