@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import XLSX from 'xlsx';
 import PDFDocument from 'pdfkit';
 import fs from 'fs';
+import zlib from 'zlib';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -154,6 +155,329 @@ function buildCostTemplateWorkbook(costs) {
   XLSX.utils.book_append_sheet(wb, ws, '本月费用');
   return wb;
 }
+
+/* V5.3.26 · 管理员一键导出全部数据（纯函数部分）：
+   实测结论——SheetJS 社区版写 xlsx 时会丢弃单元格样式（加粗/底色）与冻结窗格（cell.s 与
+   ws['!freeze'] 写出后均不存在），但列宽（!cols）与数字格式（cell.z）可正常写出。因此表头
+   加粗+浅底色、冻结首行靠 styleXlsxBuffer 对生成的 zip 做后处理：往 xl/styles.xml 追加一个
+   加粗字体、一个浅紫底色填充与一个表头 xf，再往每张表的 sheetView 里写 <pane ySplit=1> 并给
+   首行单元格打上该 xf。zip 只用 Node 内置 zlib + 手写 CRC32 处理，不新增依赖。 */
+/* Excel 日期序列号：1899-12-30 起算，避开 JS Date 的时区问题；支持 'YYYY-MM-DD' 与 'YYYY-MM-DD HH:MM:SS' */
+function excelSerial(v) {
+  if (v == null || v === '') return null;
+  const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if (!m) return null;
+  const days = Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000) + 25569;
+  if (m[4] === undefined) return days;
+  return days + ((+m[4]) * 3600 + (+m[5]) * 60 + (+(m[6] || 0))) / 86400;
+}
+/* CRC32（zip 用，标准多项式 0xEDB88320） */
+const CRC32_TABLE = (() => { const t = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c; } return t; })();
+function crc32(buf) { let c = 0xFFFFFFFF; for (let i = 0; i < buf.length; i++) c = CRC32_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+/* 解出 zip 条目：[{name, time, date, content(Buffer, 已解压)}]；解析失败返回 null */
+function unzipEntries(buf) {
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) { if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; } }
+  if (eocd < 0) return null;
+  const count = buf.readUInt16LE(eocd + 10);
+  const cdOff = buf.readUInt32LE(eocd + 16);
+  const entries = [];
+  let p = cdOff;
+  for (let i = 0; i < count; i++) {
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) return null;
+    const method = buf.readUInt16LE(p + 10);
+    const time = buf.readUInt16LE(p + 12), date = buf.readUInt16LE(p + 14);
+    const csize = buf.readUInt32LE(p + 20), usize = buf.readUInt32LE(p + 24);
+    const fnLen = buf.readUInt16LE(p + 28), exLen = buf.readUInt16LE(p + 30), coLen = buf.readUInt16LE(p + 32);
+    const lho = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + fnLen);
+    if (lho + 30 > buf.length || buf.readUInt32LE(lho) !== 0x04034b50) return null;
+    const lfn = buf.readUInt16LE(lho + 26), lex = buf.readUInt16LE(lho + 28);
+    const dataStart = lho + 30 + lfn + lex;
+    if (dataStart + csize > buf.length) return null;
+    const comp = buf.subarray(dataStart, dataStart + csize);
+    let content;
+    try { content = method === 8 ? zlib.inflateRawSync(comp) : Buffer.from(comp); } catch { return null; }
+    if (content.length !== usize) return null;
+    entries.push({ name, time, date, content });
+    p += 46 + fnLen + exLen + coLen;
+  }
+  return entries;
+}
+/* 把条目写回 zip（全部按 STORED 存放，Excel 可正常打开） */
+function zipEntries(entries) {
+  const parts = [], cd = [];
+  let offset = 0;
+  for (const e of entries) {
+    const nameBuf = Buffer.from(e.name, 'utf8');
+    const crc = crc32(e.content);
+    const lh = Buffer.alloc(30);
+    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0x0800, 6);
+    lh.writeUInt16LE(0, 8); lh.writeUInt16LE(e.time, 10); lh.writeUInt16LE(e.date, 12);
+    lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(e.content.length, 18); lh.writeUInt32LE(e.content.length, 22);
+    lh.writeUInt16LE(nameBuf.length, 26); lh.writeUInt16LE(0, 28);
+    parts.push(lh, nameBuf, e.content);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8);
+    c.writeUInt16LE(0, 10); c.writeUInt16LE(e.time, 12); c.writeUInt16LE(e.date, 14);
+    c.writeUInt32LE(crc, 16); c.writeUInt32LE(e.content.length, 20); c.writeUInt32LE(e.content.length, 24);
+    c.writeUInt16LE(nameBuf.length, 28); c.writeUInt16LE(0, 30); c.writeUInt16LE(0, 32);
+    c.writeUInt16LE(0, 34); c.writeUInt16LE(0, 36); c.writeUInt32LE(0, 38); c.writeUInt32LE(offset, 42);
+    cd.push(c, nameBuf);
+    offset += 30 + nameBuf.length + e.content.length;
+  }
+  const cdBuf = Buffer.concat(cd);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(entries.length, 8); eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cdBuf.length, 12); eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...parts, cdBuf, eocd]);
+}
+/* 往 styles.xml 追加表头样式（加粗 + 浅紫底 F2F0F7），返回 {xml, headerXf}；结构不符返回 null（调用方降级为不加样式） */
+function patchExportStyles(xml) {
+  const fontsM = xml.match(/<fonts count="(\d+)">/);
+  const fillsM = xml.match(/<fills count="(\d+)">/);
+  const xfsM = xml.match(/<cellXfs count="(\d+)">/);
+  if (!fontsM || !fillsM || !xfsM || !xml.includes('</fonts>') || !xml.includes('</fills>') || !xml.includes('</cellXfs>')) return null;
+  const fontId = Number(fontsM[1]), fillId = Number(fillsM[1]), headerXf = Number(xfsM[1]);
+  xml = xml.replace(/<fonts count="\d+">/, `<fonts count="${fontId + 1}">`)
+    .replace('</fonts>', `<font><b/><sz val="11"/><color theme="1"/><name val="Calibri"/><family val="2"/></font></fonts>`);
+  xml = xml.replace(/<fills count="\d+">/, `<fills count="${fillId + 1}">`)
+    .replace('</fills>', `<fill><patternFill patternType="solid"><fgColor rgb="FFF2F0F7"/><bgColor rgb="FFF2F0F7"/></patternFill></fill></fills>`);
+  xml = xml.replace(/<cellXfs count="\d+">/, `<cellXfs count="${headerXf + 1}">`)
+    .replace('</cellXfs>', `<xf numFmtId="0" fontId="${fontId}" fillId="${fillId}" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>`);
+  return { xml, headerXf };
+}
+/* 单张表：冻结首行 + 首行单元格打表头样式 */
+function patchExportSheetXml(xml, headerXf) {
+  if (!xml.includes('<pane')) {
+    const nv = xml.replace(/<sheetView([^>]*?)\/>/, `<sheetView$1><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView>`);
+    if (nv !== xml) xml = nv;
+  }
+  if (headerXf != null) {
+    xml = xml.replace(/<row r="1"([^>]*)>([\s\S]*?)<\/row>/, (m, attrs, inner) => {
+      const styled = inner.replace(/<c r="([A-Z]+1)"([^>]*?)>/g, (cm, ref, rest) => {
+        if (/ s="/.test(rest)) return `<c r="${ref}"${rest.replace(/ s="[^"]*"/, ` s="${headerXf}"`)}>`;
+        return `<c r="${ref}" s="${headerXf}"${rest}>`;
+      });
+      return `<row r="1"${attrs}>${styled}</row>`;
+    });
+  }
+  return xml;
+}
+/* zip 后处理：每张表冻结首行、首行加粗+浅底色；解析失败时原样返回 */
+function styleXlsxBuffer(input) {
+  const buf = Buffer.isBuffer(input) ? input : Buffer.from(input);
+  const entries = unzipEntries(buf);
+  if (!entries) return buf;
+  const byName = new Map(entries.map(e => [e.name, e]));
+  const wbXml = byName.get('xl/workbook.xml')?.content.toString('utf8') || '';
+  const relsXml = byName.get('xl/_rels/workbook.xml.rels')?.content.toString('utf8') || '';
+  const relMap = new Map();
+  for (const m of relsXml.matchAll(/<Relationship\b[^>]*>/g)) {
+    const id = /Id="([^"]+)"/.exec(m[0])?.[1], tg = /Target="([^"]+)"/.exec(m[0])?.[1];
+    if (id && tg) relMap.set(id, tg);
+  }
+  let sheetFiles = [];
+  for (const m of wbXml.matchAll(/<sheet\b[^>]*r:id="([^"]+)"[^>]*\/>/g)) {
+    const tg = relMap.get(m[1]);
+    if (tg) sheetFiles.push(tg.startsWith('xl/') ? tg : 'xl/' + tg.replace(/^\//, ''));
+  }
+  if (!sheetFiles.length) sheetFiles = entries.filter(e => /^xl\/worksheets\/sheet\d+\.xml$/.test(e.name)).map(e => e.name);
+  let headerXf = null;
+  const styles = byName.get('xl/styles.xml');
+  if (styles) {
+    const patched = patchExportStyles(styles.content.toString('utf8'));
+    if (patched) { styles.content = Buffer.from(patched.xml, 'utf8'); headerXf = patched.headerXf; }
+  }
+  for (const f of sheetFiles) {
+    const e = byName.get(f);
+    if (e) e.content = Buffer.from(patchExportSheetXml(e.content.toString('utf8'), headerXf), 'utf8');
+  }
+  return zipEntries(entries);
+}
+/* 导出列规格：h 表头，t 类型（date/datetime/money/qty/int/pct/num6/text） */
+const EXPORT_NUM_FMT = { date:'yyyy-mm-dd', datetime:'yyyy-mm-dd hh:mm', money:'#,##0.00', qty:'#,##0.00', int:'#,##0', pct:'0.0"%"', num6:'#,##0.000000' };
+function dispWidth(s) { let w = 0; for (const ch of String(s ?? '')) w += ch.charCodeAt(0) > 255 ? 2 : 1; return w; }
+function buildExportSheet(wb, name, columns, rows) {
+  const safeName = String(name).replace(/[\[\]:*?\/\\]/g, '').slice(0, 31) || '数据';
+  const aoa = [columns.map(c => c.h), ...rows.map(r => r.map(v => v ?? null))];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  for (let ri = 1; ri < aoa.length; ri++) {
+    for (let ci = 0; ci < columns.length; ci++) {
+      const t = columns[ci].t;
+      if (t === 'text') continue;
+      const ref = XLSX.utils.encode_cell({ r: ri, c: ci });
+      const raw = aoa[ri][ci];
+      if (t === 'date' || t === 'datetime') {
+        const serial = excelSerial(raw);
+        if (serial == null) { delete ws[ref]; continue; }
+        ws[ref] = { t:'n', v: serial, z: EXPORT_NUM_FMT[t] };
+      } else {
+        const n = Number(raw);
+        if (raw == null || raw === '' || !Number.isFinite(n)) { delete ws[ref]; continue; }
+        if (!ws[ref]) ws[ref] = { t:'n', v: n }; else { ws[ref].t = 'n'; ws[ref].v = n; }
+        ws[ref].z = EXPORT_NUM_FMT[t];
+      }
+    }
+  }
+  ws['!cols'] = columns.map((c, ci) => {
+    let w = dispWidth(c.h);
+    for (const r of aoa.slice(1, 301)) {
+      const v = r[ci];
+      if (v == null || v === '') continue;
+      let s;
+      if (c.t === 'date') s = String(v).slice(0, 10);
+      else if (c.t === 'datetime') s = String(v).slice(0, 16);
+      else if (c.t === 'money' || c.t === 'qty') s = Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      else if (c.t === 'int') s = String(Math.round(Number(v) || 0));
+      else if (c.t === 'pct') s = String(v) + '%';
+      else s = String(v);
+      w = Math.max(w, dispWidth(s));
+    }
+    const min = c.t === 'datetime' ? 17 : c.t === 'date' ? 12 : (c.t === 'money' || c.t === 'qty') ? 14 : 10;
+    return { wch: Math.min(42, Math.max(min, w + 2)) };
+  });
+  XLSX.utils.book_append_sheet(wb, ws, safeName);
+}
+/* 日报摊平字段（与前端 standardFields 同源同序；第 5 项为历史别名键） */
+const REPORT_EXPORT_FIELDS = [
+  ['totalRevenue','总营业额','元','money','revenue'],
+  ['discounts','优惠/折扣券合计','元','money'],
+  ['received','实收金额','元','money'],
+  ['onlineMeituanGroup','美团团购','元','money'],
+  ['onlineMeituanDelivery','美团外卖','元','money'],
+  ['onlineDouyinGroup','抖音团购','元','money'],
+  ['onlineTaobaoFlash','淘宝闪购','元','money'],
+  ['platformTotal','合计平台收入','元','money'],
+  ['memberCardConsumption','会员卡消费','元','money'],
+  ['memberCardRecharge','会员卡充值','元','money'],
+  ['cash','现金','元','money'],
+  ['onsiteDigital','微信/支付宝/云闪付到店','元','money'],
+  ['trialCount','试吃数量','个','int'],
+  ['wasteCount','报损数量','个','int'],
+  ['trialAmount','试吃金额','元','money'],
+  ['trialRatio','试吃占比','%','pct'],
+  ['wasteAmount','报损金额','元','money'],
+  ['wasteRatio','报损占比','%','pct','wasteRate'],
+  ['physicalCardBalance','会员实体卡余量','张','int'],
+  ['eggTartGiftCount','蛋挞抖音赠送','个','int'],
+  ['eggTartGiftAmount','蛋挞赠送金额','元','money'],
+  ['orders','订单量','单','int'],
+  ['members','会员新增','人','int'],
+  ['productionWaste','生产报废','元','money'],
+  ['eveningWaste','晚间报废','元','money'],
+  ['checkinWaste','打卡及其他报废','元','money'],
+  ['trialSaleWaste','试卖报废','元','money'],
+];
+/* 预判项目中文名（与前端 PL_FORECAST_META 同源） */
+const FORECAST_LABELS = { material_daily_pct:'原料日预估率', waste_material_pct:'报废食材率', packaging_daily_pct:'包材日预估率', payment_daily_pct:'手续费日预估率', r48_pct:'R48', vat_rate:'增值税率', material_budget_pct:'原料预算率', packaging_budget_pct:'包材预算率', payment_budget_pct:'手续费预算率', production_waste_budget_pct:'生产报废预算率', discount_budget_pct:'优惠预算率', discount_budget_base:'优惠预算基数', cost_labor_social:'社保、公积金计划', cost_dorm_fee:'员工宿舍费计划', cost_rent_commission:'提成租金计划', cost_rent_fixed:'固定租金、物业费计划', cost_marketing_fee:'推广费计划', cost_utilities_fee:'水电费计划', cost_office_fee:'办公费用计划', cost_supplies_cost:'物料成本计划', cost_storage_fee:'仓储费计划', cost_other_fee:'其他费用计划', cost_transport_fee:'运输费计划', cost_depreciation:'折旧摊销费计划' };
+const EXPORT_ROLE_LABEL = { store:'店长', ops:'运营', admin:'管理员' };
+const EXPORT_GROUP_LABEL = { front:'前厅', kitchen:'后厨', hq:'总部' };
+const EXPORT_GOAL_RULE_LABEL = { average:'按天平均', weekendWeight:'周末权重', holidayWeight:'节假日权重（含调休）' };
+const EXPORT_ISSUE_STATUS_LABEL = { pending:'待处理', processing:'处理中', resolved:'已解决', closed:'已关闭' };
+const EXPORT_EXC_STATUS_LABEL = { open:'待处理', processing:'处理中', resolved:'已解决', ignored:'已忽略' };
+const EXPORT_ANN_TYPE_LABEL = { note:'标注', comment:'评论', reminder:'提醒', special:'特殊情况' };
+/* V5.3.26 · 全部数据工作簿（纯函数）：每种业务数据一张表；敏感列（登录口令、密码哈希、AI Key）
+   与原始 JSON（日报 payload、审计 detail、导入 summary）不导出；系统表（迁移记录）不导出。 */
+function buildAllDataWorkbook(d) {
+  const wb = XLSX.utils.book_new();
+  const S = (name, cols, rows) => buildExportSheet(wb, name, cols, rows);
+  const num = v => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+  const weatherOf = r => [r.weather_desc, r.weather_temp != null ? Number(r.weather_temp) + '°C' : ''].filter(Boolean).join(' ');
+  S('门店', [
+    {h:'门店ID',t:'int'},{h:'门店名称',t:'text'},{h:'地址',t:'text'},{h:'城市',t:'text'},
+    {h:'纬度',t:'num6'},{h:'经度',t:'num6'},{h:'店长',t:'text'},{h:'状态',t:'text'},{h:'创建时间',t:'datetime'},
+  ], d.stores.map(s => [s.id, s.name, s.address, s.city, s.lat, s.lng, s.manager_name, s.status === 'active' ? '在营' : '停用', s.created_at]));
+  S('用户账号', [
+    {h:'用户ID',t:'int'},{h:'姓名',t:'text'},{h:'所属门店',t:'text'},{h:'角色',t:'text'},{h:'创建时间',t:'datetime'},
+  ], d.users.map(u => [u.id, u.name, u.store_name || (u.store_id ? '' : '总部'), EXPORT_ROLE_LABEL[u.role] || u.role, u.created_at]));
+  const canonKeys = new Set(REPORT_EXPORT_FIELDS.map(f => f[0]).concat(['revenue', 'wasteRate']));
+  const customFields = (d.fields || []).filter(f => f.enabled && !canonKeys.has(f.key));
+  const reportCols = [{h:'日期',t:'date'},{h:'门店',t:'text'},{h:'提交人',t:'text'},{h:'天气',t:'text'}];
+  for (const [key, label, unit, type, fallback] of REPORT_EXPORT_FIELDS) {
+    reportCols.push({h: unit ? `${label}（${unit}）` : label, t: type, key, fallback});
+    if (key === 'orders') reportCols.push({h:'客单价（元）', t:'money', key:'__avgOrderValue'});
+  }
+  reportCols.push({h:'备注', t:'text', key:'note'});
+  for (const f of customFields) reportCols.push({h: f.unit ? `${f.label}（${f.unit}）` : f.label, t: f.field_type === 'number' ? 'qty' : 'text', key: f.key});
+  const reportRows = d.reports.map(r => {
+    const p = json(r.payload);
+    const revenue = num(p.totalRevenue ?? p.revenue);
+    const orders = num(p.orders);
+    const row = [String(r.report_date).slice(0, 10), r.store_name, r.submitter_name, weatherOf(r)];
+    for (const [key, label, unit, type, fallback] of REPORT_EXPORT_FIELDS) {
+      row.push(num(p[key] ?? (fallback ? p[fallback] : undefined)));
+      if (key === 'orders') row.push(revenue != null && orders ? Math.round(revenue / orders * 100) / 100 : null);
+    }
+    row.push(p.note ?? null);
+    for (const f of customFields) row.push(f.field_type === 'number' ? num(p[f.key]) : (p[f.key] ?? null));
+    return row;
+  });
+  S('日报', reportCols, reportRows);
+  S('月费用', [
+    {h:'门店',t:'text'},{h:'月份',t:'text'},
+    ...PL_COST_FIELDS.map(f => ({h: `${PL_COST_LABELS[f]}（元）`, t:'money'})),
+    {h:'录入人',t:'text'},{h:'更新时间',t:'datetime'},
+  ], d.costs.map(c => [c.store_name, c.month, ...PL_COST_FIELDS.map(f => num(c[f])), c.creator_name, c.updated_at]));
+  S('员工', [
+    {h:'员工ID',t:'int'},{h:'姓名',t:'text'},{h:'所属门店',t:'text'},{h:'分组',t:'text'},{h:'用工类型',t:'text'},
+    {h:'职位',t:'text'},{h:'月工资基数（元）',t:'money'},{h:'应出勤天数',t:'int'},{h:'状态',t:'text'},{h:'创建时间',t:'datetime'},
+  ], d.staff.map(s => [s.id, s.name, s.store_name || '总部', EXPORT_GROUP_LABEL[s.group] || s.group, s.employment_type === 'part' ? '兼职' : '全职', s.position, num(s.monthly_base), s.workdays_per_month, s.enabled ? '在职' : '已停用', s.created_at]));
+  S('工时', [
+    {h:'员工',t:'text'},{h:'所属门店',t:'text'},{h:'分组',t:'text'},{h:'日期',t:'date'},{h:'工时（小时）',t:'qty'},
+  ], d.hours.map(w => [w.staff_name, w.store_name || '总部', EXPORT_GROUP_LABEL[w.staff_group] || w.staff_group, String(w.work_date).slice(0, 10), num(w.hours)]));
+  S('预判', [
+    {h:'门店',t:'text'},{h:'月份',t:'text'},{h:'项目',t:'text'},{h:'类型',t:'text'},{h:'数值',t:'qty'},{h:'是否锁定',t:'text'},{h:'来源',t:'text'},{h:'最后修改人',t:'text'},{h:'更新时间',t:'datetime'},
+  ], d.forecasts.map(f => [f.store_name, f.month, FORECAST_LABELS[f.field] || f.field, f.kind === 'pct' ? '百分比' : '金额', num(f.value), f.locked ? '是' : '否', f.source === 'manual' ? '手动' : '自动', f.updated_by, f.updated_at]));
+  S('月目标', [
+    {h:'门店',t:'text'},{h:'月份',t:'text'},{h:'目标类型',t:'text'},{h:'目标值（元）',t:'money'},{h:'拆分规则',t:'text'},{h:'版本',t:'int'},{h:'是否锁定',t:'text'},{h:'创建人',t:'text'},{h:'创建时间',t:'datetime'},
+  ], d.goals.map(g => [g.store_name, g.month, g.goal_type === 'revenue' ? '实收金额目标' : g.goal_type, num(g.goal_value), EXPORT_GOAL_RULE_LABEL[g.rule] || g.rule, g.version, g.locked ? '是' : '否', g.creator_name, g.created_at]));
+  S('每日任务', [
+    {h:'门店',t:'text'},{h:'日期',t:'date'},{h:'任务标题',t:'text'},{h:'目标值（元）',t:'money'},{h:'单位',t:'text'},{h:'实际值（元）',t:'money'},{h:'状态',t:'text'},{h:'创建时间',t:'datetime'},
+  ], d.tasks.map(t => [t.store_name, String(t.task_date).slice(0, 10), t.title, num(t.target_value), t.unit, num(t.actual_value), t.status === 'done' ? '已完成' : '进行中', t.created_at]));
+  S('周月复盘', [
+    {h:'门店',t:'text'},{h:'周期类型',t:'text'},{h:'周期',t:'text'},{h:'标题',t:'text'},{h:'内容',t:'text'},{h:'亮点',t:'text'},{h:'问题',t:'text'},{h:'下一步',t:'text'},{h:'作者',t:'text'},{h:'创建时间',t:'datetime'},
+  ], d.reviews.map(r => [r.store_name, r.period_type === 'week' ? '周' : r.period_type === 'month' ? '月' : r.period_type, r.period_key, r.title, r.content, r.highlights, r.blockers, r.next_actions, r.author_name, r.created_at]));
+  S('日历备注', [
+    {h:'门店',t:'text'},{h:'日期',t:'date'},{h:'类型',t:'text'},{h:'标题',t:'text'},{h:'内容',t:'text'},{h:'提醒时间',t:'datetime'},{h:'状态',t:'text'},{h:'作者',t:'text'},{h:'创建时间',t:'datetime'},
+  ], d.annotations.map(a => [a.store_name, String(a.annotation_date).slice(0, 10), EXPORT_ANN_TYPE_LABEL[a.annotation_type] || a.annotation_type, a.title, a.content, a.reminder_at, a.status === 'done' ? '已完成' : '待办', a.author_name, a.created_at]));
+  S('反馈建议', [
+    {h:'门店',t:'text'},{h:'提交人',t:'text'},{h:'类型',t:'text'},{h:'内容',t:'text'},{h:'状态',t:'text'},{h:'处理人',t:'text'},{h:'处理时间',t:'datetime'},{h:'处理备注',t:'text'},{h:'创建时间',t:'datetime'},
+  ], d.issues.map(i => [i.store_name, i.submitter_name, i.type, i.content, EXPORT_ISSUE_STATUS_LABEL[i.status] || i.status, i.handler_name, i.handled_at, i.handling_note, i.created_at]));
+  S('报货分类', [
+    {h:'门店',t:'text'},{h:'分类编码',t:'text'},{h:'分类名称',t:'text'},{h:'排序',t:'int'},{h:'状态',t:'text'},{h:'创建时间',t:'datetime'},
+  ], d.categories.map(c => [c.store_name, c.category_code, c.name, c.sort_order, c.enabled ? '启用' : '停用', c.created_at]));
+  S('报货产品', [
+    {h:'门店',t:'text'},{h:'分类',t:'text'},{h:'SKU',t:'text'},{h:'产品名称',t:'text'},{h:'单位',t:'text'},{h:'单价（元）',t:'money'},{h:'排序',t:'int'},{h:'状态',t:'text'},{h:'备注',t:'text'},
+  ], d.products.map(p => [p.store_name, p.category_name, p.sku, p.name, p.unit, num(p.unit_price), p.sort_order, p.enabled ? '启用' : '停用', p.note]));
+  S('每日报货', [
+    {h:'门店',t:'text'},{h:'日期',t:'date'},{h:'目标金额（元）',t:'money'},{h:'状态',t:'text'},{h:'总数量',t:'qty'},{h:'总金额（元）',t:'money'},{h:'提交人',t:'text'},{h:'提交时间',t:'datetime'},
+  ], d.orders.map(o => [o.store_name, String(o.order_date).slice(0, 10), num(o.target_value), o.status === 'submitted' ? '已提交' : '草稿', num(o.total_quantity), num(o.total_amount), o.submitter_name, o.submitted_at]));
+  S('报货明细', [
+    {h:'门店',t:'text'},{h:'日期',t:'date'},{h:'分类',t:'text'},{h:'SKU',t:'text'},{h:'产品名称',t:'text'},{h:'单位',t:'text'},{h:'单价（元）',t:'money'},{h:'数量',t:'qty'},{h:'金额（元）',t:'money'},
+  ], d.orderItems.map(i => [i.store_name, String(i.order_date).slice(0, 10), i.category_name, i.sku, i.product_name, i.unit, num(i.unit_price), num(i.quantity), num(i.amount)]));
+  S('目标版本', [
+    {h:'门店',t:'text'},{h:'月份',t:'text'},{h:'目标',t:'text'},{h:'版本',t:'int'},{h:'目标值（元）',t:'money'},{h:'拆分规则',t:'text'},{h:'修改人',t:'text'},{h:'修改原因',t:'text'},{h:'创建时间',t:'datetime'},
+  ], d.goalVersions.map(v => [v.store_name, v.month, '实收金额目标', v.version, num(v.goal_value), EXPORT_GOAL_RULE_LABEL[v.rule] || v.rule, v.changer_name, v.reason, v.created_at]));
+  S('异常记录', [
+    {h:'门店',t:'text'},{h:'日期',t:'date'},{h:'异常类型',t:'text'},{h:'状态',t:'text'},{h:'备注',t:'text'},{h:'处理人',t:'text'},{h:'处理时间',t:'datetime'},{h:'创建时间',t:'datetime'},
+  ], d.exceptions.map(e => [e.store_name, String(e.exception_date).slice(0, 10), e.exception_type, EXPORT_EXC_STATUS_LABEL[e.status] || e.status, e.note, e.handler_name, e.handled_at, e.created_at]));
+  S('排行指标', [
+    {h:'指标',t:'text'},{h:'标签',t:'text'},{h:'单位',t:'text'},{h:'来源',t:'text'},{h:'聚合方式',t:'text'},{h:'状态',t:'text'},{h:'排序',t:'int'},
+  ], d.ranking.map(m => [m.metric_key, m.label, m.unit, m.source_key, m.aggregation === 'avg' ? '平均' : '合计', m.enabled ? '启用' : '停用', m.sort_order]));
+  S('导入记录', [
+    {h:'门店',t:'text'},{h:'来源文件',t:'text'},{h:'行数',t:'int'},{h:'导入人',t:'text'},{h:'导入时间',t:'datetime'},
+  ], d.imports.map(i => [i.store_name, i.source_name, i.row_count, i.importer_name, i.created_at]));
+  S('日报字段', [
+    {h:'字段',t:'text'},{h:'键名',t:'text'},{h:'类型',t:'text'},{h:'单位',t:'text'},{h:'必填',t:'text'},{h:'排序',t:'int'},{h:'启用',t:'text'},
+  ], d.fields.map(f => [f.label, f.key, f.field_type === 'number' ? '数字' : '文字', f.unit, f.required ? '是' : '否', f.sort_order, f.enabled ? '是' : '否']));
+  S('审计日志', [
+    {h:'时间',t:'datetime'},{h:'操作人',t:'text'},{h:'动作',t:'text'},{h:'对象',t:'text'},{h:'对象ID',t:'text'},
+  ], d.audit.map(a => [a.created_at, a.user_name, a.action, a.entity, a.entity_id]));
+  return wb;
+}
+
 const round2 = v => Math.round(Number(v || 0) * 100) / 100;
 // 每日工资：全职 日薪=月基数/应出勤天数，时薪=日薪/8，8小时内按时薪、超出按15元/时；兼职按12.5元/时；工时非法返回 null。
 function calcDailyWage(staff, hours) {
@@ -460,7 +784,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.25-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.26-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -2055,6 +2379,46 @@ app.get('/api/export/pl.csv', async (req, res) => { let identity; try { identity
   const data = await getPLData(storeId, month); const lines = [`门店,${store.name}`, `月份,${month}`, `日报天数,${data.reportDays}`, `费用录入状态,${data.costsEntered ? '已录入' : '未录入（成本按 0 计算）'}`, '', '项目,金额（元）']; for (const [label, amount] of plCsvRows(data)) lines.push(csvCell(label) + ',' + amount); const asciiName = `oneira-pl-${month}.csv`; const utf8Name = encodeURIComponent(`oneira-pl-${store.name}-${month}.csv`); res.setHeader('Content-Type', 'text/csv; charset=utf-8'); res.setHeader('Content-Disposition', `attachment; filename="${asciiName}"; filename*=UTF-8''${utf8Name}`); res.send('\ufeff' + lines.join('\n')); });
 /* V5.3.13 · 下载费用模板 xlsx：19 项两列，金额预填当前已保存值（无则 0） */
 app.get('/api/export/monthly-costs-template.xlsx', async (req, res) => { let identity; try { identity = jwt.verify(req.query.token || '', secret()); if (!['ops','admin'].includes(identity.role)) throw new Error('forbidden'); } catch { return res.status(401).json({ error: '登录已失效' }); } const month = validMonth(req.query.month) || currentMonth(); const storeId = Number(req.query.storeId); if (!Number.isInteger(storeId) || storeId <= 0) return res.status(400).json({ error: '请选择门店' }); const row = (await q('SELECT * FROM monthly_costs WHERE store_id=? AND `month`=?', [storeId, month]))[0]; const costs = {}; for (const f of PL_COST_FIELDS) costs[f] = Number(row?.[f] || 0); const buf = XLSX.write(buildCostTemplateWorkbook(costs), { type: 'buffer', bookType: 'xlsx' }); const storeRow = (await q('SELECT name FROM stores WHERE id=?', [storeId]))[0]; const asciiName = `oneira-monthly-costs-${month}.xlsx`; const utf8Name = encodeURIComponent(`oneira-费用模板-${storeRow?.name || ''}-${month}.xlsx`); res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', `attachment; filename="${asciiName}"; filename*=UTF-8''${utf8Name}`); res.send(buf); });
+
+/* V5.3.26 · 管理员一键导出全部数据：一个 .xlsx，每种业务数据一张中文表；登录口令、密码哈希、
+   AI Key 与原始 JSON 不导出；系统表不导出。导出动作记一条审计日志。 */
+app.get('/api/export/all.xlsx', auth(['admin']), async (req, res) => {
+  try {
+    const todayStr = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const [stores, users, fields, reports, costs, staff, hours, forecasts, goals, tasks, reviews, annotations, issues, categories, products, orders, orderItems, goalVersions, exceptions, ranking, imports, audit] = await Promise.all([
+      q(`SELECT id, name, address, city, lat, lng, manager_name, status, created_at FROM stores ORDER BY id`),
+      q(`SELECT u.id, u.name, u.store_id, u.role, u.created_at, s.name AS store_name FROM users u LEFT JOIN stores s ON s.id=u.store_id ORDER BY FIELD(u.role,'admin','ops','store'), u.name`),
+      q(`SELECT * FROM report_fields ORDER BY sort_order, id`),
+      q(`SELECT r.*, s.name AS store_name, COALESCE(r.submitted_by_name, u.name) AS submitter_name FROM daily_reports r JOIN stores s ON s.id=r.store_id LEFT JOIN users u ON u.id=r.submitted_by ORDER BY s.name, r.report_date`),
+      q(`SELECT c.*, s.name AS store_name, u.name AS creator_name FROM monthly_costs c JOIN stores s ON s.id=c.store_id LEFT JOIN users u ON u.id=c.created_by ORDER BY s.name, c.month`),
+      q(`SELECT st.*, s.name AS store_name FROM staff st LEFT JOIN stores s ON s.id=st.store_id ORDER BY COALESCE(s.name,'总部'), st.group, st.name`),
+      q(`SELECT w.*, st.name AS staff_name, st.group AS staff_group, s.name AS store_name FROM work_hours w JOIN staff st ON st.id=w.staff_id LEFT JOIN stores s ON s.id=st.store_id ORDER BY COALESCE(s.name,'总部'), st.name, w.work_date`),
+      q(`SELECT f.*, s.name AS store_name FROM pl_forecasts f JOIN stores s ON s.id=f.store_id ORDER BY s.name, f.month, f.field`),
+      q(`SELECT g.*, s.name AS store_name, u.name AS creator_name FROM monthly_goals g JOIN stores s ON s.id=g.store_id LEFT JOIN users u ON u.id=g.created_by ORDER BY s.name, g.month`),
+      q(`SELECT t.*, s.name AS store_name FROM tasks t JOIN stores s ON s.id=t.store_id ORDER BY s.name, t.task_date`),
+      q(`SELECT r.*, s.name AS store_name, u.name AS author_name FROM period_reviews r JOIN stores s ON s.id=r.store_id LEFT JOIN users u ON u.id=r.author_id ORDER BY s.name, r.period_type, r.period_key`),
+      q(`SELECT a.*, s.name AS store_name, u.name AS author_name FROM calendar_annotations a JOIN stores s ON s.id=a.store_id LEFT JOIN users u ON u.id=a.author_id ORDER BY s.name, a.annotation_date`),
+      q(`SELECT i.*, s.name AS store_name, u.name AS handler_name FROM issues i JOIN stores s ON s.id=i.store_id LEFT JOIN users u ON u.id=i.handler_id ORDER BY s.name, i.created_at DESC`),
+      q(`SELECT c.*, s.name AS store_name FROM ordering_categories c JOIN stores s ON s.id=c.store_id ORDER BY s.name, c.sort_order`),
+      q(`SELECT p.*, s.name AS store_name, c.name AS category_name FROM ordering_products p JOIN stores s ON s.id=p.store_id LEFT JOIN ordering_categories c ON c.id=p.category_id ORDER BY s.name, COALESCE(c.sort_order,9999), p.sort_order`),
+      q(`SELECT o.*, s.name AS store_name, COALESCE(o.submitted_by_name, u.name) AS submitter_name FROM daily_orders o JOIN stores s ON s.id=o.store_id LEFT JOIN users u ON u.id=o.submitted_by ORDER BY o.order_date, s.name`),
+      q(`SELECT i.*, o.order_date, s.name AS store_name FROM daily_order_items i JOIN daily_orders o ON o.id=i.order_id JOIN stores s ON s.id=o.store_id ORDER BY o.order_date, s.name, i.category_name, i.sort_order`),
+      q(`SELECT v.*, s.name AS store_name, u.name AS changer_name FROM goal_versions v JOIN stores s ON s.id=v.store_id LEFT JOIN users u ON u.id=v.changed_by ORDER BY s.name, v.month, v.version`),
+      q(`SELECT e.*, s.name AS store_name, u.name AS handler_name FROM operational_exceptions e JOIN stores s ON s.id=e.store_id LEFT JOIN users u ON u.id=e.handled_by ORDER BY s.name, e.exception_date DESC`),
+      q(`SELECT * FROM ranking_metrics ORDER BY sort_order, id`),
+      q(`SELECT i.id, i.store_id, i.source_name, i.row_count, i.imported_by, i.created_at, s.name AS store_name, u.name AS importer_name FROM ordering_imports i JOIN stores s ON s.id=i.store_id LEFT JOIN users u ON u.id=i.imported_by ORDER BY s.name, i.created_at DESC`),
+      q(`SELECT a.id, a.user_id, a.action, a.entity, a.entity_id, a.created_at, u.name AS user_name FROM audit_logs a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.created_at DESC LIMIT 5000`),
+    ]);
+    const wb = buildAllDataWorkbook({ stores, users, fields, reports, costs, staff, hours, forecasts, goals, tasks, reviews, annotations, issues, categories, products, orders, orderItems, goalVersions, exceptions, ranking, imports, audit });
+    const buf = styleXlsxBuffer(XLSX.write(wb, { type:'buffer', bookType:'xlsx' }));
+    try { await log(req, 'export', 'all_data', 'all', { sheets: wb.SheetNames.length }); } catch {}
+    res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    const asciiName = `oneira-all-${todayStr}.xlsx`;
+    const utf8Name = encodeURIComponent(`oneira-全部数据-${todayStr}.xlsx`);
+    res.setHeader('Content-Disposition', `attachment; filename="${asciiName}"; filename*=UTF-8''${utf8Name}`);
+    res.send(buf);
+  } catch (e) { console.error('[export-all]', e); res.status(500).json({ error: '导出失败：' + (e.message || '请重试') }); }
+});
 
 io.on('connection', socket => socket.emit('ready', { ok: true }));
 app.use((req, res, next) => { if (req.method !== 'GET' || req.path.startsWith('/api/')) return next(); res.sendFile(path.join(__dirname, 'public', 'index.html')); });
