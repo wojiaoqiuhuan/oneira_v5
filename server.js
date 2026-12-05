@@ -460,30 +460,36 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.22-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.23-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
-app.get('/api/weather', async (req, res) => {
-  const lat = Number(req.query.lat), lon = Number(req.query.lon);
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return res.status(400).json({ error: '经纬度参数无效' });
-  const city = String(req.query.city || '').slice(0, 40);
+/* V5.3.23 · 天气预报取数（/api/weather 与报货建议共用同一份 10 分钟缓存）：失败返回 null，不抛错 */
+async function getWxForecast(lat, lon, city) {
   const key = lat + ',' + lon + (city ? ':' + city : '');
   const cached = WX_CACHE.get(key);
-  if (cached && Date.now() - cached.at < 600000) return res.json(cached.data);
+  if (cached && Date.now() - cached.at < 600000) return cached.data;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 8000);
   try {
     const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&current=temperature_2m,weather_code&daily=weather_code&timezone=Asia%2FShanghai&forecast_days=7';
     const r = await fetch(url, { signal: ctl.signal });
-    if (!r.ok) return res.status(502).json({ error: '天气服务暂不可用' });
+    if (!r.ok) return null;
     const d = await r.json();
     const out = { current: d.current || null, daily: d.daily || null };
-    if (!out.current && !out.daily) return res.status(502).json({ error: '天气服务暂不可用' });
+    if (!out.current && !out.daily) return null;
     WX_CACHE.set(key, { at: Date.now(), data: out });
-    res.json(out);
-  } catch { res.status(502).json({ error: '天气服务暂不可用' }); }
+    return out;
+  } catch { return null; }
   finally { clearTimeout(timer); }
+}
+app.get('/api/weather', async (req, res) => {
+  const lat = Number(req.query.lat), lon = Number(req.query.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return res.status(400).json({ error: '经纬度参数无效' });
+  const city = String(req.query.city || '').slice(0, 40);
+  const out = await getWxForecast(lat, lon, city);
+  if (!out) return res.status(502).json({ error: '天气服务暂不可用' });
+  res.json(out);
 });
 app.get('/api/sync/version', (_req, res) => res.json({ at: new Date().toISOString() }));
 app.get('/api/public/stores', async (_req, res) => res.json(await q("SELECT id,name FROM stores WHERE status='active' ORDER BY id")));
@@ -599,6 +605,66 @@ app.get('/api/analytics', auth(['store','ops', 'admin']), async (req, res) => {
   for (const row of result.byStore) { const items=detailRows.filter(d=>Number(d.store_id||0)===Number(row.storeId)||d.store_name===row.storeName); for (const cfg of rankingConfigs) { const vals=items.map(d=>Number((d.payload||{})[cfg.source_key])).filter(Number.isFinite); row.metricValues[cfg.metric_key]=cfg.aggregation==='avg'?(vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0):vals.reduce((a,b)=>a+b,0); } }
   result.byStore.sort((a,b)=>Number(b.metricValues[metric]??metricValueForLegacy(b,metric))-Number(a.metricValues[metric]??metricValueForLegacy(a,metric)));
   res.json(result);
+});
+/* V5.3.23 · 多店对比：行是指标、列是门店；收入类取日报汇总，损益类复用 getPLRangeData（与损益表同一口径，毛利率/利润率/净利率分母均为实收），
+   订单量/试吃率/报损率与 /api/analytics 同一套聚合 SQL（日均口径）；仅运营/管理员，店长无入口 */
+app.get('/api/compare', auth(['ops','admin']), async (req,res)=>{
+  const DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
+  const today=shanghaiDate();
+  const to=DATE_RE.test(String(req.query.to||''))?String(req.query.to):today;
+  const from=DATE_RE.test(String(req.query.from||''))?String(req.query.from):(to.slice(0,7)+'-01');
+  if(from>to) return res.status(400).json({error:'开始日期不能晚于结束日期'});
+  const effTo=to>today?today:to;
+  if(from>effTo) return res.status(400).json({error:'开始日期不能晚于今天'});
+  const stores=await q("SELECT id,name FROM stores WHERE status='active' ORDER BY id");
+  const totalRevenueSql="COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.totalRevenue')) AS DECIMAL(14,4)),CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.revenue')) AS DECIMAL(14,4)),0)";
+  const receivedAmountSql=`COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.received')) AS DECIMAL(14,4)),${totalRevenueSql}-COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.discounts')) AS DECIMAL(14,4)),0),0)`;
+  const discountAmountSql="COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.discounts')) AS DECIMAL(14,4)),0)";
+  const trialAmountSql="COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.trialAmount')) AS DECIMAL(14,4)),0)";
+  const wasteAmountSql="COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.wasteAmount')) AS DECIMAL(14,4)),0)";
+  const rateBaseSql=`(${trialAmountSql}+${wasteAmountSql}+${totalRevenueSql})`;
+  const trialRateSql=`COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.trialRatio')) AS DECIMAL(14,4)),CASE WHEN ${rateBaseSql}>0 THEN ${trialAmountSql}/${rateBaseSql}*100 ELSE 0 END)`;
+  const wasteRateSql=`COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.wasteRatio')) AS DECIMAL(14,4)),CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.wasteRate')) AS DECIMAL(14,4)),CASE WHEN ${rateBaseSql}>0 THEN ${wasteAmountSql}/${rateBaseSql}*100 ELSE 0 END)`;
+  const agg=await q(`SELECT r.store_id,
+    COALESCE(SUM(${totalRevenueSql}),0) AS revenue,
+    COALESCE(SUM(${receivedAmountSql}),0) AS received,
+    COALESCE(SUM(${discountAmountSql}),0) AS discounts,
+    COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.orders')) AS DECIMAL(14,2))),0) AS orders,
+    COALESCE(AVG(${trialRateSql}),0) AS trial_rate,
+    COALESCE(AVG(${wasteRateSql}),0) AS waste_rate,
+    COUNT(*) AS report_days
+    FROM daily_reports r WHERE r.report_date BETWEEN ? AND ? GROUP BY r.store_id`,[from,effTo]);
+  const aggByStore=new Map(agg.map(r=>[Number(r.store_id),r]));
+  const rows=[];
+  for(const st of stores){
+    const a=aggByStore.get(Number(st.id));
+    let pl=null;
+    try{ pl=await getPLRangeData(Number(st.id),from,effTo,'ops'); }catch(e){ pl=null; }
+    const s=pl&&pl.summary?pl.summary:null;
+    const revenue=Number(a?.revenue||0), received=Number(a?.received||0), discounts=Number(a?.discounts||0);
+    const orders=Number(a?.orders||0);
+    const grossProfit=s?Number(s.grossProfit||0):null;
+    const laborTotal=s?Number(s.laborTotal||0):null;
+    const operatingProfit=s?Number(s.operatingProfit||0):null;
+    const netFinance=s?Number(s.netFinance||0):null;
+    const netDividend=s?Number(s.netDividend||0):null;
+    const salesExpenses=s?Number(s.salesExpenses||0):null;
+    rows.push({
+      storeId:Number(st.id), storeName:st.name, reportDays:Number(a?.report_days||0),
+      revenue, received, discounts,
+      discountRate:revenue>0?round2(discounts/revenue*100):null,
+      orders, avgOrderValue:orders>0?round2(revenue/orders):null,
+      trialRate:a?round2(Number(a.trial_rate||0)):null,
+      wasteRate:a?round2(Number(a.waste_rate||0)):null,
+      grossProfit, grossMargin:(grossProfit!==null&&received>0)?round2(grossProfit/received*100):null,
+      laborTotal, laborRatio:(laborTotal!==null&&revenue>0)?round2(laborTotal/revenue*100):null,
+      salesExpenses, operatingProfit,
+      operatingMargin:(operatingProfit!==null&&received>0)?round2(operatingProfit/received*100):null,
+      netFinance, netMargin:(netFinance!==null&&received>0)?round2(netFinance/received*100):null,
+      netDividend
+    });
+  }
+  res.json({from, to:effTo, stores:rows});
 });
 // ---- 损益与工时工资（V5.3）----
 app.get('/api/monthly-costs', auth(['store','ops','admin']), async (req, res) => {
@@ -1202,6 +1268,56 @@ app.get('/api/ordering/bootstrap', auth(['store','ops','admin']), async (req,res
   const order = orderRows[0] || null;
   const items = order ? await q('SELECT * FROM daily_order_items WHERE order_id=? ORDER BY category_name,sort_order,id',[order.id]) : [];
   res.json({store,categories,products,target:tasks[0]||null,order,items});
+});
+/* V5.3.23 · 智能报货建议（纯函数）：天气系数规则——雨天 ×0.90，雨雪 ×0.85，雾 ×0.95，晴好周末 ×1.05，其余 ×1.00；幅度克制，规则写死在这里 */
+const SUGGEST_RAIN_CODES = new Set([51, 53, 55, 61, 63, 65, 66, 67, 80, 81, 82, 95]);
+const SUGGEST_SNOW_CODES = new Set([71, 73, 75, 77, 85, 86]);
+const SUGGEST_FOG_CODES = new Set([45, 48]);
+function suggestWeatherFactor(code, isWeekend) {
+  if (!Number.isFinite(code)) return { factor: 1, label: '无天气数据' };
+  if (SUGGEST_SNOW_CODES.has(code)) return { factor: 0.85, label: '雨雪 ×0.85' };
+  if (SUGGEST_RAIN_CODES.has(code)) return { factor: 0.9, label: '雨天 ×0.90' };
+  if (SUGGEST_FOG_CODES.has(code)) return { factor: 0.95, label: '雾 ×0.95' };
+  if (isWeekend) return { factor: 1.05, label: '晴好周末 ×1.05' };
+  return { factor: 1, label: '天气正常 ×1.00' };
+}
+function suggestQty(lastWeekQty, factor) {
+  if (!Number.isFinite(lastWeekQty) || lastWeekQty <= 0) return null;
+  return Math.max(0, Math.round(lastWeekQty * factor * 2) / 2);
+}
+/* V5.3.23 · 智能报货建议：建议量 = 上周同星期几的该产品报货量 × 天气系数；只读接口，现算现用，不写库、不改任何报货单。
+   天气取门店表里的 city/lat/lng 走现有 Open-Meteo 代理（与 /api/weather 同缓存）；拿不到上周同日数据时该产品标“暂无参考”，绝不编数。 */
+app.get('/api/ordering/suggestions', auth(['store','ops','admin']), async (req,res)=>{
+  const store=await requireOrderStore(req,res,req.query.storeId); if(!store)return;
+  const DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
+  const from=String(req.query.from||''), to=String(req.query.to||'');
+  if(!DATE_RE.test(from)||!DATE_RE.test(to)||from>to) return res.status(400).json({error:'日期范围不合法'});
+  const days=[]; for(let d=from; d<=to; d=addDays(d,1)) days.push(d);
+  if(days.length>14) return res.status(400).json({error:'建议范围最多 14 天'});
+  const geo=(await q('SELECT city,lat,lng FROM stores WHERE id=?',[store.id]))[0]||{};
+  const lat=Number(geo.lat), lon=Number(geo.lng);
+  let wxDaily=null;
+  if(Number.isFinite(lat)&&Number.isFinite(lon)){ const w=await getWxForecast(lat,lon,String(geo.city||'')); wxDaily=w&&w.daily?w.daily:null; }
+  const wxByDate=new Map();
+  if(wxDaily&&Array.isArray(wxDaily.time)&&Array.isArray(wxDaily.weather_code)) wxDaily.time.forEach((t,i)=>wxByDate.set(String(t).slice(0,10),Number(wxDaily.weather_code[i])));
+  const products=await q('SELECT p.id,p.sku,p.name,p.unit FROM ordering_products p WHERE p.store_id=? AND p.enabled=1 ORDER BY p.sort_order,p.id',[store.id]);
+  const outDays=[];
+  for(const date of days){
+    const prev=addDays(date,-7);
+    const prevItems=await q('SELECT i.product_id,i.quantity FROM daily_order_items i JOIN daily_orders o ON o.id=i.order_id WHERE o.store_id=? AND o.order_date=?',[store.id,prev]);
+    const lastByProduct=new Map(prevItems.map(x=>[Number(x.product_id),Number(x.quantity||0)]));
+    const code=wxByDate.has(date)?wxByDate.get(date):null;
+    const dow=new Date(date+'T00:00:00').getDay();
+    const wf=suggestWeatherFactor(code, dow===0||dow===6);
+    const items=products.map(p=>{
+      const last=lastByProduct.get(Number(p.id));
+      const hasRef=Number.isFinite(last)&&last>0;
+      const suggested=hasRef?suggestQty(last,wf.factor):null;
+      return {productId:Number(p.id), sku:p.sku, name:p.name, unit:p.unit, lastWeekQty:hasRef?last:null, suggestedQty:suggested, hasReference:hasRef, source:hasRef?('上周同日 '+last+p.unit+' × '+wf.label):'暂无参考'};
+    });
+    outDays.push({date, weekday:dow, weatherCode:code, weatherDesc:code===null?null:(WX_DESC[code]||'阴'), weatherFactor:wf, items});
+  }
+  res.json({storeId:store.id, from, to, weatherAvailable:wxDaily!==null, days:outDays});
 });
 app.get('/api/ordering/categories', auth(['store','ops','admin']), async (req,res)=>{const store=await requireOrderStore(req,res,req.query.storeId);if(!store)return;res.json(await q('SELECT * FROM ordering_categories WHERE store_id=? ORDER BY sort_order,id',[store.id]));});
 app.get('/api/ordering/products', auth(['store','ops','admin']), async (req,res)=>{const store=await requireOrderStore(req,res,req.query.storeId);if(!store)return;const include=req.query.includeDisabled==='true';res.json(await q(`SELECT p.*,c.name AS category_name,c.category_code FROM ordering_products p LEFT JOIN ordering_categories c ON c.id=p.category_id WHERE p.store_id=? ${include?'':'AND p.enabled=1'} ORDER BY COALESCE(c.sort_order,999),p.sort_order,p.id`,[store.id]));});
