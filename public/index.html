@@ -323,6 +323,19 @@ html,body{background:linear-gradient(145deg,#faf9f7 0%,#f2f0ee 58%,#eeecea 100%)
 .table td.amt,.table th.amt{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .plWarn{color:var(--red);font-weight:700}
 .plTable tr.plTotal td{font-weight:800;border-top:2px solid var(--line)}
+/* 损益表填写向导（V5.3.22）：分步填表，一步一件事；只复用现有按钮/输入/提示样式，不引新框架 */
+.wzSteps{display:flex;gap:6px;margin:10px 0 2px}
+.wzStep{flex:1;text-align:center;font-size:11px;color:var(--muted);padding:6px 4px;border-radius:999px;background:#f1ede8}
+.wzStep.on{background:var(--orange-soft);color:var(--orange);font-weight:700}
+.wzRow{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid var(--line)}
+.wzRow b{font-size:13px}
+.wzRow small{display:block;color:var(--muted);font-size:11px;line-height:1.5}
+.wzRow .input{max-width:220px;padding:9px 11px}
+.wzRow .input:disabled{background:#f4f2ef;color:var(--muted)}
+.wzActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.wzActions .btn{flex:1}
+.wzGroup td{background:#f7f4f1;font-weight:700}
+.wzDone{display:grid;gap:4px;font-size:13px;line-height:1.7}
 .plTable tr.plSub td:first-child{padding-left:22px;color:var(--muted)}
 .plProfit{color:var(--green);font-weight:800}
 .plLoss{color:var(--red);font-weight:800}
@@ -585,7 +598,7 @@ async function loadAnalytics(){const from=state.analyticsFrom||monthStart(),to=s
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.21</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">正在加载门店…</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.22</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">正在加载门店…</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent='正在验证登录信息…'}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 function navItem(key,label,ico,show=true){return show?`<button class="${state.tab===key?'on':''}" onclick="tab('${key}')">${icon(ico)}${label}</button>`:''}
 window.openAIAnalysis=()=>{const job=state.aiAnalysis||{};modal(`<div class="sectionTitle"><div><h2>AI 经营分析</h2><span class="templateHint">关闭弹窗后仍会在后台运行，完成后可在分析页复制</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="form"><textarea class="input" id="aiPrompt" rows="3" placeholder="例如：重点找出营业额下降、损耗偏高和需要跟进的门店">请分析经营趋势、异常指标、门店差异和下一步行动建议。</textarea>${job.status==='running'?'<div class="aiProgress">分析任务正在后台运行，可关闭此弹窗。</div>':job.status==='done'?'<div class="aiAnswer">'+esc(job.content).replaceAll('\n','<br>')+'</div><button class="btn light small" onclick="copyAIResult()">一键复制分析</button>':job.status==='error'?'<div class="aiError">'+esc(job.error)+'</div>':''}<button class="btn orange" onclick="runAIAnalysis(this)" ${job.status==='running'?'disabled':''}>${job.status==='running'?'后台分析中…':'开始分析'}</button></div>`)};
@@ -880,7 +893,7 @@ function plPage(c){
   const preset=state.plPreset||plPresetOf(dispFrom,dispTo);
   const monthVal=(from||t).slice(0,7);
   const storeSel=canEdit?`<select class="input" style="max-width:170px" onchange="plSelectStore(this.value)">${(state.stores||[]).filter(x=>x.status==='active').map(st=>`<option value="${st.id}" ${Number(sid)===Number(st.id)?'selected':''}>${esc(st.name)}</option>`).join('')}</select>`:`<span class="pill">${esc(storeName)}</span>`;
-  const head=`<section class="pageHead"><div><div class="eyebrow">损益表 · ${esc(storeName)}</div><h1>损益表</h1><p>${esc(dispFrom)} 至 ${esc(dispTo)}${state.plFutureDays?` · 未来 ${state.plFutureDays} 天未计入`:''}</p></div><div class="headActions">${storeSel}<button class="btn light" onclick="exportPLRangeCsv()">导出 CSV</button>${canEdit?`<button class="btn light" onclick="plOpenCost()">录入本月费用</button><button class="btn light" onclick="openForecastModal()">预判设置</button>`:''}</div></section>`;
+  const head=`<section class="pageHead"><div><div class="eyebrow">损益表 · ${esc(storeName)}</div><h1>损益表</h1><p>${esc(dispFrom)} 至 ${esc(dispTo)}${state.plFutureDays?` · 未来 ${state.plFutureDays} 天未计入`:''}</p></div><div class="headActions">${storeSel}<button class="btn light" onclick="exportPLRangeCsv()">导出 CSV</button>${canEdit?`<button class="btn orange small" onclick="openPlWizard()">一步步填</button><button class="btn light" onclick="plOpenCost()">录入本月费用</button><button class="btn light" onclick="openForecastModal()">预判设置</button>`:''}</div></section>`;
   const chips=`<section class="card"><div class="periodChips" id="plChips">${[['today','当日'],['yesterday','昨日'],['week','本周'],['lastweek','上周'],['month','本月'],['lastmonth','上月'],['custom','自定义']].map(([k,l])=>`<button data-preset="${k}" class="${preset===k?'on':''}" onclick="applyPlPreset('${k}')">${l}</button>`).join('')}</div><div id="plDates" ${preset==='custom'?'':'hidden'} style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><input class="input" id="plFrom2" type="date" value="${dispFrom}" style="max-width:170px"><span>至</span><input class="input" id="plTo2" type="date" value="${dispTo}" style="max-width:170px"><button class="btn orange small" onclick="applyPlRange()">应用</button></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><label class="muted" style="font-size:12px">按月查看</label><input class="input" type="month" value="${monthVal}" style="max-width:150px" onchange="setPlRangeMonth(this.value)"><span class="muted" style="font-size:12px">选整月可看月度实际口径</span></div></section>`;
   if(!r){c.innerHTML=head+chips+`<section class="card"><div class="empty">损益数据加载中…</div></section>`;return}
   const s=r.summary||{};
@@ -982,6 +995,184 @@ window.toggleForecastLock=async(field,locked)=>{
     }
     await loadPLRange();openForecastModal();
   }catch(e){toast(e.message||'操作失败')}
+};
+
+/* ---- 损益表填写向导（V5.3.22）----
+   只做向导，不改损益表计算与列：入口仅运营/管理员可见（店长无入口，与“录入本月费用”“预判设置”一致）；
+   第 1 步填本月 12 项固定费用（上月同店同项预填参考），第 2 步看/改 24 项预判％（锁定的置灰不可编辑），
+   第 3 步汇总本次改动。保存只走现有接口 PUT /api/monthly-costs 与 PUT /api/pl-forecasts，不新增接口/迁移/依赖。 */
+const PL_WIZARD_COSTS=[
+ ['labor_social','社保、公积金等','给员工交的社保和公积金，一个月一共交多少'],
+ ['dorm_fee','员工宿舍费','给员工租宿舍的钱，一个月一共多少'],
+ ['rent_commission','提成租金','按营业额提成的那部分房租，一个月一共多少'],
+ ['rent_fixed','固定租金、物业费','每月固定要交的房租和物业费'],
+ ['marketing_fee','推广费','做推广花的钱，比如平台推广、广告，一个月一共多少'],
+ ['utilities_fee','水电费','水费加电费，一个月一共多少'],
+ ['office_fee','办公费用','办公用的小东西，比如打印纸、文具，一个月一共多少'],
+ ['supplies_cost','物料成本','厨房里的小料、耗材，一个月一共多少'],
+ ['storage_fee','仓储费','租仓库、存货的费用，一个月一共多少'],
+ ['other_fee','其他费用','上面都没法归类的零散开销，一个月一共多少'],
+ ['transport_fee','运输费','送货、拉货的运费，一个月一共多少'],
+ ['depreciation','折旧摊销费','设备、装修按月分摊的钱，比如烤箱分 3 年摊、每月摊多少']
+];
+const PL_WIZARD_FC_GROUPS=[
+ ['日预估率','每天算成本用的比率，默认值都在，不想改直接下一步',[
+  ['material_daily_pct','原料日预估率','每天原料大概占当天营业额的几成'],
+  ['waste_material_pct','报废食材率','报废的食材里，有多少算进原料成本'],
+  ['packaging_daily_pct','包材日预估率','每天包材大概占当天营业额的几成'],
+  ['payment_daily_pct','手续费日预估率','每天收款手续费大概占当天实收的几成'],
+  ['r48_pct','R48','一笔按税后实收算的费用，Excel 里没写名字、先按这个算'],
+  ['vat_rate','增值税率','增值税按实收估，算出来还要除以 1.06']]],
+ ['预算率','一个月做预算用的比率，默认值都在，不想改直接下一步',[
+  ['material_budget_pct','原料预算率','一个月原料预算占实收的几成'],
+  ['packaging_budget_pct','包材预算率','一个月包材预算占税后实收的几成'],
+  ['payment_budget_pct','手续费预算率','一个月手续费预算占实收的几成'],
+  ['production_waste_budget_pct','生产报废预算率','一个月生产报废预算占营业额的几成'],
+  ['discount_budget_pct','优惠预算率','一个月优惠预算占优惠预算基数的几成']]],
+ ['优惠预算基数','算优惠预算用的基数',[
+  ['discount_budget_base','优惠预算基数','算优惠预算用的基数，单位是元 / 月']]],
+ ['固定费用计划','这 12 项是损益表里的计划数，一般和上一步填的实际数一致，不想改直接下一步',[
+  ['cost_labor_social','社保、公积金计划',''],
+  ['cost_dorm_fee','员工宿舍费计划',''],
+  ['cost_rent_commission','提成租金计划',''],
+  ['cost_rent_fixed','固定租金、物业费计划',''],
+  ['cost_marketing_fee','推广费计划',''],
+  ['cost_utilities_fee','水电费计划',''],
+  ['cost_office_fee','办公费用计划',''],
+  ['cost_supplies_cost','物料成本计划',''],
+  ['cost_storage_fee','仓储费计划',''],
+  ['cost_other_fee','其他费用计划',''],
+  ['cost_transport_fee','运输费计划',''],
+  ['cost_depreciation','折旧摊销费计划','']]
+]];
+function plWizardPrevMonth(month){const y=Number(month.slice(0,4)),m=Number(month.slice(5,7));const d=new Date(Date.UTC(y,m-2,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')}
+function plWizardCostLabel(f){const row=PL_WIZARD_COSTS.find(x=>x[0]===f);return row?row[1]:f}
+function plWizardFcLabel(f){for(const g of PL_WIZARD_FC_GROUPS){const row=g[2].find(x=>x[0]===f);if(row)return row[1]}return f}
+function plWizardFcKind(f){const meta=PL_FORECAST_META.find(x=>x[0]===f);return meta?meta[2]:'pct'}
+function plWizardFcLocked(f){const w=state.plWizard;if(!w)return false;const r=w.fcMap[f];return !!(r&&(r.locked===true||Number(r.locked)===1))}
+/* 第 1 步输入框显示的值：锁定的项只显示本月已存值（绝不拿上月数去碰锁，否则服务端锁校验会 400）；
+   未锁定的项：本月已录入就显示本月数，否则按上月数预填，上月也没录入就空着。 */
+function plWizardShownCost(f){
+  const w=state.plWizard;
+  if(plWizardFcLocked('cost_'+f))return w.curEntered?Number(w.curCosts[f]||0):0;
+  if(w.curEntered)return Number(w.curCosts[f]||0);
+  if(w.prevEntered)return Number(w.prevCosts[f]||0);
+  return null;
+}
+function plWizardHead(step,sub){
+  return `<div class="sectionTitle"><div><h2>一步步填 · 第 ${step} 步 / 共 3 步</h2><span class="templateHint">${esc(state.plWizard.storeName)} · ${esc(state.plWizard.month)} · ${esc(sub)}</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="wzSteps">${['1 · 固定费用','2 · 预判％','3 · 完成'].map((l,i)=>`<span class="wzStep ${i+1===step?'on':''}">${l}</span>`).join('')}</div>`;
+}
+window.openPlWizard=async()=>{
+  if(state.user.role==='store')return toast('仅运营和管理员可填写损益表');
+  const sid=plStoreId();if(!sid)return toast('请先选择门店');
+  const month=(state.plFrom||today()).slice(0,7);
+  const prevMonth=plWizardPrevMonth(month);
+  const storeName=(state.stores||[]).find(x=>Number(x.id)===Number(sid))?.name||state.user.storeName||'当前门店';
+  let cur,prev,fc;
+  try{
+    [cur,prev,fc]=await Promise.all([
+      api(`/monthly-costs?storeId=${sid}&month=${month}`),
+      api(`/monthly-costs?storeId=${sid}&month=${prevMonth}`),
+      api(`/pl-forecasts?storeId=${sid}&month=${month}`)
+    ]);
+  }catch(e){return toast(e.message||'向导数据加载失败')}
+  const fcMap={};(fc.rows||[]).forEach(r=>{if(r&&r.field)fcMap[r.field]=r});
+  state.plWizard={sid,month,prevMonth,storeName,curCosts:cur.costs||{},curEntered:!!cur.costsEntered,prevCosts:prev.costs||{},prevEntered:!!prev.costsEntered,fcMap,step:1,summary:[]};
+  renderPlWizardStep(1);
+};
+window.renderPlWizardStep=step=>{
+  const w=state.plWizard;if(!w)return;
+  w.step=step;
+  if(step===1)return renderPlWizardCosts();
+  if(step===2)return renderPlWizardForecasts();
+  return renderPlWizardDone();
+};
+function renderPlWizardCosts(){
+  const w=state.plWizard;
+  const note=!w.curEntered
+    ?(w.prevEntered?'每项都按上个月同店的数给你预填好了，确认一下、该改的改一下就行。人力工资不用这里填，工时工资会自动算。':'上个月也没录入，12 项都要手动填一遍；空着不填的会按 0 保存。人力工资不用这里填，工时工资会自动算。')
+    :'下面是本月已经录入的数，确认一下、该改的改一下就行。人力工资不用这里填，工时工资会自动算。';
+  const rows=PL_WIZARD_COSTS.map(([f,label,desc])=>{
+    const locked=plWizardFcLocked('cost_'+f);
+    const shown=plWizardShownCost(f);
+    const prevHint=w.prevEntered?`上月 ${moneyPL(w.prevCosts[f]||0)}`:'上月未录入';
+    const prefilled=!w.curEntered&&w.prevEntered&&!locked?' · 已按上月预填':'';
+    return `<div class="wzRow"><b>${esc(label)}</b><small>${esc(desc)}</small><input class="input" type="number" min="0" step="0.01" data-wz-cost="${f}" value="${shown===null?'':shown}" placeholder="未填" ${locked?'disabled':''}><small>${esc(prevHint+prefilled)}${locked?' · 🔒 已锁定，改不了':''}</small></div>`;
+  }).join('');
+  modal(`${plWizardHead(1,'本月固定费用（12 项）')}<div class="heroNote">${esc(note)}</div><div class="form" style="margin-top:12px">${rows}<div class="wzActions"><button class="btn orange" onclick="savePlWizardCosts(this)">保存并下一步</button><button class="btn light" onclick="renderPlWizardStep(2)">跳过这一步</button></div></div>`);
+}
+window.savePlWizardCosts=async button=>{
+  const w=state.plWizard;if(!w)return;
+  const restore=busy(button,'保存中…');
+  try{
+    /* PUT /api/monthly-costs 会写全部 19 项、没传的按 0 算：先拿本月已存的 19 项打底，只覆盖向导里的 12 项，绝不把原料/包材/手续费等 7 项清零。 */
+    const costs={};for(const [f] of PL_COST_META)costs[f]=Number(w.curCosts[f]||0);
+    const lines=[];
+    for(const el of document.querySelectorAll('[data-wz-cost]')){
+      const f=el.dataset.wzCost;const raw=(el.value||'').trim();
+      const v=raw===''?0:Number(raw);
+      if(!Number.isFinite(v)||v<0)throw new Error('费用金额必须是非负数字');
+      costs[f]=v;
+      const shown=plWizardShownCost(f);
+      if(shown===null){if(v!==0)lines.push(`${plWizardCostLabel(f)}：未填 → ${moneyPL(v)}`)}
+      else if(Math.abs(shown-v)>1e-9)lines.push(`${plWizardCostLabel(f)}：${moneyPL(shown)} → ${moneyPL(v)}`);
+    }
+    await api('/monthly-costs',{method:'PUT',body:JSON.stringify({storeId:w.sid,month:w.month,costs})});
+    w.curCosts=costs;w.curEntered=true;
+    w.summary.push({step:1,title:'本月固定费用：12 项已保存',lines});
+    toast('本月费用已保存');
+    renderPlWizardStep(2);
+  }catch(e){toast(e.message||'保存失败')}finally{restore()}
+};
+function renderPlWizardForecasts(){
+  const w=state.plWizard;
+  const groups=PL_WIZARD_FC_GROUPS.map(([gtitle,gnote,items])=>{
+    const head=`<tr class="wzGroup"><td colspan="3">${esc(gtitle)}<br><small class="muted" style="font-weight:400">${esc(gnote)}</small></td></tr>`;
+    const rows=items.map(([f,label,desc])=>{
+      const row=w.fcMap[f];
+      const locked=row&&(row.locked===true||Number(row.locked)===1);
+      const kind=plWizardFcKind(f);
+      const meta=PL_FORECAST_META.find(x=>x[0]===f);
+      const shown=row?Number(row.value):(meta&&meta[3]!==null&&meta[3]!==undefined?meta[3]:'');
+      return `<tr><td>${esc(label)}${desc?`<br><small class="muted">${esc(desc)}</small>`:''}</td><td><input class="input" type="number" step="${kind==='pct'?'0.1':'0.01'}" min="0" data-wz-fc="${f}" value="${shown}" placeholder="未设定" ${locked?'disabled':''} style="max-width:130px"></td><td>${kind==='pct'?'%':'元'}${locked?'<br><span class="plWarn">🔒 已锁</span>':''}</td></tr>`;
+    }).join('');
+    return head+rows;
+  }).join('');
+  modal(`${plWizardHead(2,'预判％（24 项）')}<div class="heroNote">这里是系统算成本用的比率，默认值都在，不想改直接下一步。🔒 锁上的项改不了，要改先去「预判设置」里解锁。</div><div class="tableWrap" style="margin-top:12px"><table class="table"><thead><tr><th>项目</th><th>当前值</th><th>单位</th></tr></thead><tbody>${groups}</tbody></table></div><div class="wzActions" style="margin-top:12px"><button class="btn light" onclick="renderPlWizardStep(1)">上一步</button><button class="btn orange" onclick="savePlWizardForecasts(this)">保存并下一步</button><button class="btn light" onclick="renderPlWizardStep(3)">跳过这一步</button></div>`);
+}
+window.savePlWizardForecasts=async button=>{
+  const w=state.plWizard;if(!w)return;
+  const restore=busy(button,'保存中…');
+  try{
+    const fc=w.fcMap;let n=0;const lines=[];
+    for(const el of document.querySelectorAll('[data-wz-fc]')){
+      if(el.disabled)continue;
+      const field=el.dataset.wzFc;const raw=(el.value||'').trim();if(raw==='')continue;
+      const v=Number(raw);if(!Number.isFinite(v)||v<0)throw new Error('预判值必须是非负数字');
+      const old=fc[field]?Number(fc[field].value):null;
+      if(old!==null&&Math.abs(old-v)<1e-9)continue;
+      await api('/pl-forecasts',{method:'PUT',body:JSON.stringify({storeId:w.sid,month:w.month,field,value:v})});
+      const kind=plWizardFcKind(field);
+      const fmt=x=>kind==='pct'?Number(x)+'%':moneyPL(x);
+      lines.push(`${plWizardFcLabel(field)}：${old===null?'未设定':fmt(old)} → ${fmt(v)}`);
+      fc[field]={...(fc[field]||{}),field,value:v,locked:false,source:'manual'};
+      n++;
+    }
+    w.summary.push({step:2,title:n?`预判％：已保存 ${n} 项`:'预判％：没有改动',lines});
+    toast(n?`已保存 ${n} 项预判`:'没有改动');
+    renderPlWizardStep(3);
+  }catch(e){toast(e.message||'保存失败')}finally{restore()}
+};
+function renderPlWizardDone(){
+  const w=state.plWizard;
+  const anySaved=w.summary.some(s=>/已保存/.test(s.title));
+  const blocks=w.summary.length?w.summary.map(s=>`<div><b>${esc(s.title)}</b>${s.lines.length?`<div class="wzDone" style="margin-top:4px">${s.lines.map(l=>`<span>${esc(l)}</span>`).join('')}</div>`:'<div class="muted" style="font-size:12px">全部沿用显示的数，没有改动</div>'}</div>`).join(''):'<div class="muted">本次没有改动，损益表用的还是原来的数。</div>';
+  modal(`${plWizardHead(3,'完成')}<div class="form" style="margin-top:12px">${blocks}<div class="heroNote">${anySaved?'损益表已按新数更新，回到损益表就能看到。':'没有改动，直接回损益表就行。'}</div><div class="wzActions"><button class="btn orange" onclick="finishPlWizard(this)">回到损益表</button></div></div>`);
+}
+window.finishPlWizard=async button=>{
+  const restore=busy(button,'加载中…');
+  try{closeModal();await loadPL();if(state.tab==='pl')await loadPLRange().catch(()=>{});render()}
+  catch(e){toast(e.message||'刷新失败')}finally{restore()}
 };
 
 /* 地图选店（V5.3.1）：门店坐标为大致位置，奥莱店待确认；V5.3.3 底图换高德瓦片、Leaflet 走 bootcdn，瓦片 8 秒无加载则 SVG 兜底 */
