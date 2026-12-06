@@ -714,6 +714,36 @@ async function log(req, action, entity, entityId, detail = {}) {
 }
 function changed() { io.emit('data:changed', { at: new Date().toISOString() }); }
 
+/* V5.3.29 · 小镇建筑种子：把现有 8 栋真实建筑（总部、工厂、6 家门店）写入 town_buildings。
+   坐标沿用前端 TOWN_SLOTS/总部/工厂的原值（格子 = 世界像素 ÷ 10，现有坐标全是 10 的倍数，
+   入库后位置一字不动）；门店分配规则与前端 townBuildings() 同一套（旗舰→奥莱、其余按门店表
+   顺序取 store-1…5 循环）。只做加法：已存在的 building_id 跳过，绝不改 stores 表与任何业务数据。
+   装饰建筑不在此种子——工作台小镇目前没有装饰建筑，由管理员以后在建筑管理里新增。 */
+async function seedTownBuildings() {
+  const [[has]] = await pool.query("SELECT COUNT(*) AS count FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='town_buildings'");
+  if (!Number(has.count)) return;
+  const have = new Set((await q('SELECT building_id FROM town_buildings')).map(r => r.building_id));
+  const put = async (bid, asset, name, cat, gx, gy, sw, sh, biz) => {
+    if (have.has(bid)) return;
+    await execSql('INSERT INTO town_buildings(building_id,asset_id,name,category,grid_x,grid_y,size_w,size_h,business_id,visible,status) VALUES(?,?,?,?,?,?,?,?,?,1,?)', [bid, asset, name, cat, gx, gy, sw, sh, biz, 'active']);
+    have.add(bid);
+  };
+  await put('b-hq', 'hq', '总部大楼', '品牌总部', 18, 33, 38, 27, null);
+  await put('b-factory', 'factory', '中央工厂', '中央工厂', 102, 32, 36, 27, null);
+  const stores = await q("SELECT id,name FROM stores WHERE status='active' ORDER BY id");
+  const SLOTS = [{x:17,y:70},{x:47,y:75},{x:77,y:70},{x:107,y:75},{x:135,y:70},{x:15,y:43},{x:140,y:43},{x:77,y:90}];
+  const DRAW = [{w:19,h:18},{w:19,h:19},{w:19,h:19},{w:19,h:20},{w:20,h:16}];
+  const flagIdx = stores.findIndex(x => String(x.name || '').includes('奥莱'));
+  for (let i = 0; i < stores.length; i++) {
+    const st = stores[i];
+    const isFlag = i === flagIdx;
+    const smallIdx = flagIdx < 0 ? i : (i < flagIdx ? i : i - 1);
+    const draw = isFlag ? {w:30,h:23} : DRAW[((smallIdx % 5) + 5) % 5];
+    const sl = SLOTS[i % SLOTS.length];
+    const asset = isFlag ? 'flagship' : 'store-' + ((((smallIdx % 5) + 5) % 5) + 1);
+    await put('b-store-' + st.id, asset, st.name, '品牌门店', sl.x, sl.y, draw.w, draw.h, st.id);
+  }
+}
 async function migrateAndSeed() {
   await execSql('CREATE TABLE IF NOT EXISTS schema_migrations (id VARCHAR(120) PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)');
   const [[done]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['001_initial']);
@@ -767,6 +797,11 @@ async function migrateAndSeed() {
   /* V5.3.21 · 日报加“生产报损”字段（productionWaste）：不进 report_fields 模板的话，前端 fieldMeta 会把它隐藏，所以迁移里一并写入模板并启用 */
   const [[prodWasteFieldMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['015_production_waste_field']);
   if (!prodWasteFieldMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/015_production_waste_field.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['015_production_waste_field']); }
+  /* V5.3.29 · 迁移 016：小镇建筑表 town_buildings（动态建筑管理；buildingId 与 businessId 分离；
+     business_id 不设强制外键——删建筑行时绝不牵连 stores 表） */
+  const [[townBldMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['016_town_buildings']);
+  if (!townBldMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/016_town_buildings.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['016_town_buildings']); }
+  await seedTownBuildings();
   await seedOrderingCatalog();
 }
 
@@ -784,7 +819,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.28-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.29-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -826,6 +861,90 @@ app.get('/api/stores', auth(['ops', 'admin']), async (_req, res) => res.json(awa
 app.post('/api/stores', auth(['admin']), async (req, res) => { const { name, address = '', managerName = '', code, city = '', lat = null, lng = null } = req.body; if (!name || !code) return res.status(400).json({ error: '门店名称和口令必填' }); const cityV=String(city||'').trim().slice(0,60); const latV=lat===null||lat===''||lat===undefined?null:Number(lat); const lngV=lng===null||lng===''||lng===undefined?null:Number(lng); if ((latV!==null&&(!Number.isFinite(latV)||latV<-90||latV>90))||(lngV!==null&&(!Number.isFinite(lngV)||lngV<-180||lngV>180))) return res.status(400).json({ error: '经纬度无效' }); const r = await execSql('INSERT INTO stores(name,address,city,lat,lng,manager_name,login_code) VALUES(?,?,?,?,?,?,?)', [name, address, cityV, latV, lngV, managerName, code]); await seedOrderingCatalogForStore(r.insertId); if (managerName) await execSql("INSERT INTO users(name,store_id,role) VALUES(?,?, 'store')", [managerName, r.insertId]); await log(req, 'create', 'stores', r.insertId, { name }); changed(); res.json({ id: r.insertId, name, address, city: cityV, lat: latV, lng: lngV, manager_name: managerName, status: 'active' }); });
 app.patch('/api/stores/:id', auth(['admin']), async (req, res) => { const { name = null, address = null, managerName = null, code = null, status = null, city = null, lat = null, lng = null } = req.body; const cityV=city===null||city===undefined?null:String(city).trim().slice(0,60); const latV=lat===null||lat===''||lat===undefined?null:Number(lat); const lngV=lng===null||lng===''||lng===undefined?null:Number(lng); if ((latV!==null&&(!Number.isFinite(latV)||latV<-90||latV>90))||(lngV!==null&&(!Number.isFinite(lngV)||lngV<-180||lngV>180))) return res.status(400).json({ error: '经纬度无效' }); await execSql('UPDATE stores SET name=COALESCE(?,name),address=COALESCE(?,address),city=COALESCE(?,city),lat=COALESCE(?,lat),lng=COALESCE(?,lng),manager_name=COALESCE(?,manager_name),login_code=COALESCE(?,login_code),status=COALESCE(?,status) WHERE id=?', [name, address, cityV, latV, lngV, managerName, code, status, req.params.id]); if (managerName) await execSql("UPDATE users SET name=? WHERE store_id=? AND role='store'", [managerName, req.params.id]); await log(req, 'update', 'stores', req.params.id, { changed: req.body }); changed(); res.json((await q('SELECT * FROM stores WHERE id=?', [req.params.id]))[0]); });
 app.delete('/api/stores/:id', auth(['admin']), verifyActionPassword, async (req, res) => { if (req.body.confirm !== 'DELETE') return res.status(400).json({ error: '需要二次确认' }); await execSql("UPDATE stores SET status='archived' WHERE id=?", [req.params.id]); await log(req, 'archive', 'stores', req.params.id); changed(); res.json({ ok: true }); });
+/* V5.3.29 · 小镇建筑管理 API：buildingId（地图实例）与 businessId（业务门店）严格分离。
+   删除只删 town_buildings 这一行，绝不碰 stores / daily_reports / 员工 / 报货 / 损益等业务表。
+   重叠检查只看建筑底部落地点条带（grid_y-3 ~ grid_y）：高楼在画面上前后遮挡是等距排序的
+   正常效果，不算重叠；现有 8 栋建筑的落地点条带互不重叠，种子数据可通过本检查。 */
+const TOWN_BUILD_CATEGORIES = ['品牌门店','品牌总部','中央工厂','分公司','分厂','仓库','配送中心','办公楼','培训中心','商业建筑','住宅建筑','公共设施','装饰建筑'];
+const TOWN_BUILD_ASSETS = ['hq','factory','flagship','store-1','store-2','store-3','store-4','store-5','city-ranch-buff','city-ranch-white','city-colonial-white','city-colonial-red','city-craftsman-tan','city-shop-brick','city-shop-apt','city-shop-civic','city-gas-blue'];
+const townBuildingRow = r => ({ id: r.building_id, buildingId: r.building_id, assetId: r.asset_id, name: r.name, displayName: r.display_name || r.name, category: r.category, gridX: Number(r.grid_x), gridY: Number(r.grid_y), sizeW: Number(r.size_w), sizeH: Number(r.size_h), rotation: r.rotation == null ? null : Number(r.rotation), businessId: r.business_id == null ? null : Number(r.business_id), visible: Number(r.visible) === 1, status: r.status, createdAt: r.created_at, updatedAt: r.updated_at });
+async function townBuildingOverlap(excludeId, gx, gy, sw, sh) {
+  const rows = await q("SELECT building_id,name FROM town_buildings WHERE building_id<>? AND visible=1 AND status<>'hidden' AND grid_x < ? AND grid_x+size_w > ? AND grid_y > ? AND grid_y-3 < ?", [excludeId || '', gx + sw, gx, gy - 3, gy]);
+  return rows[0] || null;
+}
+function townBuildingValidate(b, partial = false) {
+  const need = (k, msg) => { if (!partial && (b[k] === undefined || b[k] === null || b[k] === '')) return msg; return null; };
+  let e;
+  if ((e = need('building_id', '建筑 ID 必填'))) return e;
+  if (b.building_id !== undefined && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(String(b.building_id))) return '建筑 ID 只能用字母、数字、-、_，以字母或数字开头';
+  if ((e = need('name', '建筑名称必填'))) return e;
+  if (b.name !== undefined && String(b.name).trim().length > 80) return '建筑名称不能超过 80 字';
+  if (b.display_name !== undefined && b.display_name !== null && String(b.display_name).trim().length > 80) return '显示名称不能超过 80 字';
+  if ((e = need('category', '建筑分类必填'))) return e;
+  if (b.category !== undefined && !TOWN_BUILD_CATEGORIES.includes(b.category)) return '建筑分类不在 13 类列表内';
+  if ((e = need('asset_id', '建筑外观必填'))) return e;
+  if (b.asset_id !== undefined && !TOWN_BUILD_ASSETS.includes(b.asset_id)) return '建筑外观不在素材库内';
+  for (const k of ['grid_x','grid_y']) { if (b[k] !== undefined && (!Number.isInteger(Number(b[k])) || Number(b[k]) < 0 || Number(b[k]) > 400)) return '地图位置必须是 0~400 的整数格子'; }
+  for (const k of ['size_w','size_h']) { if (b[k] !== undefined && (!Number.isInteger(Number(b[k])) || Number(b[k]) < 1 || Number(b[k]) > 60)) return '建筑尺寸必须是 1~60 的整数格子'; }
+  if (b.rotation !== undefined && b.rotation !== null && (!Number.isInteger(Number(b.rotation)) || Number(b.rotation) < 0 || Number(b.rotation) > 3)) return '朝向必须是 0~3 的整数（仅素材支持时有效）';
+  if (b.business_id !== undefined && b.business_id !== null && b.business_id !== '' && !Number.isInteger(Number(b.business_id))) return '业务 ID 必须是门店表里的整数 ID';
+  if (b.status !== undefined && !['active','closed','hidden'].includes(b.status)) return '状态只能是 active / closed / hidden';
+  return null;
+}
+app.get('/api/town/buildings', auth(), async (_req, res) => {
+  try { res.json((await q('SELECT * FROM town_buildings ORDER BY grid_y,grid_x')).map(townBuildingRow)); }
+  catch (e) { res.status(500).json({ error: '小镇建筑表未就绪（迁移 016 未执行），请重新发布后重试' }); }
+});
+app.post('/api/town/buildings', auth(['admin']), async (req, res) => {
+  const b = req.body || {};
+  const err = townBuildingValidate(b); if (err) return res.status(400).json({ error: err });
+  if ((await q('SELECT building_id FROM town_buildings WHERE building_id=?', [b.building_id]))[0]) return res.status(409).json({ error: '建筑 ID 已存在：' + b.building_id });
+  const biz = (b.business_id === null || b.business_id === undefined || b.business_id === '') ? null : Number(b.business_id);
+  if (biz !== null && !(await q('SELECT id FROM stores WHERE id=?', [biz]))[0]) return res.status(400).json({ error: '业务 ID 不存在：门店 ' + biz + ' 不在门店表里，请先在系统管理里新建门店' });
+  const clash = await townBuildingOverlap('', Number(b.grid_x), Number(b.grid_y), Number(b.size_w), Number(b.size_h));
+  if (clash) return res.status(409).json({ error: '该位置已被「' + clash.name + '」占用，请换个空地或扩建新区' });
+  await execSql('INSERT INTO town_buildings(building_id,asset_id,name,display_name,category,grid_x,grid_y,size_w,size_h,rotation,business_id,visible,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', [b.building_id, b.asset_id, String(b.name).trim(), b.display_name == null || String(b.display_name).trim() === '' ? null : String(b.display_name).trim().slice(0,80), b.category, Number(b.grid_x), Number(b.grid_y), Number(b.size_w), Number(b.size_h), b.rotation == null ? null : Number(b.rotation), biz, b.visible === false ? 0 : 1, b.status || 'active']);
+  await log(req, 'create', 'town_buildings', b.building_id, { name: b.name, category: b.category });
+  changed();
+  res.json(townBuildingRow((await q('SELECT * FROM town_buildings WHERE building_id=?', [b.building_id]))[0]));
+});
+app.put('/api/town/buildings/:id', auth(['admin']), async (req, res) => {
+  const cur = (await q('SELECT * FROM town_buildings WHERE building_id=?', [req.params.id]))[0];
+  if (!cur) return res.status(404).json({ error: '建筑不存在：' + req.params.id });
+  const b = req.body || {};
+  const err = townBuildingValidate(b, true); if (err) return res.status(400).json({ error: err });
+  const biz = b.business_id === undefined ? (cur.business_id == null ? null : Number(cur.business_id)) : (b.business_id === null || b.business_id === '' ? null : Number(b.business_id));
+  if (biz !== null && !(await q('SELECT id FROM stores WHERE id=?', [biz]))[0]) return res.status(400).json({ error: '业务 ID 不存在：门店 ' + biz + ' 不在门店表里' });
+  const gx = b.grid_x === undefined ? Number(cur.grid_x) : Number(b.grid_x);
+  const gy = b.grid_y === undefined ? Number(cur.grid_y) : Number(b.grid_y);
+  const sw = b.size_w === undefined ? Number(cur.size_w) : Number(b.size_w);
+  const sh = b.size_h === undefined ? Number(cur.size_h) : Number(b.size_h);
+  const clash = await townBuildingOverlap(req.params.id, gx, gy, sw, sh);
+  if (clash) return res.status(409).json({ error: '该位置已被「' + clash.name + '」占用，请换个空地或扩建新区' });
+  await execSql('UPDATE town_buildings SET asset_id=COALESCE(?,asset_id),name=COALESCE(?,name),display_name=?,category=COALESCE(?,category),grid_x=?,grid_y=?,size_w=?,size_h=?,rotation=?,business_id=?,visible=?,status=COALESCE(?,status) WHERE building_id=?', [b.asset_id || null, b.name == null ? null : String(b.name).trim(), b.display_name === undefined ? cur.display_name : (b.display_name == null || String(b.display_name).trim() === '' ? null : String(b.display_name).trim().slice(0,80)), b.category || null, gx, gy, sw, sh, b.rotation === undefined ? cur.rotation : (b.rotation == null ? null : Number(b.rotation)), biz, b.visible === undefined ? cur.visible : (b.visible === false ? 0 : 1), b.status || null, req.params.id]);
+  await log(req, 'update', 'town_buildings', req.params.id, { changed: b });
+  changed();
+  res.json(townBuildingRow((await q('SELECT * FROM town_buildings WHERE building_id=?', [req.params.id]))[0]));
+});
+app.put('/api/town/buildings/:id/status', auth(['admin']), async (req, res) => {
+  const cur = (await q('SELECT * FROM town_buildings WHERE building_id=?', [req.params.id]))[0];
+  if (!cur) return res.status(404).json({ error: '建筑不存在：' + req.params.id });
+  const st = req.body && req.body.status;
+  if (!['active','closed','hidden'].includes(st)) return res.status(400).json({ error: '状态只能是 active（营业/显示）、closed（停业，保留建筑与业务数据）或 hidden（隐藏）' });
+  await execSql('UPDATE town_buildings SET status=?,visible=? WHERE building_id=?', [st, st === 'hidden' ? 0 : 1, req.params.id]);
+  await log(req, 'status', 'town_buildings', req.params.id, { status: st });
+  changed();
+  res.json(townBuildingRow((await q('SELECT * FROM town_buildings WHERE building_id=?', [req.params.id]))[0]));
+});
+app.delete('/api/town/buildings/:id', auth(['admin']), async (req, res) => {
+  const cur = (await q('SELECT * FROM town_buildings WHERE building_id=?', [req.params.id]))[0];
+  if (!cur) return res.status(404).json({ error: '建筑不存在：' + req.params.id });
+  if (cur.business_id != null && !(req.body && req.body.confirmed === true)) return res.status(400).json({ error: '真实门店建筑删除需二次确认：删除只移除地图上的建筑，不会删除该门店的历史业务数据；如需停业请用“停业”操作。确认删除请再传 confirmed:true' });
+  await execSql('DELETE FROM town_buildings WHERE building_id=?', [req.params.id]);
+  await log(req, 'delete', 'town_buildings', req.params.id, { name: cur.name, businessId: cur.business_id });
+  changed();
+  res.json({ ok: true });
+});
 app.get('/api/users', auth(['admin']), async (_req, res) => res.json(await q("SELECT u.id,u.name,u.store_id,u.role,s.name AS store_name,u.created_at FROM users u LEFT JOIN stores s ON s.id=u.store_id WHERE u.role='store' ORDER BY s.id,u.id")));
 app.get('/api/admin/accounts', auth(['admin']), async (_req,res) => res.json(await q("SELECT id,name,role,created_at FROM users WHERE role IN ('ops','admin') ORDER BY role,id")));
 app.patch('/api/admin/accounts/:id', auth(['admin']), async (req,res) => { const rows=await q("SELECT id,name,role FROM users WHERE id=? AND role IN ('ops','admin')",[req.params.id]); if(!rows.length)return res.status(404).json({error:'账号不存在'}); const {name,password}=req.body; if(!String(name||'').trim())return res.status(400).json({error:'账号名称不能为空'}); if(password!==undefined && String(password).length<6)return res.status(400).json({error:'口令至少需要6位'}); const hash=password!==undefined?await bcrypt.hash(String(password),10):null; await execSql('UPDATE users SET name=?,password_hash=COALESCE(?,password_hash) WHERE id=?',[String(name).trim(),hash,req.params.id]); await log(req,'update','users',req.params.id,{name, passwordChanged: password!==undefined}); changed(); res.json((await q('SELECT id,name,role,created_at FROM users WHERE id=?',[req.params.id]))[0]); });

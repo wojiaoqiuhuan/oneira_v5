@@ -592,6 +592,25 @@ html,body{background:#f2f2f5}
 .townActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .townActions .btn{flex:1;min-width:120px}
 .townNote{margin-top:10px;font-size:11px;line-height:1.6;color:var(--muted)}
+/* V5.3.29 · 建筑管理面板（手机竖屏优先，复用现有卡片/按钮/输入样式） */
+.townMgmt{margin-top:12px}
+.townMgmtTools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.townMgmtTools .input{flex:1;min-width:120px}
+.townMgmtRow{display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.townMgmtRow b{font-size:13px}
+.townMgmtRow small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.townMgmtRow .sp{flex:1}
+.townMgmtRow .btn{padding:6px 10px;font-size:12px}
+.townAssetGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:8px 0}
+.townAssetGrid button{border:1px solid var(--line);border-radius:12px;background:#fff;padding:6px;cursor:pointer;text-align:center}
+.townAssetGrid button.on{border-color:#7657d9;box-shadow:0 0 0 2px rgba(118,87,217,.25)}
+.townAssetGrid img{width:100%;height:52px;object-fit:contain;image-rendering:pixelated}
+.townAssetGrid small{display:block;font-size:11px;margin-top:2px;color:var(--ink)}
+.townFormGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.townFormGrid .full{grid-column:1/-1}
+.townFormGrid label{display:block;font-size:11px;color:var(--muted);margin-bottom:3px}
+.townDanger{color:#b3261e}
+@media(max-width:600px){.townFormGrid{grid-template-columns:1fr}}
 .townPerson{position:fixed;left:50%;bottom:calc(60dvh + 12px);transform:translateX(-50%);z-index:41;width:min(320px,calc(100vw - 32px));padding:14px;border-radius:18px;background:rgba(255,255,255,.97);border:1px solid rgba(118,87,217,.3);box-shadow:0 16px 40px rgba(55,40,104,.3)}
 .townPerson b{font-size:14px}
 .townPerson p{margin:6px 0 0;font-size:12px;line-height:1.7;color:var(--muted)}
@@ -797,7 +816,7 @@ async function loadAnalytics(){const from=state.analyticsFrom||monthStart(),to=s
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.28</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">请选择门店</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.29</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">请选择门店</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 function navItem(key,label,ico,show=true){return show?`<button class="${state.tab===key?'on':''}" onclick="tab('${key}')">${icon(ico)}${label}</button>`:''}
 window.openAIAnalysis=()=>{const job=state.aiAnalysis||{};modal(`<div class="sectionTitle"><div><h2>AI 经营分析</h2><span class="templateHint">关闭弹窗后仍会在后台运行，完成后可在分析页复制</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="form"><textarea class="input" id="aiPrompt" rows="3" placeholder="例如：重点找出营业额下降、损耗偏高和需要跟进的门店">请分析经营趋势、异常指标、门店差异和下一步行动建议。</textarea>${job.status==='running'?'<div class="aiProgress">分析任务正在后台运行，可关闭此弹窗。</div>':job.status==='done'?'<div class="aiAnswer">'+esc(job.content).replaceAll('\n','<br>')+'</div><button class="btn light small" onclick="copyAIResult()">一键复制分析</button>':job.status==='error'?'<div class="aiError">'+esc(job.error)+'</div>':''}<button class="btn orange" onclick="runAIAnalysis(this)" ${job.status==='running'?'disabled':''}>${job.status==='running'?'后台分析中…':'开始分析'}</button></div>`)};
@@ -2226,6 +2245,33 @@ const TOWN_SPRITE_FILES={
   fountain:'assets/sprites/fountain.png',truck:'assets/sprites/truck.png',car:'assets/sprites/car-purple.png',
   people:{boss:'assets/sprites/person-boss.png',exec:'assets/sprites/person-exec.png',front:'assets/sprites/person-front.png',customer:'assets/sprites/person-customer.png',chef:'assets/sprites/person-chef.png',worker:'assets/sprites/person-worker.png',delivery:'assets/sprites/person-delivery.png'}
 };
+TOWN_SPRITE_FILES.city={'city-ranch-buff':'assets/sprites/city/ranch-buff.png','city-ranch-white':'assets/sprites/city/ranch-white.png','city-colonial-white':'assets/sprites/city/colonial-white.png','city-colonial-red':'assets/sprites/city/colonial-red.png','city-craftsman-tan':'assets/sprites/city/craftsman-tan.png','city-shop-brick':'assets/sprites/city/shop-brick.png','city-shop-apt':'assets/sprites/city/shop-apt.png','city-shop-civic':'assets/sprites/city/shop-civic.png','city-gas-blue':'assets/sprites/city/gas-blue.png'};
+/* V5.3.29 · 小镇格子：1 格 = 10 世界像素；现有 8 栋建筑坐标全是 10 的倍数，入库后位置一字不动 */
+const TOWN_GRID=10;
+const TOWN_BUILD_CATEGORIES=['品牌门店','品牌总部','中央工厂','分公司','分厂','仓库','配送中心','办公楼','培训中心','商业建筑','住宅建筑','公共设施','装饰建筑'];
+/* 建筑素材目录：id 与服务端 TOWN_BUILD_ASSETS 允许列表一致；sprite 是 TOWN_SPRITES 里的键；w/h 是默认世界像素尺寸 */
+const TOWN_BUILD_ASSETS=[
+ {id:'hq',label:'总部大楼',sprite:'hq',w:380,h:273,cats:['品牌总部']},
+ {id:'factory',label:'中央工厂',sprite:'factory',w:360,h:268,cats:['中央工厂']},
+ {id:'flagship',label:'旗舰门店',sprite:'flagship',w:300,h:232,cats:['品牌门店']},
+ {id:'store-1',label:'门店造型 1',sprite:'store1',w:190,h:184,cats:['品牌门店']},
+ {id:'store-2',label:'门店造型 2',sprite:'store2',w:190,h:191,cats:['品牌门店']},
+ {id:'store-3',label:'门店造型 3',sprite:'store3',w:190,h:186,cats:['品牌门店']},
+ {id:'store-4',label:'门店造型 4',sprite:'store4',w:190,h:195,cats:['品牌门店']},
+ {id:'store-5',label:'门店造型 5',sprite:'store5',w:200,h:159,cats:['品牌门店']},
+ {id:'city-ranch-buff',label:'牧场屋 · 米黄',sprite:'city-ranch-buff',w:300,h:159,cats:['住宅建筑']},
+ {id:'city-ranch-white',label:'牧场屋 · 白',sprite:'city-ranch-white',w:300,h:159,cats:['住宅建筑']},
+ {id:'city-colonial-white',label:'殖民小屋 · 白',sprite:'city-colonial-white',w:220,h:203,cats:['住宅建筑']},
+ {id:'city-colonial-red',label:'殖民小屋 · 红砖',sprite:'city-colonial-red',w:220,h:203,cats:['住宅建筑']},
+ {id:'city-craftsman-tan',label:'工匠小屋 · 棕',sprite:'city-craftsman-tan',w:240,h:150,cats:['住宅建筑']},
+ {id:'city-shop-brick',label:'街角店 · 砖红',sprite:'city-shop-brick',w:300,h:236,cats:['商业建筑']},
+ {id:'city-shop-apt',label:'街角店 · 公寓',sprite:'city-shop-apt',w:300,h:236,cats:['商业建筑','住宅建筑']},
+ {id:'city-shop-civic',label:'市政街角店',sprite:'city-shop-civic',w:300,h:236,cats:['公共设施']},
+ {id:'city-gas-blue',label:'加油站 · 蓝',sprite:'city-gas-blue',w:280,h:195,cats:['配送中心','商业建筑']}
+];
+/* 精灵图加载计数（只计成功加载的，失败的不计，左下角如实显示） */
+let TOWN_SPRITE_TOTAL=0,TOWN_SPRITE_DONE=0;
+function townSpriteCounted(){TOWN_SPRITE_DONE++;const el=document.getElementById('townSpriteCount');if(el)el.textContent='精灵图 '+TOWN_SPRITE_DONE+'/'+TOWN_SPRITE_TOTAL+' 已加载';}
 /* 小门店绘制尺寸（宽×高，按切分后原图宽高比算：s1 177×171、s2 177×178、s3 178×174、s4 174×178、s5 228×181、旗舰 331×256） */
 const TOWN_STORE_DRAW=[{w:190,h:184},{w:190,h:191},{w:190,h:186},{w:190,h:195},{w:200,h:159}];
 const TOWN_SPRITES={};let townSpritesReady=false;
@@ -2241,13 +2287,14 @@ function townLoadSprites(){
       const bin=atob(s),u=new Uint8Array(bin.length);
       for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
       const url=URL.createObjectURL(new Blob([u],{type:'image/png'}));
-      const im=new Image();im.onload=()=>{TOWN_SPRITES[key]=im;};im.onerror=()=>{TOWN_SPRITES[key]=null;};im.src=url;
+      const im=new Image();im.onload=()=>{TOWN_SPRITES[key]=im;townSpriteCounted();};im.onerror=()=>{TOWN_SPRITES[key]=null;};im.src=url;
     }).catch(()=>{TOWN_SPRITES[key]=null;});
   };
-  const load=(key,src)=>{const im=new Image();im.onload=()=>{TOWN_SPRITES[key]=im;};im.onerror=()=>{loadB64(key,src);};im.src=src;};
+  const load=(key,src)=>{TOWN_SPRITE_TOTAL++;const im=new Image();im.onload=()=>{TOWN_SPRITES[key]=im;townSpriteCounted();};im.onerror=()=>{loadB64(key,src);};im.src=src;};
   ['hq','factory','flagship','treeCherry','treeGreen','fountain','truck','car'].forEach(k=>load(k,TOWN_SPRITE_FILES[k]));
   TOWN_SPRITE_FILES.stores.forEach((src,i)=>load('store'+(i+1),src));
   Object.entries(TOWN_SPRITE_FILES.people).forEach(([k,src])=>load('person-'+k,src));
+  Object.entries(TOWN_SPRITE_FILES.city).forEach(([k,src])=>load(k,src));
   /* 人物变体（同批切分，供 townDrawPerson 按姓名取不同造型，不新增文件） */
   ['person-front-2','person-front-3','person-staff','person-staff-2','person-staff-3','person-staff-4','person-staff-5'].forEach(k=>load(k,'assets/sprites/'+k+'.png'));
 }
@@ -2259,7 +2306,7 @@ function townState(){
   if(!town){
     let cam={cx:800,cy:560,k:0.45},saved=false;
     try{const s=JSON.parse(localStorage.getItem('oneira.town.cam')||'null');if(s&&isFinite(s.cx)&&isFinite(s.cy)&&isFinite(s.k)){cam={cx:s.cx,cy:s.cy,k:Math.min(2.2,Math.max(.3,s.k))};saved=true;}}catch(e){}
-    town={loaded:false,loading:false,error:'',stores:[],byStore:{},compare:{},staff:{},hqStaff:[],hours:{},goals:{},pl:{},costs:{},orderToday:{},orderTomorrow:{},sug:{},selectedId:null,selectedKind:null,cam,camSaved:saved,people:[],truckT:0,raf:0,lastTs:0,canvas:null,ctx:null,dpr:1,buf:null,bctx:null};
+    town={loaded:false,loading:false,error:'',stores:[],byStore:{},compare:{},staff:{},hqStaff:[],hours:{},goals:{},pl:{},costs:{},orderToday:{},orderTomorrow:{},sug:{},selectedId:null,selectedKind:null,cam,camSaved:saved,people:[],truckT:0,raf:0,lastTs:0,canvas:null,ctx:null,dpr:1,buf:null,bctx:null,bufOX:0,bufOY:0,dbBuildings:null,dbError:'',editMode:false,editDrag:null,mgmtOpen:false,mgmtFilter:'all',mgmtQuery:'',pickMode:false};
   }
   return town;
 }
@@ -2267,6 +2314,25 @@ function townShade(hex,f){const n=parseInt(hex.slice(1),16);const r=Math.min(255
 function townPoly(c,pts){c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);c.closePath();c.fill();}
 function townBuildings(){
   const t=townState();
+  /* V5.3.29 · 数据库优先：town_buildings 表有数据时按库里坐标/素材/分类画；表未就绪或空时回落到
+     原有派生逻辑（总部/工厂写死 + 门店按表顺序排位），小镇不白屏。格子 1 格 = 10 世界像素。 */
+  if(t.dbBuildings&&t.dbBuildings.length){
+    const list=[];
+    t.dbBuildings.forEach(r=>{
+      if(!r.visible||r.status==='hidden')return;
+      const w=r.sizeW*TOWN_GRID,h=r.sizeH*TOWN_GRID,x=r.gridX*TOWN_GRID,y=r.gridY*TOWN_GRID;
+      const asset=TOWN_BUILD_ASSETS.find(a=>a.id===r.assetId);
+      const sprite=asset?asset.sprite:r.assetId;
+      let kind='deco',id=r.buildingId,name=r.displayName||r.name,sub=r.category;
+      if(r.category==='品牌门店'&&r.businessId!=null){kind='store';id=r.businessId;const s=t.stores.find(x=>Number(x.id)===Number(r.businessId));if(s){name=s.name;sub=s.city||'';}}
+      else if(r.category==='品牌门店'){kind='store';id=r.buildingId;sub='筹备中 · 未关联业务';}
+      else if(r.buildingId==='b-hq'){kind='hq';id='hq';sub='数据 · 决策 · 管理';}
+      else if(r.buildingId==='b-factory'){kind='factory';id='factory';sub='报货 · 生产 · 供应';}
+      const si2=t.stores.findIndex(x=>Number(x.id)===Number(r.businessId));
+      list.push({kind,id,name,sub,x,y,w,h,sprite,pal:si2>=0?TOWN_ROOFS[si2%TOWN_ROOFS.length]:TOWN_ROOFS[0],buildingId:r.buildingId,assetId:r.assetId,category:r.category,businessId:r.businessId,status:r.status,hit:{x:x-10,y:y-h-25,w:w+20,h:h+35}});
+    });
+    return list.sort((a,b)=>a.y-b.y);
+  }
   const list=[
     {kind:'hq',id:'hq',name:'总部大楼',sub:'数据 · 决策 · 管理',x:180,y:330,w:380,h:273,sprite:'hq'},
     {kind:'factory',id:'factory',name:'中央工厂',sub:'报货 · 生产 · 供应',x:1020,y:320,w:360,h:268,sprite:'factory'}
@@ -2305,16 +2371,20 @@ window.townCloseSheet=()=>{
 };
 window.townSelect=(kind,id)=>{
   const t=townState();t.selectedKind=kind;t.selectedId=id;
+  if(t.editMode){townOpenEdit(kind,id);return;}
   townLayoutTags();renderTownSheet();
-  if(kind==='store')loadTownStoreDetail(id);
+  if(kind==='store'&&Number.isFinite(Number(id)))loadTownStoreDetail(id);
 };
 window.townZoom=f=>{
   const t=townState();t.cam.k=Math.min(2.2,Math.max(.3,t.cam.k*f));townClampCam();townLayoutTags();townDraw(performance.now());townSaveCam();
 };
 window.townRecenter=()=>{
-  const t=townState();const cv=t.canvas;t.cam={cx:800,cy:560,k:cv?Math.min(1,Math.max(.35,cv.clientWidth/950)):.45};townLayoutTags();townDraw(performance.now());townSaveCam();
+  const t=townState();const cv=t.canvas;const bd=townWorldBounds();
+  let k=cv?Math.min(1,Math.max(.35,cv.clientWidth/950)):.45,cx=800,cy=560;
+  if(bd.maxX-bd.minX>1600||bd.maxY-bd.minY>1000){cx=(bd.minX+bd.maxX)/2;cy=(bd.minY+bd.maxY)/2;if(cv)k=Math.max(.25,Math.min(k,cv.clientWidth/((bd.maxX-bd.minX)+120),cv.clientHeight/((bd.maxY-bd.minY)+120)));}
+  t.cam={cx,cy,k};townLayoutTags();townDraw(performance.now());townSaveCam();
 };
-function townClampCam(){const t=townState();t.cam.cx=Math.min(1800,Math.max(-200,t.cam.cx));t.cam.cy=Math.min(1200,Math.max(-200,t.cam.cy));}
+function townClampCam(){const t=townState();const bd=townWorldBounds();t.cam.cx=Math.min(bd.maxX+200,Math.max(bd.minX-200,t.cam.cx));t.cam.cy=Math.min(bd.maxY+200,Math.max(bd.minY-200,t.cam.cy));}
 function townSaveCam(){try{localStorage.setItem('oneira.town.cam',JSON.stringify(townState().cam));}catch(e){}}
 function townToScreen(wx,wy){const t=townState();const cv=t.canvas;const w=cv?cv.clientWidth:0,h=cv?cv.clientHeight:0;return {x:(wx-t.cam.cx)*t.cam.k+w/2,y:(wy-t.cam.cy)*t.cam.k+h/2};}
 function townToWorld(px,py){const t=townState();const cv=t.canvas;const w=cv?cv.clientWidth:0,h=cv?cv.clientHeight:0;return {x:(px-w/2)/t.cam.k+t.cam.cx,y:(py-h/2)/t.cam.k+t.cam.cy};}
@@ -2326,6 +2396,7 @@ async function loadTownData(){
     let stores=(state.stores||[]).filter(s=>s.status==='active');
     if(!stores.length)stores=await api('/stores');
     t.stores=(stores||[]).filter(s=>s.status==='active');
+    await loadTownBuildings();
     const [an,cmp,staff,goals]=await Promise.all([
       api(`/analytics?from=${todayD}&to=${todayD}&storeId=all&metric=revenue`).catch(()=>null),
       api(`/compare?from=${month}-01&to=${todayD}`).catch(()=>null),
@@ -2470,9 +2541,14 @@ function townDraw(ts){
     });
   }
   t.lastTs=ts;
+  /* V5.3.29 · 地图自动扩展：画布覆盖范围按建筑实际分布算（默认仍是 1600×1000，一字不动） */
+  const bd=townWorldBounds();
+  const bw=Math.min(3200,Math.max(1600,Math.ceil((bd.maxX-bd.minX)/80)*80)),bh=Math.min(2000,Math.max(1000,Math.ceil((bd.maxY-bd.minY)/80)*80));
+  const bx=Math.min(0,Math.floor(bd.minX/80)*80),by=Math.min(0,Math.floor(bd.minY/80)*80);
+  if(t.bufOX!==bx||t.bufOY!==by||!t.buf||t.buf.width!==bw/2||t.buf.height!==bh/2){if(!t.buf)t.buf=document.createElement('canvas');t.buf.width=bw/2;t.buf.height=bh/2;t.bctx=t.buf.getContext('2d');t.bufOX=bx;t.bufOY=by;}
   const b=t.bctx;
-  b.setTransform(1,0,0,1,0,0);b.clearRect(0,0,800,500);b.setTransform(.5,0,0,.5,0,0);b.imageSmoothingEnabled=false;
-  for(let gy=0;gy<1000;gy+=80)for(let gx=0;gx<1600;gx+=80){b.fillStyle=((gx/80+gy/80)%2===0)?'#9bd67e':'#8ecb70';b.fillRect(gx,gy,80,80);}
+  b.setTransform(1,0,0,1,0,0);b.clearRect(0,0,t.buf.width,t.buf.height);b.setTransform(.5,0,0,.5,-bx*.5,-by*.5);b.imageSmoothingEnabled=false;
+  for(let gy=by;gy<by+bh;gy+=80)for(let gx=bx;gx<bx+bw;gx+=80){b.fillStyle=(((gx-bx)/80+(gy-by)/80)%2===0)?'#9bd67e':'#8ecb70';b.fillRect(gx,gy,80,80);}
   b.fillStyle='#d9d2c7';b.fillRect(0,534,1600,92);b.fillRect(764,330,72,670);
   b.fillStyle='#6b6f7d';b.fillRect(0,542,1600,76);b.fillRect(772,330,56,670);
   b.fillStyle='#fff';for(let x=20;x<1600;x+=44)b.fillRect(x,576,22,4);
@@ -2492,6 +2568,7 @@ function townDraw(ts){
   bs.forEach(bl=>{
     if(bl.kind==='hq')townDrawHQ(b,bl,frame);
     else if(bl.kind==='factory')townDrawFactory(b,bl,frame);
+    else if(bl.kind==='deco')townDrawAsset(b,bl);
     else townDrawStore(b,bl);
   });
   [...t.people].sort((a,b2)=>a.y-b2.y).forEach(p=>townDrawPerson(b,p,frame));
@@ -2506,8 +2583,8 @@ function townDraw(ts){
   else{b.fillStyle='#f78fb8';b.fillRect(cx2,604,26,12);b.fillStyle='#cfe8ff';b.fillRect(cx2+16,606,7,6);b.fillStyle='#222';b.fillRect(cx2+4,616,6,5);b.fillRect(cx2+18,616,6,5);}
   const ctx=t.ctx,cw=t.canvas.clientWidth,ch=t.canvas.clientHeight,dpr=t.dpr||1;
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,cw,ch);
-  const o=townToScreen(0,0);
-  ctx.drawImage(t.buf,o.x,o.y,1600*t.cam.k,1000*t.cam.k);
+  const o=townToScreen(t.bufOX||0,t.bufOY||0);
+  ctx.drawImage(t.buf,o.x,o.y,(t.buf.width*2)*t.cam.k,(t.buf.height*2)*t.cam.k);
 }
 function townStartLoop(){
   const t=townState();if(t.raf)cancelAnimationFrame(t.raf);
@@ -2522,7 +2599,8 @@ function townRenderTags(){
   const t=townState();
   wrap.innerHTML=townBuildings().map(b=>{
     let sub=b.sub||'',dot='#9aa3b2';
-    if(b.kind==='store'){
+    if(b.kind==='store'&&!Number.isFinite(Number(b.id))){sub='筹备中 · 未关联业务';dot='#c9a227';}
+    else if(b.kind==='store'){
       const r=t.byStore[b.id],cmp=t.compare[b.id];
       const hasToday=r&&r.reportDays>0,hasMonth=cmp&&cmp.reportDays>0;
       if(!t.loaded){sub='加载中…';}
@@ -2530,6 +2608,7 @@ function townRenderTags(){
       else if(hasMonth){sub='今日未交日报';dot='#c9a227';}
       else{sub='筹备中 · 未录入';dot='#c9a227';}
     }
+    else if(b.kind==='deco'){sub=b.sub||b.category||'装饰';dot='#8a7fb8';}
     const on=(t.selectedKind===b.kind&&String(t.selectedId)===String(b.id))?' on':'';
     const cls=b.kind==='hq'?' hqTag':b.kind==='factory'?' facTag':'';
     const arg=b.kind==='store'?b.id:`'${b.id}'`;
@@ -2553,19 +2632,35 @@ function townBindPointer(cv){
   cv.addEventListener('pointerdown',e=>{
     cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
     const r=cv.getBoundingClientRect();downPos={x:e.clientX-r.left,y:e.clientY-r.top};downAt=Date.now();moved=0;
-    if(pts.size===2){const a=[...pts.values()];pinchD0=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);pinchK0=townState().cam.k;}
+    if(pts.size===2){const a=[...pts.values()];pinchD0=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);pinchK0=townState().cam.k;const te2=townState();if(te2.editDrag){const row2=(te2.dbBuildings||[]).find(x=>x.buildingId===te2.editDrag.bid);if(row2){row2.gridX=te2.editDrag.ogx;row2.gridY=te2.editDrag.ogy;}te2.editDrag=null;townLayoutTags();townDraw(performance.now());}}
     cv.classList.add('dragging');
+    const te=townState();
+    if(te.editMode&&pts.size===1){
+      const re=cv.getBoundingClientRect();const we=townToWorld(e.clientX-re.left,e.clientY-re.top);
+      const hitB=townBuildings().slice().reverse().find(b=>b.buildingId&&we.x>=b.hit.x&&we.x<=b.hit.x+b.hit.w&&we.y>=b.hit.y&&we.y<=b.hit.y+b.hit.h);
+      if(hitB){const row=(te.dbBuildings||[]).find(x=>x.buildingId===hitB.buildingId);if(row)te.editDrag={bid:hitB.buildingId,sx:we.x,sy:we.y,ox:hitB.x,oy:hitB.y,ogx:row.gridX,ogy:row.gridY,moved:false};}
+    }
   });
   cv.addEventListener('pointermove',e=>{
     if(!pts.has(e.pointerId))return;
     const prev=pts.get(e.pointerId),dx=e.clientX-prev.x,dy=e.clientY-prev.y;
     pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved+=Math.abs(dx)+Math.abs(dy);
     const t=townState();
+    if(t.editDrag){
+      const re=cv.getBoundingClientRect();const we=townToWorld(e.clientX-re.left,e.clientY-re.top);
+      const ddx=we.x-t.editDrag.sx,ddy=we.y-t.editDrag.sy;
+      if(Math.abs(ddx)+Math.abs(ddy)>4)t.editDrag.moved=true;
+      const row=(t.dbBuildings||[]).find(x=>x.buildingId===t.editDrag.bid);
+      if(row){row.gridX=Math.max(0,Math.round((t.editDrag.ox+ddx)/TOWN_GRID));row.gridY=Math.max(0,Math.round((t.editDrag.oy+ddy)/TOWN_GRID));townLayoutTags();townDraw(performance.now());}
+      return;
+    }
     if(pts.size===2){const a=[...pts.values()];const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinchD0>0){t.cam.k=Math.min(2.2,Math.max(.3,pinchK0*d/pinchD0));townLayoutTags();townDraw(performance.now());}return;}
     t.cam.cx-=dx/t.cam.k;t.cam.cy-=dy/t.cam.k;townClampCam();townLayoutTags();townDraw(performance.now());
   });
   const up=e=>{
     pts.delete(e.pointerId);cv.classList.remove('dragging');
+    const tu=townState();
+    if(tu.editDrag){const d=tu.editDrag;tu.editDrag=null;if(d.moved)townSaveDragged(d.bid);}
     if(pts.size<2)pinchD0=0;
     if(downAt&&Date.now()-downAt<350&&moved<8&&downPos)townTap(downPos.x,downPos.y);
     if(pts.size===0){townSaveCam();downAt=0;}
@@ -2581,6 +2676,7 @@ function townBindPointer(cv){
 }
 function townTap(px,py){
   const t=townState();const w=townToWorld(px,py);
+  if(t.pickMode){townPickSet(Math.max(0,Math.round(w.x/TOWN_GRID)),Math.max(0,Math.round(w.y/TOWN_GRID)));return;}
   const person=t.people.find(p=>Math.hypot(p.x-w.x,p.y-12-w.y)<26);
   if(person){townShowPerson(person);return;}
   const bs=townBuildings();
@@ -2609,6 +2705,196 @@ function townCanvasInit(){
   if(!t.camSaved){t.cam.k=Math.min(1,Math.max(.35,cv.clientWidth/950));t.cam.cx=800;t.cam.cy=560;}
   townBindPointer(cv);townRenderTags();townStartLoop();
 }
+/* ---- V5.3.29 · 小镇建筑管理（数据库持久化；buildingId 与 businessId 分离） ---- */
+function townWorldBounds(){
+  let minX=0,minY=0,maxX=1600,maxY=1000;
+  townBuildings().forEach(b=>{minX=Math.min(minX,b.x-120);minY=Math.min(minY,b.y-b.h-120);maxX=Math.max(maxX,b.x+b.w+120);maxY=Math.max(maxY,b.y+120);});
+  return {minX,minY,maxX,maxY};
+}
+async function loadTownBuildings(){
+  const t=townState();
+  try{const rows=await api('/town/buildings');t.dbBuildings=Array.isArray(rows)?rows:[];t.dbError='';}
+  catch(e){t.dbBuildings=null;t.dbError=e.message||'加载失败';}
+  townRenderTags();townDraw(performance.now());if(t.mgmtOpen)renderTownMgmt();
+}
+function townDrawAsset(b,bl){
+  const img=TOWN_SPRITES[bl.sprite];
+  if(img&&img.naturalWidth){b.drawImage(img,bl.x,bl.y+8-bl.h,bl.w,bl.h);return;}
+  /* 素材未加载：只画虚线占位框，不画方块房子（用户 2026-12-07 明确不要程序画的方块房） */
+  b.save();b.setLineDash([6,4]);b.strokeStyle='rgba(104,39,138,.55)';b.lineWidth=2;
+  b.strokeRect(bl.x+4,bl.y-bl.h+8,bl.w-8,bl.h-8);b.setLineDash([]);
+  b.fillStyle='rgba(104,39,138,.8)';b.font='14px sans-serif';b.textAlign='center';
+  b.fillText('素材加载中',bl.x+bl.w/2,bl.y-bl.h/2+5);b.restore();
+}
+window.townMgmtOpen=()=>{const t=townState();t.mgmtOpen=true;renderTownMgmt();const w=document.getElementById('townMgmtWrap');if(w)w.scrollIntoView({behavior:'smooth',block:'start'});};
+window.townMgmtClose=()=>{townState().mgmtOpen=false;const w=document.getElementById('townMgmtWrap');if(w)w.innerHTML='';};
+window.townToggleEdit=()=>{
+  const t=townState();t.editMode=!t.editMode;
+  const btn=document.getElementById('townEditModeBtn');if(btn)btn.textContent=t.editMode?'✓ 编辑模式中':'✏️ 编辑模式';
+  const hint=document.querySelector('.townHint');
+  if(hint&&hint.firstChild)hint.firstChild.textContent=t.editMode?'编辑模式：点建筑打开编辑，拖动建筑移动位置，松手自动保存 · ':'拖动查看小镇 · 双指 / 滚轮缩放 · 点建筑看经营 · 点空白处关闭面板 · ';
+  toast(t.editMode?'编辑模式已开：点建筑编辑，拖建筑移动':'编辑模式已关');
+};
+function townMgmtRows(){
+  const t=townState();const rows=(t.dbBuildings||[]).slice();
+  const q=(t.mgmtQuery||'').trim();
+  return rows.filter(r=>(t.mgmtFilter==='all'||r.category===t.mgmtFilter)&&(!q||String(r.name).includes(q)||String(r.buildingId).includes(q)));
+}
+let townDeleteArm=null;
+function townMgmtListHtml(list){
+  if(!list.length)return '<div class="empty">没有符合条件的建筑。</div>';
+  return list.map(r=>{
+    const closed=r.status==='closed',hidden=r.status==='hidden'||!r.visible;
+    const tag=r.businessId!=null?`业务 ${r.businessId}`:'无业务关联';
+    const st=closed?'停业中':hidden?'已隐藏':'正常';
+    const armed=townDeleteArm&&townDeleteArm.bid===r.buildingId&&Date.now()-townDeleteArm.at<8000;
+    return `<div class="townMgmtRow"><span class="rankNo">${closed?'⏸':hidden?'🙈':'🏠'}</span><span><b>${esc(r.displayName||r.name)}</b><small>${esc(r.category)} · ${esc(r.buildingId)} · ${tag} · ${st} · 格子 (${r.gridX},${r.gridY})</small></span><span class="sp"></span>
+    <button class="btn light" onclick="townOpenEdit('x','${r.buildingId}')">编辑</button>
+    ${r.businessId!=null?(closed?`<button class="btn light" onclick="townMgmtStatus('${r.buildingId}','active')">恢复营业</button>`:`<button class="btn light" onclick="townMgmtStatus('${r.buildingId}','closed')">停业</button>`):''}
+    ${hidden?`<button class="btn light" onclick="townMgmtStatus('${r.buildingId}','active')">显示</button>`:`<button class="btn light" onclick="townMgmtStatus('${r.buildingId}','hidden')">隐藏</button>`}
+    <button class="btn light townDanger" onclick="townMgmtDelete('${r.buildingId}')">${armed?'确认删除？':'删除档案'}</button></div>`;
+  }).join('');
+}
+function renderTownMgmtList(){const el=document.getElementById('townMgmtList');if(el)el.innerHTML=townMgmtListHtml(townMgmtRows());}
+function renderTownMgmt(){
+  const t=townState();const wrap=document.getElementById('townMgmtWrap');if(!wrap)return;
+  if(!t.mgmtOpen){wrap.innerHTML='';return;}
+  const rows=t.dbBuildings||[];
+  const stores=rows.filter(r=>r.category==='品牌门店'&&r.businessId!=null).length;
+  const hq=rows.filter(r=>['品牌总部','中央工厂'].includes(r.category)).length;
+  const deco=rows.filter(r=>!['品牌门店','品牌总部','中央工厂'].includes(r.category)).length;
+  const list=townMgmtRows();
+  wrap.innerHTML=`<section class="card townMgmt"><div class="sectionTitle"><h2>🏗️ 建筑管理</h2><span class="muted">仅管理员 · 保存进数据库，刷新后仍在</span><button class="btn light small" onclick="townMgmtClose()">关闭</button></div>
+  ${t.dbBuildings===null?`<p class="muted">建筑数据未就绪（${esc(t.dbError||'迁移 016 未执行')}）。请确认已发布 V5.3.29 后再试；小镇当前按旧派生布局显示。</p>`:`
+  <div class="townStat3"><div><label>建筑总数</label><b>${rows.length}</b><small>含隐藏</small></div><div><label>真实门店</label><b>${stores}</b><small>已关联业务</small></div><div><label>总部及工厂</label><b>${hq}</b><small>装饰 ${deco} 栋</small></div></div>
+  <div class="townMgmtTools"><select class="input" id="townMgmtFilter" onchange="townState().mgmtFilter=this.value;renderTownMgmt()"><option value="all">全部分类</option>${TOWN_BUILD_CATEGORIES.map(c=>`<option value="${c}" ${t.mgmtFilter===c?'selected':''}>${c}</option>`).join('')}</select><input class="input" id="townMgmtQuery" placeholder="搜索名称 / 建筑 ID" value="${esc(t.mgmtQuery||'')}" oninput="townState().mgmtQuery=this.value;renderTownMgmtList()"><button class="btn violet" onclick="townMgmtNew()">＋ 新增建筑</button></div>
+  <div id="townMgmtList">${townMgmtListHtml(list)}</div>
+  <div id="townMgmtForm"></div>`}
+  </section>`;
+}
+let townFormAsset=null,townFormEdit=null;
+function townAssetImg(a){
+  if(TOWN_SPRITE_FILES.city&&TOWN_SPRITE_FILES.city[a.id])return TOWN_SPRITE_FILES.city[a.id];
+  if(a.id==='hq')return TOWN_SPRITE_FILES.hq;
+  if(a.id==='factory')return TOWN_SPRITE_FILES.factory;
+  if(a.id==='flagship')return TOWN_SPRITE_FILES.flagship;
+  if(a.id.indexOf('store-')===0)return TOWN_SPRITE_FILES.stores[Number(a.id.slice(6))-1];
+  return '';
+}
+function townAssetForCat(cat){const a=TOWN_BUILD_ASSETS.find(x=>x.cats.includes(cat));return a?a.id:TOWN_BUILD_ASSETS[0].id;}
+function townRenderAssetGrid(){
+  const grid=document.getElementById('tfAssetGrid');if(!grid)return;
+  const catEl=document.getElementById('tfCat'),qEl=document.getElementById('tfAssetQ');
+  const cat=catEl?catEl.value:'品牌门店',q=qEl?qEl.value.trim():'';
+  const list=TOWN_BUILD_ASSETS.filter(a=>a.cats.includes(cat)&&(!q||a.label.includes(q)));
+  grid.innerHTML=list.length?list.map(a=>`<button type="button" class="${townFormAsset===a.id?'on':''}" onclick="townPickAsset('${a.id}')"><img src="${townAssetImg(a)}" alt=""><small>${esc(a.label)}</small></button>`).join(''):'<div class="empty">该分类下没有匹配的素材。</div>';
+}
+window.townPickAsset=id=>{
+  townFormAsset=id;
+  const a=TOWN_BUILD_ASSETS.find(x=>x.id===id);
+  if(a&&!townFormEdit){const w=document.getElementById('tfW'),h=document.getElementById('tfH');if(w)w.value=Math.round(a.w/TOWN_GRID);if(h)h.value=Math.round(a.h/TOWN_GRID);}
+  townRenderAssetGrid();
+};
+function townFindFreeSpot(sw,sh){
+  const rows=townState().dbBuildings||[];
+  const clash=(gx,gy)=>rows.some(r=>r.visible&&r.status!=='hidden'&&r.gridX<gx+sw&&r.gridX+r.sizeW>gx&&r.gridY>gy-3&&r.gridY-3<gy);
+  for(const gy of [95,105,85,115,75,65,55,45,35,25,15])for(let gx=5;gx<=145;gx+=5)if(!clash(gx,gy))return {x:gx,y:gy};
+  return {x:5,y:95};
+}
+window.townPickModeOn=()=>{townState().pickMode=true;toast('点地图上的空地选位置，点后自动填入格子');};
+function townPickSet(gx,gy){
+  const t=townState();t.pickMode=false;
+  const x=document.getElementById('tfX'),y=document.getElementById('tfY');
+  if(x)x.value=gx;if(y)y.value=gy;
+  toast('已选位置（'+gx+','+gy+'）');
+}
+function townMgmtNew(){
+  const t=townState();t.mgmtOpen=true;renderTownMgmt();
+  townFormEdit=null;townFormAsset='store-1';
+  const spot=townFindFreeSpot(19,19);
+  document.getElementById('townMgmtForm').innerHTML=townMgmtFormHtml({buildingId:'',name:'',displayName:'',category:'品牌门店',assetId:'store-1',gridX:spot.x,gridY:spot.y,sizeW:19,sizeH:19,businessId:null,visible:true,status:'active'});
+  townRenderAssetGrid();
+}
+window.townOpenEdit=(kind,id)=>{
+  const t=townState();const rows=t.dbBuildings||[];
+  const row=kind==='store'&&Number.isFinite(Number(id))?rows.find(r=>Number(r.businessId)===Number(id)):rows.find(r=>r.buildingId===String(id)||(kind==='hq'&&r.buildingId==='b-hq')||(kind==='factory'&&r.buildingId==='b-factory'));
+  if(!row){toast('建筑数据未就绪（迁移 016 未执行）或该建筑不存在');return;}
+  t.mgmtOpen=true;renderTownMgmt();
+  townFormEdit=row.buildingId;townFormAsset=row.assetId;
+  document.getElementById('townMgmtForm').innerHTML=townMgmtFormHtml(row);
+  townRenderAssetGrid();
+  const w=document.getElementById('townMgmtForm');if(w)w.scrollIntoView({behavior:'smooth',block:'start'});
+};
+function townMgmtFormHtml(r){
+  const isNew=!r.buildingId;
+  const cat=r.category||'品牌门店';
+  const stores=(state.stores||[]).filter(x=>x.status==='active');
+  return `<div class="townSec"><h3>${isNew?'新增建筑':'编辑建筑 · '+esc(r.buildingId)}</h3>
+  <p class="muted">素材与实例分开管理：同一素材可建多个独立建筑，每个实例有自己的 ID、坐标与状态。${isNew?'新增门店前请先在系统管理里建好门店档案，再在这里关联业务 ID；不关联业务的建筑不会伪造经营数据。':''}</p>
+  <div class="townFormGrid">
+    <div><label>建筑分类</label><select class="input" id="tfCat" onchange="townFormAsset=townAssetForCat(this.value);townRenderAssetGrid()">${TOWN_BUILD_CATEGORIES.map(c=>`<option ${c===cat?'selected':''}>${c}</option>`).join('')}</select></div>
+    <div><label>建筑名称</label><input class="input" id="tfName" value="${esc(r.name||'')}" placeholder="如：渭南高新店"></div>
+    <div><label>唯一建筑 ID${isNew?'':'（不可改）'}</label><input class="input" id="tfBid" value="${esc(r.buildingId||'')}" ${isNew?'':'disabled'} placeholder="如 b-store-7"></div>
+    <div><label>显示名称（留空则与名称一致）</label><input class="input" id="tfDisp" value="${esc(r.displayName===r.name?'':(r.displayName||''))}" placeholder="留空则与名称一致"></div>
+    <div><label>格子 X（1 格 = 10 像素）</label><input class="input" id="tfX" type="number" value="${r.gridX}"></div>
+    <div><label>格子 Y（地面落地点）</label><input class="input" id="tfY" type="number" value="${r.gridY}"></div>
+    <div><label>宽（格）</label><input class="input" id="tfW" type="number" value="${r.sizeW}"></div>
+    <div><label>高（格）</label><input class="input" id="tfH" type="number" value="${r.sizeH}"></div>
+    <div><label>关联真实业务</label><select class="input" id="tfBiz"><option value="">不关联（装饰建筑）</option>${stores.map(x=>`<option value="${x.id}" ${Number(r.businessId)===Number(x.id)?'selected':''}>${esc(x.name)}（ID ${x.id}）</option>`).join('')}</select></div>
+    <div><label>是否显示</label><select class="input" id="tfVis"><option value="1" ${r.visible?'selected':''}>显示</option><option value="0" ${r.visible?'':'selected'}>隐藏</option></select></div>
+  </div>
+  <div class="townSec"><h3>建筑外观 <small class="muted">（点图选择；“点地图选位置”后点地图空地填入格子）</small></h3><input class="input" id="tfAssetQ" placeholder="搜索素材，如：牧场屋" oninput="townRenderAssetGrid()"><div class="townAssetGrid" id="tfAssetGrid"></div></div>
+  <div class="townActions"><button class="btn violet" onclick="townMgmtSubmit(${isNew})">保存${isNew?'并显示在地图上':''}</button><button class="btn light" onclick="townPickModeOn()">点地图选位置</button><button class="btn light" onclick="document.getElementById('townMgmtForm').innerHTML=''">取消</button></div>
+  <p class="townNote">删除分三种操作，请勿混淆：① 隐藏——建筑还在库里，只是不显示；② 停业——真实门店停止营业，建筑与全部历史业务数据都保留；③ 删除档案——只删除地图建筑这一行，门店的财务、日报、员工、报货、损益数据一律保留。</p></div>`;
+}
+async function townMgmtSubmit(isNew){
+  const g=id=>{const el=document.getElementById(id);return el?el.value:'';};
+  const body={asset_id:townFormAsset,category:g('tfCat'),name:g('tfName').trim(),display_name:g('tfDisp').trim()||null,grid_x:Number(g('tfX')),grid_y:Number(g('tfY')),size_w:Number(g('tfW')),size_h:Number(g('tfH')),business_id:g('tfBiz')===''?null:Number(g('tfBiz')),visible:g('tfVis')==='1'};
+  if(!body.name)return toast('建筑名称必填');
+  if(isNew&&!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(g('tfBid').trim()))return toast('建筑 ID 格式不对：字母/数字开头，可用字母、数字、-、_');
+  try{
+    if(isNew){body.building_id=g('tfBid').trim();await api('/town/buildings',{method:'POST',body:JSON.stringify(body)});toast('建筑已新增到地图');}
+    else{await api('/town/buildings/'+encodeURIComponent(townFormEdit),{method:'PUT',body:JSON.stringify(body)});toast('建筑已保存');}
+    document.getElementById('townMgmtForm').innerHTML='';
+    await loadTownBuildings();renderTownMgmt();
+  }catch(e){toast('保存失败：'+(e.message||'请重试'));}
+}
+async function townMgmtDelete(bid){
+  if(!townDeleteArm||townDeleteArm.bid!==bid||Date.now()-townDeleteArm.at>8000){
+    townDeleteArm={bid,at:Date.now()};
+    toast('再点一次确认删除档案：只删除地图建筑这一行，门店的历史业务数据全部保留');
+    renderTownMgmtList();return;
+  }
+  townDeleteArm=null;
+  try{await api('/town/buildings/'+encodeURIComponent(bid),{method:'DELETE',body:JSON.stringify({confirmed:true})});toast('建筑档案已删除（业务数据未动）');await loadTownBuildings();renderTownMgmt();}
+  catch(e){toast('删除失败：'+(e.message||'请重试'));}
+}
+async function townMgmtStatus(bid,status){
+  try{await api('/town/buildings/'+encodeURIComponent(bid)+'/status',{method:'PUT',body:JSON.stringify({status})});toast(status==='closed'?'已停业：建筑与业务数据都保留':status==='hidden'?'已隐藏':'已恢复');await loadTownBuildings();renderTownMgmt();}
+  catch(e){toast('操作失败：'+(e.message||'请重试'));}
+}
+async function townSaveDragged(bid){
+  const row=(townState().dbBuildings||[]).find(x=>x.buildingId===bid);if(!row)return;
+  try{await api('/town/buildings/'+encodeURIComponent(bid),{method:'PUT',body:JSON.stringify({grid_x:row.gridX,grid_y:row.gridY})});toast('位置已保存');await loadTownBuildings();if(townState().mgmtOpen)renderTownMgmt();}
+  catch(e){toast('保存位置失败：'+(e.message||'请重试'));loadTownBuildings();}
+}
+function townPendingStoreSheet(){
+  const t=townState();const b=townBuildings().find(x=>x.kind==='store'&&String(x.id)===String(t.selectedId));
+  return `<div class="townSheetHead"><h2>🏪 ${esc(b?b.name:'筹备中门店')}</h2><span class="pill">筹备中</span><button class="townSheetClose" onclick="townCloseSheet()" aria-label="关闭">✕</button></div>
+  <p class="townSheetSub">该建筑尚未关联真实门店业务数据，不显示经营数据、不编数。</p>
+  <div class="townSec"><h3>下一步</h3><p>先在系统管理里新建门店档案，再在建筑管理里打开这栋建筑、选“关联真实业务”并保存，关联后点开即为该店真实经营详情。</p></div>
+  <div class="townActions"><button class="btn violet" onclick="townCloseSheet();townOpenEdit('store','${esc(String(t.selectedId))}')">去关联业务</button><button class="btn light" onclick="townCloseSheet();townMgmtOpen()">打开建筑管理</button></div>`;
+}
+function townDecoSheet(){
+  const t=townState();const b=townBuildings().find(x=>x.kind==='deco'&&x.buildingId===String(t.selectedId));
+  if(!b)return `<div class="townSheetHead"><h2>建筑</h2><button class="townSheetClose" onclick="townCloseSheet()" aria-label="关闭">✕</button></div><p class="townSheetSub">该建筑不存在或已隐藏。</p>`;
+  const asset=TOWN_BUILD_ASSETS.find(a=>a.id===b.assetId);
+  return `<div class="townSheetHead"><h2>🏠 ${esc(b.name)}</h2><span class="pill">${esc(b.category)}</span><button class="townSheetClose" onclick="townCloseSheet()" aria-label="关闭">✕</button></div>
+  <p class="townSheetSub">装饰建筑，无经营数据，不关联任何业务。外观：${esc(asset?asset.label:b.assetId)} · 格子 (${Math.round(b.x/TOWN_GRID)},${Math.round(b.y/TOWN_GRID)}) · ${b.status==='closed'?'停业中':b.status==='hidden'?'已隐藏':'正常'}</p>
+  <div class="townActions"><button class="btn violet" onclick="townCloseSheet();townOpenEdit('deco','${b.buildingId}')">编辑建筑</button><button class="btn light" onclick="townMgmtStatus('${b.buildingId}','hidden')">隐藏</button><button class="btn light" onclick="townCloseSheet();townMgmtOpen();toast('在建筑管理里找到这栋建筑，点“删除档案”确认')">删除档案</button></div>
+  <p class="townNote">删除只移除地图建筑这一行，不影响其他建筑与任何业务数据。</p>`;
+}
+
 /* ---- 小镇页面与底部详情面板 ---- */
 function townPage(c){
   if(!state.user||state.user.role!=='admin'){state.tab='home';home(c);return;}
@@ -2617,14 +2903,14 @@ function townPage(c){
   c.innerHTML=`<section class="townWrap">
     <div class="townHead"><div><div class="eyebrow">ONEIRA · 像素小镇 · 管理员预览</div><h1>🏙️ ONEIRA 像素小镇</h1><p>只读展示：点建筑看经营，数据来自现有接口，不改任何数据。正式功能请走左侧导航。</p>
     <div class="townChips"><span>📅 ${esc(today())}</span><span>🏪 ${t.stores.length||'—'} 家门店</span><span>📝 今日已交日报 ${t.loaded?submitted+' / '+t.stores.length:'加载中…'}</span><span>${t.error?'⚠️ '+esc(t.error):t.loaded?'数据已同步':'正在加载经营数据…'}</span></div></div>
-    <div class="headActions"><button class="btn light" onclick="tab('home')">← 返回总览</button></div></div>
+    <div class="headActions"><button class="btn violet" onclick="townMgmtOpen()">🏗️ 建筑管理</button><button class="btn light" id="townEditModeBtn" onclick="townToggleEdit()">✏️ 编辑模式</button><button class="btn light" onclick="tab('home')">← 返回总览</button></div></div>
     <div class="townStage" id="townStage"><canvas class="townCanvas" id="townCanvas"></canvas><div class="townTags" id="townTags"></div>
     <div class="townCtl"><button onclick="townZoom(1.25)" aria-label="放大">＋</button><button onclick="townZoom(0.8)" aria-label="缩小">－</button><button onclick="townRecenter()" aria-label="居中">◎</button></div>
-    <div class="townHint">拖动查看小镇 · 双指 / 滚轮缩放 · 点建筑看经营 · 点空白处关闭面板</div></div>
-    <div id="townSheetWrap"></div><div id="townPersonWrap"></div>
-    <p class="townNote">门店位置为示意布局（按门店表顺序排位，新店自动进小镇）；奥莱店真实位置待确认，与总览页地图一致。建筑、人物、车辆、树木、喷泉为用户提供的精灵图素材切分（public/assets/sprites/），图片加载失败时自动回落到程序绘制。</p>
+    <div class="townHint">拖动查看小镇 · 双指 / 滚轮缩放 · 点建筑看经营 · 点空白处关闭面板 · <span id="townSpriteCount">精灵图加载中…</span></div></div>
+    <div id="townSheetWrap"></div><div id="townPersonWrap"></div><div id="townMgmtWrap"></div>
+    <p class="townNote">门店与建筑位置来自建筑管理（数据库 town_buildings）；新店先在系统管理里建门店档案，再在建筑管理里新增建筑并关联业务 ID，保存后自动进小镇。奥莱店真实位置待确认，与总览页地图一致。建筑、人物、车辆、树木、喷泉为用户提供的精灵图素材切分（public/assets/sprites/），图片加载失败时自动回落到程序绘制；新建筑素材在建筑管理的素材选择器里。</p>
   </section>`;
-  requestAnimationFrame(()=>{townCanvasInit();if(t.selectedKind)renderTownSheet();});
+  requestAnimationFrame(()=>{townCanvasInit();if(t.selectedKind)renderTownSheet();if(t.mgmtOpen)renderTownMgmt();});
   if(!t.loaded&&!t.loading)loadTownData();
 }
 function townSheetLineChart(days){
@@ -2652,8 +2938,11 @@ function renderTownSheet(){
     <p class="townSheetSub">工厂与各门店报货数据真实关联：点门店看该店报货，报货数据来自 daily_orders（只读展示）。</p>
     <div class="townSec"><h3>今日各店日报状态</h3>${rows}</div>
     <div class="townActions"><button class="btn violet" onclick="townGo('ordering')">进入报货管理</button><button class="btn light" onclick="townGo('catalog')">产品中心</button><button class="btn light" onclick="townGo('labor')">工时工资</button></div>`;
+  }else if(t.selectedKind==='store'){
+    const s=t.stores.find(x=>Number(x.id)===Number(t.selectedId));
+    inner=s?townStoreSheet(s):townPendingStoreSheet();
   }else{
-    inner=townStoreSheet(t.stores.find(s=>Number(s.id)===Number(t.selectedId)));
+    inner=townDecoSheet();
   }
   wrap.innerHTML=`<div class="townSheet" id="townSheet"><div class="townSheetInner"><div class="townSheetHandle" id="townSheetHandle" title="上下拖动可展开 / 收起"></div>${inner}</div></div>`;
   const sheet=document.getElementById('townSheet'),handle=document.getElementById('townSheetHandle');

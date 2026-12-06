@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS town_buildings (
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  building_id VARCHAR(64) NOT NULL UNIQUE,
+  asset_id VARCHAR(64) NOT NULL,
+  name VARCHAR(80) NOT NULL,
+  display_name VARCHAR(80) NULL,
+  category VARCHAR(24) NOT NULL,
+  grid_x INT NOT NULL,
+  grid_y INT NOT NULL,
+  size_w INT NOT NULL DEFAULT 19,
+  size_h INT NOT NULL DEFAULT 19,
+  rotation INT NULL,
+  business_id INT NULL,
+  visible TINYINT(1) NOT NULL DEFAULT 1,
+  status VARCHAR(16) NOT NULL DEFAULT 'active',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_town_buildings_category (category),
+  INDEX idx_town_buildings_business (business_id)
+);
