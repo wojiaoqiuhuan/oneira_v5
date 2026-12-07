@@ -4,7 +4,8 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ONEIRA｜运营控制室</title>
 <script src="/socket.io/socket.io.js"></script>
 <!-- V5.3.30：像素小镇主渲染改成 PixiJS v7（UMD 全局版 CDN，不装 npm、不加构建步骤）；加载失败时自动切回 Canvas 2D 备用渲染 -->
-<script src="https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js"></script>
+<!-- V5.3.31：PixiJS 改异步加载（async），脚本慢到时不卡首屏；小镇打开时若脚本未到，最多等 3 秒再快切 Canvas 备用 -->
+<script async src="https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js" onload="window.__pixiLoaded=true;if(window.townPixiScriptLoaded)window.townPixiScriptLoaded();" onerror="window.__pixiFailed=true;if(window.townPixiScriptLoaded)window.townPixiScriptLoaded();"></script>
 <!-- V5.3.13：Leaflet 不再 <head> 同步加载，地图首次渲染时由 ensureLeaflet() 按需加载（首屏更快） -->
 <style>
 :root{--bg:#f6f7f9;--paper:rgba(255,255,255,.86);--paper-2:#fbfcfe;--ink:#111827;--muted:#687386;--line:#e6e9ef;--orange:#ff6b35;--orange-soft:#fff1eb;--blue:#635bff;--blue-soft:#efedff;--green:#159570;--green-soft:#e9f8f2;--red:#d14d5b;--red-soft:#fff0f2;--shadow:0 18px 55px rgba(16,24,40,.07);--radius:20px}*{box-sizing:border-box}html,body{margin:0;min-width:0;overflow-x:hidden;background:linear-gradient(180deg,#fbfaf8 0,var(--bg) 100%);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","Microsoft YaHei",sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}.app{min-height:100vh}.login{min-height:100vh;display:grid;place-items:center;padding:24px}.loginNotice{min-height:20px;margin-top:12px;padding:0 2px;font-size:13px;color:var(--muted);line-height:1.5}.loginNotice.error{color:var(--red);background:var(--red-soft);border-radius:10px;padding:9px 11px}.loginNotice.success{color:var(--green);background:var(--green-soft);border-radius:10px;padding:9px 11px}.loginbox{width:min(440px,100%);padding:32px;background:rgba(255,253,249,.9);border:1px solid var(--line);border-radius:30px;box-shadow:var(--shadow)}.logoMark{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-1px;font-size:23px}.logoIcon{width:38px;height:38px;border-radius:13px;background:var(--ink);color:#fff;display:grid;place-items:center}.eyebrow{font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}.loginbox h1{font-size:34px;line-height:1.14;letter-spacing:-1.8px;margin:12px 0}.tabs{display:flex;gap:4px;background:#f2eee8;border-radius:14px;padding:4px;margin:22px 0 16px}.tabs button{border:0;background:transparent;color:var(--muted);padding:10px;border-radius:10px;flex:1}.tabs .on{background:#fff;color:var(--ink);box-shadow:0 2px 9px #dfd6cb}.form{display:grid;gap:12px}.input{width:100%;border:1px solid var(--line);background:#fff;padding:12px 14px;border-radius:13px;outline:0;color:var(--ink)}.input:focus{border-color:var(--orange);box-shadow:0 0 0 3px var(--orange-soft)}.btn.violet{background:linear-gradient(135deg,#7657d9,#9272ed);color:#fff;border-color:transparent;box-shadow:0 8px 18px rgba(118,87,217,.22)}.btn{border:0;border-radius:13px;padding:12px 16px;background:var(--ink);color:#fff;font-weight:650}.btn.orange{background:var(--orange)}.btn.blue{background:var(--blue)}.btn.light{background:#fff;color:var(--ink);border:1px solid var(--line)}.btn.danger{background:var(--red)}.btn.small{padding:8px 11px;font-size:12px}.shell{max-width:1240px;margin:auto;padding:18px 24px 74px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}.brandline{display:flex;align-items:center;gap:10px}.brandline .logoIcon{width:34px;height:34px;font-size:14px}.brandline strong{font-size:18px}.brandline small{display:block;color:var(--muted);font-size:11px;margin-top:2px}.topright{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.chip{border:1px solid var(--line);background:rgba(255,255,255,.7);padding:8px 11px;border-radius:999px;font-size:12px;color:var(--muted)}.syncDot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:6px}.nav{display:flex;gap:5px;overflow-x:auto;padding:5px;background:rgba(255,255,255,.68);border:1px solid var(--line);border-radius:17px;box-shadow:0 8px 26px rgba(73,54,36,.04);scrollbar-width:none}.nav::-webkit-scrollbar{display:none}.nav button{border:0;background:transparent;color:var(--muted);padding:10px 15px;border-radius:12px;white-space:nowrap}.nav button.on{background:var(--ink);color:#fff}.nav .navIcon{vertical-align:-2px;margin-right:5px}.content{min-width:0}.pageHead{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;padding:30px 2px 20px}.pageHead h1{font-size:34px;line-height:1.08;letter-spacing:-1.8px;margin:6px 0}.pageHead p{color:var(--muted);margin:0;font-size:14px}.headActions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.filters{display:flex;gap:8px;flex-wrap:wrap;padding:12px;background:var(--paper);border:1px solid var(--line);border-radius:18px;margin-bottom:14px}.overviewFilter{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 12px;padding:12px 14px}.overviewFilter>b,.overviewFilter small{display:block}.overviewFilter small{margin-top:3px;color:var(--muted);font-size:11px}.overviewFilterControls{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}.overviewFilterControls .input{width:auto;min-width:130px;padding:9px 10px}.overviewFilterControls span{color:var(--muted);font-size:12px}.filters .input{width:auto;min-width:132px;padding:9px 11px}.sectionTitle{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.sectionTitle h2{font-size:17px;margin:0;letter-spacing:-.4px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.card{min-width:0;background:rgba(255,253,249,.88);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}.stat{display:flex;align-items:flex-start;gap:12px}.statIcon{width:38px;height:38px;flex:none;border-radius:13px;display:grid;place-items:center;color:var(--orange);background:var(--orange-soft)}.statIcon.blue{color:var(--blue);background:var(--blue-soft)}.statIcon.green{color:var(--green);background:var(--green-soft)}.statIcon.red{color:var(--red);background:var(--red-soft)}.stat label{display:block;color:var(--muted);font-size:12px}.stat b{display:block;font-size:25px;letter-spacing:-1px;margin-top:7px}.stat small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.85fr);gap:12px;margin-top:12px}.chart{min-height:240px}.bars{display:flex;align-items:flex-end;gap:8px;height:172px;padding-top:16px}.trendToolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 10px;color:var(--muted);font-size:11px}.trendRows{display:grid;gap:10px}.trendRow{display:grid;grid-template-columns:74px minmax(0,1fr) minmax(82px,auto);align-items:center;gap:10px}.trendRow time{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}.trendTrack{height:12px;background:#f0ebe5;border-radius:999px;overflow:hidden}.trendFill{display:block;height:100%;min-width:4px;border-radius:inherit;background:linear-gradient(90deg,var(--orange),#f3b38b);transition:width .25s ease}.trendRow strong{font-size:12px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.healthOverview{margin-top:12px}.exceptionBoard{margin-top:0}.exceptionSummary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin:10px 0;background:var(--orange-soft);border-radius:12px}.exceptionSummary b{font-size:13px}.exceptionSummary small{color:var(--muted);font-size:10px;text-align:right}.exceptionExpand{width:100%;border:0;border-top:1px solid var(--line);background:transparent;color:var(--orange);font-size:11px;padding:10px 4px 2px;cursor:pointer}.exceptionExpand span{margin-left:5px;font-size:14px}.exceptionBoard:not(:has(.exceptionBoardList)) .exceptionSummary{background:var(--green-soft)}.exceptionFilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.exceptionBoardList{display:grid;gap:8px}.exceptionBoardRow{border:1px solid var(--line);border-radius:14px;padding:8px;background:rgba(255,255,255,.64)}.exceptionJump{width:100%;display:grid;grid-template-columns:9px minmax(0,1fr) auto;gap:9px;align-items:center;border:0;background:transparent;text-align:left;color:var(--ink);cursor:pointer;padding:4px}.exceptionLevel{width:8px;height:38px;border-radius:8px;background:#e58d48}.exceptionLevel.critical,.exceptionLevel.high{background:var(--red)}.exceptionLevel.medium{background:#e58d48}.exceptionMain{min-width:0}.exceptionMain b,.exceptionMain strong,.exceptionMain small{display:block}.exceptionMain b{font-size:12px}.exceptionMain b small{display:inline;margin-left:7px;color:var(--muted);font-weight:400}.exceptionMain strong{margin-top:3px;font-size:12px}.exceptionMain small{margin-top:3px;color:var(--muted);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.exceptionState{padding:4px 7px;border-radius:999px;font-size:10px;white-space:nowrap;background:#f1ece6;color:var(--muted)}.exceptionState.open{background:var(--red-soft);color:var(--red)}.exceptionState.processing{background:#fff0df;color:#b76522}.exceptionState.resolved{background:var(--green-soft);color:var(--green)}.exceptionState.ignored{background:#f1f1f1;color:#777}.exceptionRowActions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:5px;padding-top:7px;border-top:1px solid var(--line)}@media(max-width:600px){.exceptionFilters{grid-template-columns:1fr}.exceptionJump{grid-template-columns:8px minmax(0,1fr) auto}.exceptionRowActions{justify-content:flex-start}.exceptionRowActions .btn{flex:1 1 110px}}.healthScore{display:flex;align-items:baseline;gap:2px;font-size:32px;font-weight:800;letter-spacing:-.06em}.healthScore small{font-size:12px;letter-spacing:0}.healthScore.green{color:var(--green)}.healthScore.orange{color:#bf6a25}.healthScore.red{color:var(--red)}.healthMeter{height:9px;margin:14px 0 10px;background:#eee9e4;border-radius:99px;overflow:hidden}.healthMeter i{display:block;height:100%;border-radius:inherit}.healthMeter i.green{background:var(--green)}.healthMeter i.orange{background:#e58d48}.healthMeter i.red{background:var(--red)}.healthBreakdown{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;color:var(--muted);font-size:10px}.healthBreakdown span{display:grid;gap:3px}.healthBreakdown b{color:var(--ink);font-size:12px}.exceptionList{display:grid;gap:8px}.exceptionItem{display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.58)}.exceptionItem i{width:7px;height:7px;margin-top:5px;border-radius:50%;flex:0 0 auto}.exceptionItem i.red{background:var(--red)}.exceptionItem i.orange{background:#e58d48}.exceptionItem b,.exceptionItem small{display:block}.exceptionItem b{font-size:12px}.exceptionItem small{margin-top:3px;color:var(--muted);font-size:10px}.quickActions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.quickActions .btn{flex:1 1 130px}.feedbackEfficiency{margin-top:12px}.reviewKpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}.reviewKpis span{padding:10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.55)}.reviewKpis small,.reviewKpis b{display:block}.reviewKpis small{color:var(--muted);font-size:10px}.reviewKpis b{margin-top:4px;font-size:15px}.reviewRows{display:grid;gap:6px}.reviewRow{display:grid;grid-template-columns:62px repeat(3,minmax(70px,1fr)) 78px;align-items:center;gap:8px;padding:9px 10px;border-top:1px solid var(--line);font-size:11px}.reviewRow time{font-variant-numeric:tabular-nums;color:var(--muted)}.reviewRow small,.reviewRow b{display:block}.reviewRow small{color:var(--muted);font-size:10px}.reviewRow strong{text-align:right}.reviewRow strong.good{color:var(--green)}.reviewRow strong.warn{color:var(--red)}.packageActions{display:flex;gap:7px;flex-wrap:wrap}.packageActions .btn{flex:1 1 140px}@media(max-width:600px){.healthBreakdown{grid-template-columns:repeat(2,1fr);row-gap:10px}.reviewKpis{grid-template-columns:repeat(2,1fr)}.reviewRows{overflow-x:auto}.reviewRow{min-width:430px}.trendRow{grid-template-columns:66px minmax(0,1fr) 78px}}.barItem{height:100%;flex:1;min-width:8px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}.barTrack{height:140px;width:100%;max-width:30px;display:flex;align-items:flex-end;background:#f0ebe5;border-radius:9px;overflow:hidden}.barFill{width:100%;min-height:3px;background:linear-gradient(180deg,var(--orange),#eda779);border-radius:9px 9px 0 0;transition:height .2s}.barItem small{font-size:10px;color:var(--muted);white-space:nowrap}.barItem em{font-size:10px;font-style:normal;color:var(--ink);max-width:42px;overflow:hidden;text-overflow:ellipsis}.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:11px}.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--orange);margin-right:5px}.ranking{display:grid;gap:13px}.rankRow{display:grid;grid-template-columns:26px minmax(70px,.7fr) minmax(100px,1.3fr) auto;align-items:center;gap:8px;font-size:12px}.rankNo{width:23px;height:23px;border-radius:8px;background:#f1ece6;display:grid;place-items:center;color:var(--muted);font-weight:700}.rankRow:first-child .rankNo{background:var(--orange);color:white}.rankName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rankTrack{height:8px;background:#eee8e1;border-radius:99px;overflow:hidden}.rankTrack i{display:block;height:100%;background:var(--orange);border-radius:99px}.rankValue{font-weight:700;white-space:nowrap}.tableWrap{overflow-x:auto;max-width:100%}.table{width:100%;min-width:620px;border-collapse:collapse;font-size:12px}.table th,.table td{padding:11px 8px;border-bottom:1px solid #eee8e1;text-align:left;white-space:nowrap}.table th{color:var(--muted);font-weight:500}.empty{padding:34px;text-align:center;color:var(--muted)}.pill{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:999px;background:var(--green-soft);color:var(--green);font-size:11px}.pill.red{background:var(--red-soft);color:var(--red)}.pill.orange{background:var(--orange-soft);color:var(--orange)}.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.day{min-width:0;min-height:104px;background:#faf7f3;border:1px solid transparent;border-radius:14px;padding:10px;overflow:hidden;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}.day:active{transform:scale(.98);box-shadow:0 8px 20px rgba(16,24,40,.1)}.day.today{border-color:var(--orange);background:var(--orange-soft)}.day .num{font-weight:750}.day .goal{color:var(--muted);font-size:10px;margin-top:10px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.barLine{height:6px;background:#e8e1d8;border-radius:99px;overflow:hidden;margin-top:9px}.barLine i{display:block;height:100%;background:var(--orange);border-radius:99px}.modal{position:fixed;inset:0;display:none;place-items:center;padding:16px;background:rgba(35,29,24,.28);backdrop-filter:blur(8px);z-index:20;overscroll-behavior:contain;touch-action:none}.confirmModal{width:min(480px,calc(100vw - 28px));padding:26px;border:1px solid rgba(118,87,217,.18);border-radius:24px;background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(246,243,255,.98));box-shadow:0 24px 70px rgba(58,38,120,.22);display:grid;grid-template-columns:38px minmax(0,1fr);align-items:start;gap:0 14px}.confirmIcon{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;background:rgba(217,68,85,.12);color:#c5364a;font-size:20px;font-weight:800}.confirmCopy{min-width:0}.confirmModal h2{margin:4px 0 0;font-size:20px;line-height:1.25;letter-spacing:-.03em}.confirmMessage{margin:10px 0 0;color:var(--ink);font-size:14px;line-height:1.65}.confirmHint{display:block;margin-top:8px;color:var(--muted);font-size:12px;line-height:1.5}.confirmPassword{display:grid;gap:6px;margin-top:16px}.confirmPassword span{font-size:12px;font-weight:700;color:var(--ink)}.confirmPassword input{width:100%;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.82);color:var(--ink);outline:none}.confirmPassword input:focus{border-color:#7657d9;box-shadow:0 0 0 3px rgba(118,87,217,.12)}.confirmError{min-height:18px;margin-top:5px;color:#c5364a;font-size:12px;line-height:1.4}.confirmActions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.confirmActions .btn{min-width:104px}.confirmActions .btn:disabled{opacity:.55;cursor:wait}@media(max-width:600px){.confirmModal{padding:22px;border-radius:20px;grid-template-columns:32px minmax(0,1fr);gap:0 11px}.confirmIcon{width:32px;height:32px;border-radius:11px}.confirmModal h2{font-size:18px}.confirmActions{display:grid;grid-template-columns:1fr 1fr}.confirmActions .btn{width:100%;min-width:0}}.modal.show{display:grid}.modalbox{width:min(600px,100%);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--paper);border:1px solid var(--line);border-radius:24px;padding:22px}.fieldRow{display:grid;grid-template-columns:1.2fr .7fr .7fr auto;gap:7px;align-items:center;padding:8px 0;border-bottom:1px solid #eee8e1}.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:50;background:var(--ink);color:#fff;padding:11px 16px;border-radius:999px;display:none;font-size:13px;max-width:calc(100vw - 30px);text-align:center}.heroNote{padding:13px 15px;background:var(--orange-soft);color:#9b5430;border-radius:15px;font-size:13px;margin-top:12px}.reportSection{margin-top:12px}.detailGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.reportDetailStack{display:grid;gap:8px;margin:12px 0}.reportDetailButton{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.72);color:var(--ink);cursor:pointer}@media (hover:hover) and (pointer:fine){.reportDetailButton:hover{border-color:#8e70e8;background:#f4f1ff}}.reportDetailButton small,.reportDetailHead small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.reportDetailButton strong{font-size:16px;color:#7657d9}.reportDetailButton>span:last-child{font-size:11px;color:var(--muted)}.reportDetailCard{max-height:58vh;overflow:auto;padding:4px 2px 8px}.reportDetailHead{display:flex;justify-content:space-between;align-items:flex-start;padding:10px 4px 14px;border-bottom:1px solid var(--line)}.reportDetailHead b{margin-left:8px}.reportDetailGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:12px}.reportDetailItem{padding:10px 11px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.58)}.reportDetailItem small{display:block;color:var(--muted);font-size:11px}.reportDetailItem b{display:block;margin-top:4px;font-size:14px}.reportDetailItem.emphasis{background:#f2efff;border-color:#cfc4f6}.reportDetailItem.emphasis b{color:#6048bf;font-size:16px}@media(max-width:560px){.reportDetailButton{grid-template-columns:1fr auto}.reportDetailButton>span:last-child{grid-column:1/-1}.reportDetailGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}.detailItem{padding:11px 12px;background:#f6f7fa;border:1px solid #e9ecf2;border-radius:13px}.detailItem small{display:block;color:var(--muted);font-size:11px;margin-bottom:4px}.detailItem b{font-size:16px}.detailStore{padding:12px 0;border-bottom:1px solid var(--line)}.reportGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.reportGrid.two{grid-template-columns:repeat(2,minmax(0,1fr))}.reportGrid .label{min-width:0}.computed{background:#f4f6fa;color:#3b4657;border-color:#e1e5ec}.templateActions{display:flex;gap:7px;flex-wrap:wrap}.templateHint{font-size:12px;color:var(--muted);line-height:1.6}.formula{font-size:11px;color:var(--muted);margin-top:4px}.bottomNav{display:none}.icon{width:18px;height:18px;display:inline-block;vertical-align:-4px}.icon svg{width:100%;height:100%;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -565,7 +566,9 @@ html,body{background:#f2f2f5}
 .townCtl{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:6px;z-index:3}
 .townCtl button{width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.9);box-shadow:0 4px 12px rgba(77,57,133,.16);font-size:17px;line-height:1;color:#4c2f9e}
 .townHint{position:absolute;left:10px;bottom:10px;z-index:3;max-width:calc(100% - 20px);padding:6px 10px;border-radius:999px;background:rgba(43,32,86,.72);color:#fff;font-size:11px;line-height:1.5;pointer-events:none}
-.townSheet{position:fixed;left:0;right:0;bottom:0;z-index:40;max-height:58dvh;border-radius:24px 24px 0 0;background:linear-gradient(180deg,rgba(248,246,255,.97),rgba(255,255,255,.97));border:1px solid rgba(118,87,217,.28);border-bottom:0;box-shadow:0 -18px 44px rgba(55,40,104,.28);overflow:auto;overscroll-behavior:contain;transition:max-height .28s ease}
+/* V5.3.31 · 对齐空间的 Bottom Sheet：半透明紫玻璃（空间 --glass rgba(255,250,255,.9) + blur 14px）、紫色顶边、打开从底部滑入（空间同款 .32s cubic-bezier(.32,.9,.35,1)） */
+.townSheet{position:fixed;left:0;right:0;bottom:0;z-index:40;max-height:58dvh;border-radius:24px 24px 0 0;background:linear-gradient(180deg,rgba(255,250,255,.9),rgba(248,246,255,.88));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(139,63,174,.35);border-top:2.5px solid #8b3fae;border-bottom:0;box-shadow:0 -12px 34px rgba(61,26,84,.4);overflow:auto;overscroll-behavior:contain;transform:translateY(105%);transition:transform .32s cubic-bezier(.32,.9,.35,1),max-height .28s ease}
+.townSheet.open{transform:translateY(0)}
 .townSheet.full{max-height:92dvh}
 .townSheetInner{padding:8px 16px calc(18px + env(safe-area-inset-bottom,0px))}
 .townSheetHandle{width:44px;height:5px;margin:4px auto 10px;border-radius:99px;background:rgba(118,87,217,.35);cursor:grab;touch-action:none}
@@ -589,6 +592,16 @@ html,body{background:#f2f2f5}
 .townTop3 div{padding:10px 8px;border-radius:14px;background:#fff;border:1px solid var(--line);text-align:center}
 .townTop3 b{display:block;font-size:12px;line-height:1.4;min-height:34px}
 .townTop3 small{display:block;margin-top:4px;color:var(--muted);font-size:11px}
+/* V5.3.31 · 对齐空间：门店面板新增“近期日报”列表（复用首页 recentReportList 的行样式与 reportDetailById 查看详情） */
+.townRecentList{display:grid;gap:6px}
+.townRecentRow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 12px;border-radius:12px;background:#fff;border:1px solid var(--line);color:var(--ink)}
+.townRecentRow span:nth-child(1){flex:none;display:flex;flex-direction:column}
+.townRecentRow span:nth-child(1) b{font-size:13px}
+.townRecentRow span:nth-child(1) small{font-size:10px;color:var(--muted)}
+.townRecentRow span:nth-child(2){flex:1;text-align:right;display:flex;flex-direction:column}
+.townRecentRow span:nth-child(2) b{font-size:13px;color:#4c2f9e}
+.townRecentRow span:nth-child(2) small{font-size:10px;color:var(--muted)}
+.townRecentRow span:nth-child(3){flex:none;font-size:11px;color:var(--muted)}
 .townBar{height:8px;border-radius:99px;background:#eee7ff;overflow:hidden}
 .townBar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7657d9,#e58bb1)}
 .townActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
@@ -632,6 +645,24 @@ html,body{background:#f2f2f5}
 @media (prefers-reduced-motion:reduce){
   .townSheet{transition:none}
 }
+
+/* V5.3.31 · 小镇模式：小镇就是工作台的另一种视觉形态，满屏显示；旧顶栏/侧边栏/底部导航栏隐藏，只留右上角切回标准界面的按钮 */
+body.townMode .shell{max-width:none;padding:0;display:block}
+body.townMode .top,body.townMode .sidebar,body.townMode .mobileNav,body.townMode .mobileDrawer{display:none!important}
+body.townMode .content{display:block;min-height:100dvh}
+body.townMode .townWrap{position:relative;gap:0}
+body.townMode .townHead{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:flex-start;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 140px 26px 12px;background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(255,255,255,.55) 65%,transparent);pointer-events:none}
+body.townMode .townHead h1{font-size:16px;margin:2px 0}
+body.townMode .townHead p,body.townMode .townHead .townChips{display:none}
+body.townMode .townHead .headActions{pointer-events:auto;margin-left:auto}
+body.townMode .townHead .headActions .btn{padding:8px 11px;font-size:12px}
+body.townMode .townHead .townBackBtn{display:none}
+body.townMode .townStage{height:100dvh;min-height:0;border:0;border-radius:0;box-shadow:none;margin:0}
+body.townMode .townNote{display:none}
+body.townMode .townCtl{top:calc(64px + env(safe-area-inset-top,0px))}
+.townModeExit{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:60;padding:10px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.94);box-shadow:0 8px 22px rgba(55,40,104,.25);color:#4c2f9e;font-size:13px;font-weight:700}
+.townModeExit:active{transform:scale(.96)}
+@media(min-width:900px){body.townMode .townSheet{top:12px}}
 </style>
 
 <script>/* V5.3.13 启动屏兜底：主脚本 8 秒内未接管时触发；主脚本解析失败则显示刷新按钮（主脚本正常时由 hideSplash 接管，本兜底不触发） */setTimeout(function(){var s=document.getElementById('splash');if(!s||window.__splashDone)return;if(typeof login==='function'){window.__splashDone=true;try{localStorage.removeItem('token')}catch(e){}s.classList.add('splash-hide');setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s)},450);try{login()}catch(e){}}else{var t=s.querySelector('small');if(t)t.textContent='页面加载失败，请刷新页面重试';var b=document.createElement('button');b.className='btn light small';b.style.marginTop='4px';b.textContent='刷新页面';b.onclick=function(){location.reload()};s.appendChild(b)}},8000);</script>
@@ -649,7 +680,7 @@ function islandHold(key){__island.holds.add(key);__islandPaint()}
 function islandRelease(key){if(!__island.holds.has(key))return;__island.holds.delete(key);__islandPaint()}
 function syncStatus(active){if(active)islandShow('api','正在同步数据…');else islandHide('api')}
 const api=async(u,o={})=>{window.__pendingRequests=(window.__pendingRequests||0)+1;syncStatus(true);const method=String(o.method||'GET').toUpperCase();let lastError;try{for(let attempt=0;attempt<3;attempt++){try{const r=await fetch('/api'+u,{...o,headers:{'Content-Type':'application/json',Authorization:'Bearer '+(localStorage.token||''),...(o.headers||{})}});let d={};try{d=await r.json()}catch{}if(!r.ok){const error=Error(d.error||'请求失败');error.status=r.status;if(method==='GET'&&r.status>=500&&attempt<2){await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));continue}throw error}return d}catch(e){lastError=e;if(method==='GET'&&attempt<2&&(!e.status||e.status>=500)){await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));continue}throw e}}throw lastError||Error('请求失败')}finally{window.__pendingRequests=Math.max(0,(window.__pendingRequests||1)-1);if(!window.__pendingRequests)syncStatus(false)}};
-let state={user:null,tab:'home',month:fmtDateLocal(new Date()).slice(0,7),stores:[],fields:[],reports:[],tasks:[],issues:[],goals:[],users:[],accounts:[],audit:[],reviews:[],annotations:[],analytics:null,analyticsFrom:'',analyticsTo:'',analyticsPreset:'',analyticsStore:'all',comparisonPeriod:'week',comparison:null,comparisonFrom:'',comparisonTo:'',manualWeekMetrics:{},reviewPeriodKey:'',reviewCompareKey:'',reviewPeriodType:'week',reviewPeriodData:null,reviewManualOrderAmount:'',orderReviewReports:[],exceptions:[],exceptionStatus:'all',exceptionStore:'all',exceptionLevel:'all',exceptionExpanded:false,metric:'revenue',rankingMetrics:[],aiSettings:null,aiAnalysis:{status:'idle',content:'',error:'',from:'',to:'',startedAt:null},calendarStore:'all',reportDraftDate:'',reportDraft:null,reportStoreId:null,adminReports:[],reportHistoryPage:1,adminReportPage:1,summaryOpenStores:{},reportColumns:{date:true,time:true,store:true,submitter:true,revenue:true,received:true,orders:true,trialRatio:true,wasteRatio:true},orderStoreId:null,orderDate:fmtDateLocal(new Date()),ordering:{store:null,categories:[],products:[],target:null,order:null,items:[]},orderOpen:{},orderHistory:[],orderHistoryArchive:[],orderHistoryArchiveKey:'',orderHistoryMonth:'',laborTab:'staff',laborStore:null,laborMonth:fmtDateLocal(new Date()).slice(0,7),laborDate:fmtDateLocal(new Date()),laborStaff:null,laborHours:{},laborDraftHours:{},laborHoursDate:'',laborWages:null,laborWagesMonth:'',pl:null,plMonth:fmtDateLocal(new Date()).slice(0,7),plFeedback:null,plRange:null,plPreset:'',plFrom:'',plTo:'',plForecasts:null,plForecastMonth:'',plTodayProfit:null,plDailyExpanded:false,plMiniDays:null,plFutureDays:0,homeMapCollapsed:false,compare:null,compareFrom:'',compareTo:'',comparePreset:'',orderSuggestions:null,orderSuggestionsKey:''};
+let state={user:null,tab:'home',month:fmtDateLocal(new Date()).slice(0,7),stores:[],fields:[],reports:[],tasks:[],issues:[],goals:[],users:[],accounts:[],audit:[],reviews:[],annotations:[],analytics:null,analyticsFrom:'',analyticsTo:'',analyticsPreset:'',analyticsStore:'all',comparisonPeriod:'week',comparison:null,comparisonFrom:'',comparisonTo:'',manualWeekMetrics:{},reviewPeriodKey:'',reviewCompareKey:'',reviewPeriodType:'week',reviewPeriodData:null,reviewManualOrderAmount:'',orderReviewReports:[],exceptions:[],exceptionStatus:'all',exceptionStore:'all',exceptionLevel:'all',exceptionExpanded:false,metric:'revenue',rankingMetrics:[],aiSettings:null,aiAnalysis:{status:'idle',content:'',error:'',from:'',to:'',startedAt:null},calendarStore:'all',reportDraftDate:'',reportDraft:null,reportStoreId:null,adminReports:[],reportHistoryPage:1,adminReportPage:1,summaryOpenStores:{},reportColumns:{date:true,time:true,store:true,submitter:true,revenue:true,received:true,orders:true,trialRatio:true,wasteRatio:true},orderStoreId:null,orderDate:fmtDateLocal(new Date()),ordering:{store:null,categories:[],products:[],target:null,order:null,items:[]},orderOpen:{},orderHistory:[],orderHistoryArchive:[],orderHistoryArchiveKey:'',orderHistoryMonth:'',laborTab:'staff',laborStore:null,laborMonth:fmtDateLocal(new Date()).slice(0,7),laborDate:fmtDateLocal(new Date()),laborStaff:null,laborHours:{},laborDraftHours:{},laborHoursDate:'',laborWages:null,laborWagesMonth:'',pl:null,plMonth:fmtDateLocal(new Date()).slice(0,7),plFeedback:null,plRange:null,plPreset:'',plFrom:'',plTo:'',plForecasts:null,plForecastMonth:'',plTodayProfit:null,plDailyExpanded:false,plMiniDays:null,plFutureDays:0,homeMapCollapsed:false,compare:null,compareFrom:'',compareTo:'',comparePreset:'',orderSuggestions:null,orderSuggestionsKey:'',townMode:false,townModeInit:false,townReturn:false,prevTab:'home'};
 const standardFields=[['totalRevenue','总营业额','元',true],['discounts','优惠/折扣券合计','元',false],['received','实收金额（实际到账）','元',false],['onlineMeituanGroup','美团团购','元',false],['onlineMeituanDelivery','美团外卖','元',false],['onlineDouyinGroup','抖音团购','元',false],['onlineTaobaoFlash','淘宝闪购','元',false],['platformTotal','合计平台收入','元',false],['memberCardConsumption','会员卡消费','元',false],['memberCardRecharge','会员卡充值','元',false],['cash','现金','元',false],['onsiteDigital','微信/支付宝/云闪付到店','元',false],['trialCount','试吃数量','个',false],['wasteCount','报损数量','个',false],['trialAmount','试吃金额','元',false],['trialRatio','试吃占比','%',false],['wasteAmount','报损金额','元',false],['wasteRatio','报损占比','%',false],['physicalCardBalance','会员实体卡余量','张',false],['eggTartGiftCount','蛋挞抖音赠送','个',false],['eggTartGiftAmount','蛋挞赠送金额','元',false],['orders','订单量','单',false],['members','会员新增','人',false],['productionWaste','生产报废','元',false],['eveningWaste','晚间报废','元',false],['checkinWaste','打卡及其他报废','元',false],['trialSaleWaste','试卖报废','元',false]];
 function templateFields(){const map=new Map(state.fields.map(f=>[f.key,f]));const canonical=state.fields.some(f=>standardFields.some(x=>x[0]===f.key));const standard=standardFields.filter(([key])=>!canonical||map.has(key)).map(([key,label,unit,required],i)=>{const f=map.get(key)||map.get(key==='totalRevenue'?'revenue':key==='wasteRatio'?'wasteRate':'');return {...(f||{}),key,label:f?.label||label,unit:f?.unit||unit,field_type:f?.field_type||'number',required:f?.required??required,sort_order:i+1}});return standard.concat(state.fields.filter(f=>!standardFields.some(x=>x[0]===f.key)&&!['revenue','wasteRate'].includes(f.key)))}
 function fieldMeta(key,label,unit){const canonical=state.fields.some(f=>standardFields.some(x=>x[0]===f.key));if(canonical&&!state.fields.some(f=>f.key===key))return {disabled:true,label,unit};const f=state.fields.find(x=>x.key===key)||state.fields.find(x=>key==='totalRevenue'&&x.key==='revenue')||state.fields.find(x=>key==='wasteRatio'&&x.key==='wasteRate');return {disabled:false,label:f?.label||label,unit:f?.unit||unit}}
@@ -818,16 +849,20 @@ async function loadAnalytics(){const from=state.analyticsFrom||monthStart(),to=s
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.30</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">请选择门店</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.31</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">请选择门店</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 function navItem(key,label,ico,show=true){return show?`<button class="${state.tab===key?'on':''}" onclick="tab('${key}')">${icon(ico)}${label}</button>`:''}
 window.openAIAnalysis=()=>{const job=state.aiAnalysis||{};modal(`<div class="sectionTitle"><div><h2>AI 经营分析</h2><span class="templateHint">关闭弹窗后仍会在后台运行，完成后可在分析页复制</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="form"><textarea class="input" id="aiPrompt" rows="3" placeholder="例如：重点找出营业额下降、损耗偏高和需要跟进的门店">请分析经营趋势、异常指标、门店差异和下一步行动建议。</textarea>${job.status==='running'?'<div class="aiProgress">分析任务正在后台运行，可关闭此弹窗。</div>':job.status==='done'?'<div class="aiAnswer">'+esc(job.content).replaceAll('\n','<br>')+'</div><button class="btn light small" onclick="copyAIResult()">一键复制分析</button>':job.status==='error'?'<div class="aiError">'+esc(job.error)+'</div>':''}<button class="btn orange" onclick="runAIAnalysis(this)" ${job.status==='running'?'disabled':''}>${job.status==='running'?'后台分析中…':'开始分析'}</button></div>`)};
 window.copyAIResult=()=>copyText(state.aiAnalysis?.content||'').then(()=>toast('AI 分析已复制'));
 window.runAIAnalysis=button=>{if(state.aiAnalysis?.status==='running')return;const a=state.analytics||{};const prompt=$('#aiPrompt')?.value||'请分析经营趋势、异常指标、门店差异和下一步行动建议。';state.aiAnalysis={status:'running',content:'',error:'',from:a.from||'',to:a.to||'',startedAt:Date.now()};toast('AI 分析已开始，关闭弹窗也会继续运行');closeModal();analytics($('#content'));api('/ai/analyze',{method:'POST',body:JSON.stringify({from:a.from,to:a.to,storeId:state.analyticsStore,prompt})}).then(d=>{state.aiAnalysis={status:'done',content:d.content||'',error:'',from:a.from||'',to:a.to||'',startedAt:state.aiAnalysis.startedAt};toast('AI 分析已完成，可一键复制');if(state.tab==='analytics')analytics($('#content'))}).catch(e=>{state.aiAnalysis={status:'error',content:'',error:e.message||'AI 分析失败',from:a.from||'',to:a.to||'',startedAt:state.aiAnalysis.startedAt};toast(e.message||'AI 分析失败');if(state.tab==='analytics')analytics($('#content'))})};
 
-window.openMobileDrawer=()=>document.querySelector('#mobileDrawer')?.classList.add('show');window.closeMobileDrawer=()=>document.querySelector('#mobileDrawer')?.classList.remove('show');function render(){afterSplash(renderBody)}function renderBody(){const u=state.user;const roleText=u.role==='store'?'店长':u.role==='ops'?'运营':'管理员';const roleStore=u.role==='store'?(u.storeName||'当前门店'):'';const links=`${navItem('home','总览','chart')}${u.role==='store'?navItem('report','今日日报','report'):u.role==='admin'?navItem('report','日报编辑','report'):''}${navItem('analytics','经营分析','trend')}${u.role==='store'?'':navItem('compare','多店对比','chart')}${navItem('pl','损益表','chart')}${navItem('review','周月复盘','report')}${navItem('calendar','目标月历','calendar')}${navItem('ordering',u.role==='store'?'今日报货':'报货管理','orders')}${navItem('labor','工时工资','orders')}${navItem('catalog','产品中心','orders')}${navItem('issues','反馈中心','issue')}${u.role==='admin'?navItem('admin','系统管理','settings'):''}`;const navMeta={home:['总览','chart'],report:[u.role==='store'?'今日日报':'日报编辑','report'],analytics:['经营分析','trend'],compare:['多店对比','chart'],pl:['损益表','chart'],review:['周月复盘','report'],calendar:['目标月历','calendar'],ordering:[u.role==='store'?'今日报货':'报货管理','orders'],labor:['工时工资','orders'],catalog:['产品中心','orders'],issues:['反馈中心','issue'],admin:['系统管理','settings']}[state.tab]||['总览','chart'];const plusIsOps=state.user.role==='ops';const plusLabel=plusIsOps?'下发目标':(state.user.role==='store'?'写日报':'日报');const plusAction=plusIsOps?'goalModal()':"tab('report')";const mobileNav=`<nav class="mobileNav" aria-label="快捷导航"><button class="mobileNavCurrent mnavBtn ${state.tab==='home'?'on':''}" title="总览" aria-label="总览" onclick="tab('home')">${navIcon('home')}<span>总览</span></button><button class="mnavBtn ${state.tab==='calendar'?'on':''}" title="目标月历" aria-label="目标月历" onclick="tab('calendar')">${navIcon('target')}<span>目标</span></button><button class="mnavPlus" title="${plusLabel}" aria-label="${plusLabel}" onclick="${plusAction}">+</button><button class="mnavBtn ${state.tab==='ordering'?'on':''}" title="${state.user.role==='store'?'今日报货':'报货管理'}" aria-label="报货" onclick="tab('ordering')">${navIcon('orders')}<span>报货</span></button><button class="mobileNavMenu mnavBtn" title="菜单" aria-label="打开菜单" onclick="openMobileDrawer()">${navIcon('menu')}<span>菜单</span></button></nav>`;document.body.innerHTML=`<div class="shell"><header class="top"><div class="brandline"><span class="logoIcon">${icon('store')}</span><div><strong>ONEIRA</strong><small>OPERATIONS OS · 连锁经营控制室</small></div></div><div class="topright"><span class="chip"><i class="syncDot"></i>数据已同步</span><span class="chip roleChip" title="${esc(`${u.name||'未命名用户'} · 角色：${roleText}${roleStore?` · 门店：${roleStore}`:''}`)}" aria-label="${esc(`${u.name||'未命名用户'}，${roleText}${roleStore?`，${roleStore}`:''}`)}"><span class="roleAvatar">${esc(String(u.name||'?').trim().slice(-1)||'?')}</span><span class="roleIdentity"><b>${esc(String(u.name||'?').trim().slice(-1)||'?')}</b><small>${esc(String(roleText||'?').trim().slice(0,1))}${roleStore?` · ${esc(String(roleStore).trim().slice(0,1))}`:''}</small></span></span><button class="chip refreshChip" onclick="refreshData(this)"><span aria-hidden="true">↻</span> 刷新数据</button><button class="chip" onclick="logout()">${icon('logout')}退出</button></div></header><aside class="sidebar"><div class="sideCaption">工作台</div><nav class="nav">${links}</nav><div class="sideMeta"><span class="syncDot"></span><span>实时数据同步</span><small>ONEIRA · 运营控制室</small></div></aside>${mobileNav}<div id="mobileDrawer" class="mobileDrawer" onclick="if(event.target===this)closeMobileDrawer()"><aside class="mobileDrawerPanel" role="dialog" aria-label="全部功能"><div class="mobileDrawerHead"><div><small>ONEIRA WORKSPACE</small><b>菜单</b></div><button class="chip" onclick="closeMobileDrawer()">关闭</button></div><nav class="mobileDrawerNav">${links}</nav></aside></div><main class="content" id="content"></main></div><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;view();if(state.tab==='home')loadWxChip();if(state.tab==='calendar')loadCalendarWx();}
+window.openMobileDrawer=()=>document.querySelector('#mobileDrawer')?.classList.add('show');window.closeMobileDrawer=()=>document.querySelector('#mobileDrawer')?.classList.remove('show');function render(){afterSplash(renderBody)}function renderBody(){const u=state.user;
+/* V5.3.31 · 小镇模式记忆：上次选了小镇模式就沿用（仅管理员），首次默认标准界面 */
+if(!state.townModeInit){state.townModeInit=true;try{if(localStorage.getItem('oneira.ui.mode')==='town'&&u.role==='admin'){state.townMode=true;state.tab='town';}}catch(e){}}
+const inTownMode=state.townMode&&u.role==='admin';
+document.body.classList.toggle('townMode',inTownMode);const roleText=u.role==='store'?'店长':u.role==='ops'?'运营':'管理员';const roleStore=u.role==='store'?(u.storeName||'当前门店'):'';const links=`${navItem('home','总览','chart')}${u.role==='store'?navItem('report','今日日报','report'):u.role==='admin'?navItem('report','日报编辑','report'):''}${navItem('analytics','经营分析','trend')}${u.role==='store'?'':navItem('compare','多店对比','chart')}${navItem('pl','损益表','chart')}${navItem('review','周月复盘','report')}${navItem('calendar','目标月历','calendar')}${navItem('ordering',u.role==='store'?'今日报货':'报货管理','orders')}${navItem('labor','工时工资','orders')}${navItem('catalog','产品中心','orders')}${navItem('issues','反馈中心','issue')}${u.role==='admin'?navItem('admin','系统管理','settings'):''}`;const navMeta={home:['总览','chart'],report:[u.role==='store'?'今日日报':'日报编辑','report'],analytics:['经营分析','trend'],compare:['多店对比','chart'],pl:['损益表','chart'],review:['周月复盘','report'],calendar:['目标月历','calendar'],ordering:[u.role==='store'?'今日报货':'报货管理','orders'],labor:['工时工资','orders'],catalog:['产品中心','orders'],issues:['反馈中心','issue'],admin:['系统管理','settings']}[state.tab]||['总览','chart'];const plusIsOps=state.user.role==='ops';const plusLabel=plusIsOps?'下发目标':(state.user.role==='store'?'写日报':'日报');const plusAction=plusIsOps?'goalModal()':"tab('report')";const mobileNav=`<nav class="mobileNav" aria-label="快捷导航"><button class="mobileNavCurrent mnavBtn ${state.tab==='home'?'on':''}" title="总览" aria-label="总览" onclick="tab('home')">${navIcon('home')}<span>总览</span></button><button class="mnavBtn ${state.tab==='calendar'?'on':''}" title="目标月历" aria-label="目标月历" onclick="tab('calendar')">${navIcon('target')}<span>目标</span></button><button class="mnavPlus" title="${plusLabel}" aria-label="${plusLabel}" onclick="${plusAction}">+</button><button class="mnavBtn ${state.tab==='ordering'?'on':''}" title="${state.user.role==='store'?'今日报货':'报货管理'}" aria-label="报货" onclick="tab('ordering')">${navIcon('orders')}<span>报货</span></button><button class="mobileNavMenu mnavBtn" title="菜单" aria-label="打开菜单" onclick="openMobileDrawer()">${navIcon('menu')}<span>菜单</span></button></nav>`;document.body.innerHTML=inTownMode?`<div class="shell townModeShell"><main class="content townModeContent" id="content"></main></div><button class="townModeExit" onclick="toggleTownMode()">🏙️ 标准模式</button><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`:`<div class="shell"><header class="top"><div class="brandline"><span class="logoIcon">${icon('store')}</span><div><strong>ONEIRA</strong><small>OPERATIONS OS · 连锁经营控制室</small></div></div><div class="topright"><span class="chip"><i class="syncDot"></i>数据已同步</span><span class="chip roleChip" title="${esc(`${u.name||'未命名用户'} · 角色：${roleText}${roleStore?` · 门店：${roleStore}`:''}`)}" aria-label="${esc(`${u.name||'未命名用户'}，${roleText}${roleStore?`，${roleStore}`:''}`)}"><span class="roleAvatar">${esc(String(u.name||'?').trim().slice(-1)||'?')}</span><span class="roleIdentity"><b>${esc(String(u.name||'?').trim().slice(-1)||'?')}</b><small>${esc(String(roleText||'?').trim().slice(0,1))}${roleStore?` · ${esc(String(roleStore).trim().slice(0,1))}`:''}</small></span></span><button class="chip" onclick="toggleTownMode()">🏙️ 小镇模式</button>${state.townReturn&&u.role==='admin'?`<button class="chip" onclick="toggleTownMode()">🏙️ 回到小镇</button>`:''}<button class="chip refreshChip" onclick="refreshData(this)"><span aria-hidden="true">↻</span> 刷新数据</button><button class="chip" onclick="logout()">${icon('logout')}退出</button></div></header><aside class="sidebar"><div class="sideCaption">工作台</div><nav class="nav">${links}</nav><div class="sideMeta"><span class="syncDot"></span><span>实时数据同步</span><small>ONEIRA · 运营控制室</small></div></aside>${mobileNav}<div id="mobileDrawer" class="mobileDrawer" onclick="if(event.target===this)closeMobileDrawer()"><aside class="mobileDrawerPanel" role="dialog" aria-label="全部功能"><div class="mobileDrawerHead"><div><small>ONEIRA WORKSPACE</small><b>菜单</b></div><button class="chip" onclick="closeMobileDrawer()">关闭</button></div><nav class="mobileDrawerNav">${links}</nav></aside></div><main class="content" id="content"></main></div><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;view();if(state.tab==='home')loadWxChip();if(state.tab==='calendar')loadCalendarWx();}
 function view(){const c=$('#content');if(state.tab==='home')home(c);else if(state.tab==='report'&&['store','admin'].includes(state.user.role))report(c);else if(state.tab==='analytics'&&['store','ops','admin'].includes(state.user.role))analytics(c);else if(state.tab==='compare'&&['ops','admin'].includes(state.user.role))comparePage(c);else if(state.tab==='pl')plPage(c);else if(state.tab==='review'&&['store','ops','admin'].includes(state.user.role))reviews(c);else if(state.tab==='calendar')calendar(c);else if(state.tab==='ordering')ordering(c);else if(state.tab==='labor')labor(c);else if(state.tab==='catalog')catalog(c);else if(state.tab==='issues')issues(c);else if(state.tab==='town'&&state.user.role==='admin')townPage(c);else if(state.tab==='admin'&&state.user.role==='admin')admin(c);else{state.tab='home';home(c)}}
-function tab(x){if(x==='town'&&(!state.user||state.user.role!=='admin')){toast('像素小镇仅管理员可见');return}if(x!=='town')townStopLoop();closeMobileDrawer();state.tab=x;render();if(x==='ordering'||x==='catalog'){const started=Date.now();loadOrdering().then(()=>{if(state.tab===x)render();if(x==='ordering')return loadOrderWeekHistory(state.orderDate,state.orderStoreId)}).then(()=>{if(x==='ordering'&&state.tab===x)render()}).catch(e=>toast('产品数据加载失败：'+e.message))}if(x==='pl'){loadPLRange().then(()=>{if(state.tab==='pl')render()}).catch(e=>toast('损益数据加载失败：'+e.message))}if(x==='compare'){loadCompare().then(()=>{if(state.tab==='compare')render()}).catch(e=>toast('多店对比加载失败：'+e.message))}if(x==='labor'){loadLabor().then(()=>{if(state.tab==='labor')render()}).catch(e=>toast('工时数据加载失败：'+e.message))}}window.refreshData=async button=>{const restore=busy(button,'刷新中…');try{await load();toast('数据已刷新')}catch(e){toast('刷新失败：'+e.message)}finally{restore()}};function logout(){localStorage.removeItem('token');location.reload()}
+function tab(x){if(x==='town'&&(!state.user||state.user.role!=='admin')){toast('像素小镇仅管理员可见');return}if(x!=='town')townStopLoop();/* V5.3.31 · 从小镇进功能页：退出小镇模式（标准界面打开功能页），顶栏留“回到小镇”入口；离开小镇时清掉 Pixi 后到自动升级的计时 */if(x!=='town'&&state.tab==='town'){if(state.user&&state.user.role==='admin')state.townReturn=true;const tt=townState();tt.townOpenedAt=0;tt.pixiAutoUpgraded=false;}if(x!=='town'&&state.townMode)state.townMode=false;if(x==='town')state.townReturn=false;closeMobileDrawer();state.tab=x;render();if(x==='ordering'||x==='catalog'){const started=Date.now();loadOrdering().then(()=>{if(state.tab===x)render();if(x==='ordering')return loadOrderWeekHistory(state.orderDate,state.orderStoreId)}).then(()=>{if(x==='ordering'&&state.tab===x)render()}).catch(e=>toast('产品数据加载失败：'+e.message))}if(x==='pl'){loadPLRange().then(()=>{if(state.tab==='pl')render()}).catch(e=>toast('损益数据加载失败：'+e.message))}if(x==='compare'){loadCompare().then(()=>{if(state.tab==='compare')render()}).catch(e=>toast('多店对比加载失败：'+e.message))}if(x==='labor'){loadLabor().then(()=>{if(state.tab==='labor')render()}).catch(e=>toast('工时数据加载失败：'+e.message))}}window.refreshData=async button=>{const restore=busy(button,'刷新中…');try{await load();toast('数据已刷新')}catch(e){toast('刷新失败：'+e.message)}finally{restore()}};function logout(){localStorage.removeItem('token');location.reload()}
 function stat(label,value,sub,ico,theme='',action=''){return `<div class="card stat ${action?'statInteractive hasHint':''}" ${action?`role="button" tabindex="0" onclick="${action}" onkeydown="if(event.key==='Enter'||event.key===' ') {event.preventDefault();${action}}"`:''}><span class="statIcon ${theme}">${icon(ico)}</span><div><label>${label}</label><b>${value}</b><small>${sub||''}</small></div>${action?`<i class="statTapHint" role="button" tabindex="0" onclick="event.stopPropagation();${action}" onkeydown="if(event.key==='Enter'||event.key===' ') {event.preventDefault();event.stopPropagation();${action}}">查看每日 ›</i>`:''}</div>`}
 function recentReportList(){const rows=(state.reports||[]).slice(0,7);return rows.length?`<div class="reportCompactList">${rows.map(r=>{const p=r.payload||{};return `<button class="reportCompactRow" onclick="reportDetailById(${r.id})"><span class="reportCompactDate"><b>${esc(r.report_date)}</b><small>${esc(String(r.updated_at||r.created_at||'').slice(11,16)||'—')}</small></span><span class="reportCompactMain"><b>${esc(r.submitter_name||r.submitted_by_name||'未记录')}</b><small>实收 <strong>${money(p.received)}</strong> · 营业额 ${money(p.totalRevenue??p.revenue)}</small></span><span>查看 ›</span></button>`}).join('')}</div>${rows.length<(state.reports||[]).length?`<div class="reportPager"><small>显示最近 ${rows.length} 条 · 本月共 ${state.reports.length} 条</small><button class="btn light small" onclick="tab('report')">查看全部</button></div>`:''}`:'<div class="empty">本月还没有日报</div>'}
 window.applyOverviewFilter=async()=>{const from=$('#overviewFrom')?.value,to=$('#overviewTo')?.value;if(!from||!to)return toast('请选择完整日期范围');if(from>to)return toast('开始日期不能晚于结束日期');state.analyticsFrom=from;state.analyticsTo=to;state.analyticsStore=state.user.role==='store'?'all':($('#overviewStore')?.value||'all');try{await loadAnalytics();render();toast('总览已更新')}catch(e){toast(e.message||'总览加载失败')}};
@@ -2397,7 +2432,7 @@ function townState(){
     try{const s=JSON.parse(localStorage.getItem('oneira.town.cam')||'null');if(s&&isFinite(s.cx)&&isFinite(s.cy)&&isFinite(s.k)){cam={cx:s.cx,cy:s.cy,k:Math.min(2.2,Math.max(.3,s.k))};saved=true;}}catch(e){}
     town={loaded:false,loading:false,error:'',stores:[],byStore:{},compare:{},staff:{},hqStaff:[],hours:{},goals:{},pl:{},costs:{},orderToday:{},orderTomorrow:{},sug:{},selectedId:null,selectedKind:null,cam,camSaved:saved,raf:0,canvas:null,ctx:null,dpr:1,dbBuildings:null,dbError:'',editMode:false,editDrag:null,mgmtOpen:false,mgmtFilter:'all',mgmtQuery:'',pickMode:false,
     /* V5.3.30 · 渲染器：'pixi' 主渲染，'canvas' 为 PixiJS 加载失败时的备用；fitK 是当前全景缩放 */
-    renderer:null,fitK:1,pixiApp:null,pixiWorld:null,pixiLayers:null,pixiNodes:{},pixiTex:{},pixiView:{x:0,y:0,k:1},pixiBuilt:false,pixiRebuildTimer:0};
+    renderer:null,fitK:1,pixiApp:null,pixiWorld:null,pixiLayers:null,pixiNodes:{},pixiTex:{},pixiView:{x:0,y:0,k:1},pixiBuilt:false,pixiRebuildTimer:0,pixiLabelCache:{},pixiGroundBuilt:false,pixiGroundTileKey:'',pixiWaitTimer:0,pixiAutoUpgraded:false,townOpenedAt:0,townModeViewSet:false};
   }
   return town;
 }
@@ -2472,19 +2507,44 @@ function townEntryHtml(){
   if(!state.user||state.user.role!=='admin')return '';
   return `<section class="card townEntry"><div><b>🏙️ 像素小镇（管理员预览）</b><small>只读展示 · 点建筑看经营 · 不改任何数据 · 仅管理员可见</small></div><button class="btn violet" onclick="openTown()">进入小镇 →</button></section>`;
 }
-window.openTown=()=>{
-  if(!state.user||state.user.role!=='admin'){toast('像素小镇仅管理员可见');return;}
+/* V5.3.31 · 小镇模式切换：工作台一键切成小镇视觉形态，再按一下切回标准界面；选择记 localStorage，下次打开沿用，首次默认标准界面；切换不刷新页面、不丢当前操作状态 */
+window.toggleTownMode=()=>{
+  if(!state.user)return;
+  if(state.user.role!=='admin'){toast('小镇模式仅管理员可用');return;}
+  if(state.townMode){
+    state.townMode=false;state.townReturn=false;
+    try{localStorage.setItem('oneira.ui.mode','standard');}catch(e){}
+    state.tab=(state.prevTab&&state.prevTab!=='town')?state.prevTab:'home';
+    render();window.scrollTo(0,0);return;
+  }
+  state.prevTab=state.tab;state.townMode=true;state.townReturn=false;
+  try{localStorage.setItem('oneira.ui.mode','town');}catch(e){}
+  const t=townState();t.townModeViewSet=false;
   state.tab='town';render();window.scrollTo(0,0);
 };
+window.enterTownMode=()=>{
+  if(!state.user||state.user.role!=='admin'){toast('小镇模式仅管理员可用');return;}
+  if(!state.townMode)toggleTownMode();
+};
+window.openTown=()=>{enterTownMode();};
 window.townGo=x=>{townCloseSheet();tab(x);};
 window.townGoStore=(x,id)=>{
   if(x==='ordering')state.orderStoreId=id;
   if(x==='pl'||x==='analytics')state.analyticsStore=String(id);
+  /* V5.3.31 · 门店面板补日报与目标入口：日报按门店预选（reportStoreId），目标月历按门店筛选（calendarStore） */
+  if(x==='report'){state.reportStoreId=id;state.reportDraft=null;}
+  if(x==='calendar')state.calendarStore=String(id);
   townCloseSheet();tab(x);
 };
 window.townCloseSheet=()=>{
   const t=townState();t.selectedKind=null;t.selectedId=null;
-  const w=document.getElementById('townSheetWrap');if(w)w.innerHTML='';
+  const w=document.getElementById('townSheetWrap');const sheet=document.getElementById('townSheet');
+  /* V5.3.31 · 对齐空间：关闭时先滑下去（.32s），再从 DOM 移除；320ms 内又点开新建筑时取消这次移除 */
+  if(w&&sheet){
+    sheet.classList.remove('open');
+    const token=t.sheetCloseToken=(t.sheetCloseToken||0)+1;
+    setTimeout(()=>{if(t.sheetCloseToken===token&&!t.selectedKind){const w2=document.getElementById('townSheetWrap');if(w2)w2.innerHTML='';}},320);
+  }else if(w)w.innerHTML='';
   townLayoutTags();townPixiUpdateRings();
 };
 window.townSelect=(kind,id)=>{
@@ -2513,6 +2573,18 @@ window.townRecenter=()=>{
   }
   t.cam={cx:(bd.minX+bd.maxX)/2,cy:(bd.minY+bd.maxY)/2,k};townLayoutTags();townDraw(performance.now());townSaveCam();
 };
+/* V5.3.31 · 小镇模式默认视角：一片街区（核心经营区：总部/工厂/旗舰/门店一带），缩放约全景 2.6 倍 */
+function townDistrictView(){
+  const t=townState(),s=townStageSize(),r=townZoomRange();
+  const k=Math.min(r.max,Math.max(r.min,(t.fitK||0.25)*2.6));
+  const c=townIso(9,11);
+  if(t.renderer==='pixi'){
+    t.pixiView.k=k;
+    t.pixiView.x=s.w/2-c.x*k;t.pixiView.y=s.h/2-c.y*k;
+    townPixiClampView();townPixiApplyView();townPixiRender();return;
+  }
+  t.cam={cx:c.x,cy:c.y,k};townClampCam();townLayoutTags();townDraw(performance.now());townSaveCam();
+}
 function townClampCam(){const t=townState();const bd=townWorldBounds();t.cam.cx=Math.min(bd.maxX+200,Math.max(bd.minX-200,t.cam.cx));t.cam.cy=Math.min(bd.maxY+200,Math.max(bd.minY-200,t.cam.cy));}
 function townSaveCam(){if(townState().renderer==='pixi')return;try{localStorage.setItem('oneira.town.cam',JSON.stringify(townState().cam));}catch(e){}}
 function townToScreen(wx,wy){const t=townState();const cv=t.canvas;const w=cv?cv.clientWidth:0,h=cv?cv.clientHeight:0;return {x:(wx-t.cam.cx)*t.cam.k+w/2,y:(wy-t.cam.cy)*t.cam.k+h/2};}
@@ -2532,7 +2604,32 @@ function townPixiZoomAt(px,py,nk){
   t.pixiView.x=px-(px-t.pixiView.x)*(nk/t.pixiView.k);t.pixiView.y=py-(py-t.pixiView.y)*(nk/t.pixiView.k);t.pixiView.k=nk;
   townPixiClampView();townPixiApplyView();townPixiRender();
 }
-function townPixiApplyView(){const t=townState();if(t.pixiWorld){t.pixiWorld.position.set(t.pixiView.x,t.pixiView.y);t.pixiWorld.scale.set(t.pixiView.k);}}
+function townPixiApplyView(){const t=townState();if(t.pixiWorld){t.pixiWorld.position.set(t.pixiView.x,t.pixiView.y);t.pixiWorld.scale.set(t.pixiView.k);}townPixiCull();townPixiUpdateLabelVisibility();}
+/* V5.3.31 · 视口裁剪：屏幕外的建筑与装饰不绘制（只改 visible，不动排序与点击区；装饰的 Graphics 占位框不参与裁剪） */
+function townPixiCull(){
+  const t=townState();if(t.renderer!=='pixi'||!t.pixiWorld)return;
+  const s=townStageSize(),k=t.pixiView.k;
+  Object.values(t.pixiNodes).forEach(n=>{
+    const p=townPixiToScreen(n.b.px,n.b.py),w=n.b.w*k,h=n.b.h*k;
+    n.node.visible=(p.x+w*0.6>-80&&p.x-w*0.6<s.w+80&&p.y+40>-80&&p.y-h<s.h+80);
+  });
+  const dl=t.pixiLayers&&t.pixiLayers.deco;if(!dl)return;
+  dl.children.forEach(ch=>{
+    if(!(ch instanceof PIXI.Sprite))return;
+    const p=townPixiToScreen(ch.position.x,ch.position.y);
+    ch.visible=(p.x>-140&&p.x<s.w+140&&p.y>-140&&p.y<s.h+140);
+  });
+}
+/* V5.3.31 · 装饰建筑标签默认隐藏，放大到全景缩放×3 才显示；真实建筑标签与已选中的标签始终显示 */
+function townPixiUpdateLabelVisibility(){
+  const t=townState();if(t.renderer!=='pixi')return;
+  const show=t.pixiView.k>=(t.fitK||0.25)*3;
+  Object.values(t.pixiNodes).forEach(n=>{
+    if(!n.label)return;
+    const sel=t.selectedKind===n.b.kind&&String(t.selectedId)===String(n.b.id);
+    n.label.visible=n.b.kind!=='deco'||show||sel;
+  });
+}
 function townPixiRender(){const t=townState();if(t.pixiApp)try{t.pixiApp.render();}catch(e){}}
 /* ---- 只读取数：全部走现有接口，无一处写入 ---- */
 async function loadTownData(){
@@ -2599,9 +2696,12 @@ function townParkingSegs(){
 
 /* ---- V5.3.30 · PixiJS 主渲染（与空间 GameScene 同一套：分层 + 等距 + 标签气泡挂建筑容器内） ---- */
 /* 精灵图陆续加载完成时刷新 Pixi 场景（防抖；只在 Pixi 模式下） */
+/* V5.3.31 · 重建节流：加载期最多 900ms 重建一次，全部图片到货后立即重建一次，不再每张图到货都全量重建（慢网下反复重建是入口卡顿主因） */
 function townPixiSpriteReady(){
   const t=townState();if(t.renderer!=='pixi'||!t.pixiBuilt)return;
-  clearTimeout(t.pixiRebuildTimer);t.pixiRebuildTimer=setTimeout(()=>{if(townState().renderer==='pixi')townPixiRebuild();},120);
+  if(TOWN_SPRITE_DONE>=TOWN_SPRITE_TOTAL){clearTimeout(t.pixiRebuildTimer);t.pixiRebuildTimer=0;townPixiRebuild();return;}
+  if(t.pixiRebuildTimer)return;
+  t.pixiRebuildTimer=setTimeout(()=>{t.pixiRebuildTimer=0;if(townState().renderer==='pixi')townPixiRebuild();},900);
 }
 function townPixiTexture(key){
   const t=townState();if(t.pixiTex[key])return t.pixiTex[key];
@@ -2609,7 +2709,11 @@ function townPixiTexture(key){
   try{const tx=PIXI.Texture.from(img);t.pixiTex[key]=tx;return tx;}catch(e){return null;}
 }
 /* 标签气泡：建筑容器的子节点，永远准确悬浮在该建筑上方（与空间 makeLabel 同款） */
+/* V5.3.31 · 标签纹理缓存：同一文案的标签容器复用，不重复生成 PIXI.Text（重建时只换父容器，位置由调用方重设） */
 function townPixiLabel(title,sub,dotColor){
+  const tc=townState();const key=title+'|'+sub+'|'+dotColor;
+  if(tc.pixiLabelCache[key])return tc.pixiLabelCache[key];
+  if(Object.keys(tc.pixiLabelCache).length>200)tc.pixiLabelCache={};
   const c=new PIXI.Container();
   const titleStyle=new PIXI.TextStyle({fontFamily:'"Noto Sans SC", sans-serif',fontSize:31,fontWeight:'900',fill:0x68278a});
   const subStyle=new PIXI.TextStyle({fontFamily:'"Noto Sans SC", sans-serif',fontSize:20,fontWeight:'700',fill:0x7a6488});
@@ -2621,6 +2725,7 @@ function townPixiLabel(title,sub,dotColor){
   const dot=new PIXI.Graphics();dot.beginFill(dotColor);dot.drawCircle(-w/2+22,-h+25,7.5);dot.endFill();
   t1.position.set(-w/2+38,-h+7);t2.position.set(-w/2+38,-h+44);
   c.addChild(bg,dot,t1,t2);
+  tc.pixiLabelCache[key]=c;
   return c;
 }
 function townPixiNatSprite(key){
@@ -2646,7 +2751,8 @@ function townPixiInit(){
       return true;
     }
     PIXI.settings.SCALE_MODE=PIXI.SCALE_MODES.NEAREST;
-    const app=new PIXI.Application({antialias:true,backgroundAlpha:0,resolution:Math.min(window.devicePixelRatio||1,2),autoDensity:true});
+    /* V5.3.31 · DPR 上限 1.5、关闭抗锯齿（手机上省算力；像素风不需要平滑） */
+    const app=new PIXI.Application({antialias:false,backgroundAlpha:0,resolution:Math.min(window.devicePixelRatio||1,1.5),autoDensity:true});
     app.ticker.stop();
     const stage=document.getElementById('townStage'),cv=document.getElementById('townCanvas');
     if(!stage)return false;
@@ -2668,9 +2774,13 @@ function townPixiInit(){
 function townPixiRebuild(){
   const t=townState();if(!t.pixiApp||!t.pixiLayers)return;
   const s=townStageSize();t.pixiApp.renderer.resize(s.w,s.h);
-  Object.values(t.pixiLayers).forEach(c=>{c.removeChildren();});
+  /* V5.3.31 · 地面层单独缓存：地砖到货情况不变就不重建地面（1444 个菱形只画一次），只重建装饰层与建筑层 */
+  ['deco','building'].forEach(n=>{t.pixiLayers[n].removeChildren();});
   t.pixiNodes={};
   const L=t.pixiLayers;
+  const tileKey=['grass','grass-aged','stone','earth'].map(k=>TOWN_SPRITES['tile-'+k]?1:0).join('');
+  if(!t.pixiGroundBuilt||t.pixiGroundTileKey!==tileKey){
+  t.pixiGroundTileKey=tileKey;
   /* 地面/道路：逐格等距菱形（与空间同款配色） */
   const g=new PIXI.Graphics();
   for(let gx=TOWN_GX0;gx<TOWN_GX0+TOWN_COLS;gx++)for(let gy=0;gy<TOWN_ROWS;gy++){
@@ -2710,6 +2820,8 @@ function townPixiRebuild(){
     tsp.width=128;tsp.height=64;tsp.anchor.set(0.5,0);
     const tp0=townIso(bx,by);tsp.position.set(tp0.x,tp0.y);tsp.zIndex=1;
     L.ground.addChild(tsp);
+  }
+  t.pixiGroundBuilt=true;
   }
   /* 喷泉（中央广场） */
   const fPos=townIso(6.4,6.6);
@@ -2799,6 +2911,7 @@ function townPixiUpdateRings(){
   Object.values(t.pixiNodes).forEach(n=>{
     if(n.ring)n.ring.visible=(t.selectedKind===n.b.kind&&String(t.selectedId)===String(n.b.id));
   });
+  townPixiUpdateLabelVisibility();
   townPixiRender();
 }
 function townPixiRefreshLabels(){
@@ -2825,6 +2938,9 @@ function townTapWorld(wx,wy){
   if(t.pickMode){const g=townIsoInv(wx,wy);townPickSet(Math.max(-16,Math.round(g.gx*TOWN_GRID)),Math.max(0,Math.round(g.gy*TOWN_GRID)));return;}
   const b=townHitAt(wx,wy,false);
   if(b){townSelect(b.kind,b.id);return;}
+  /* V5.3.31 · 点中央广场（含喷泉）进广场服务入口：多店对比 / 损益表 / 周月复盘 / 目标月历 / 反馈中心 */
+  const g=townIsoInv(wx,wy);
+  if(townIsPlaza(g.gx,g.gy)){t.selectedKind='plaza';t.selectedId='plaza';townLayoutTags();townPixiUpdateRings();renderTownSheet();return;}
   townCloseSheet();
 }
 /* ---- V5.3.30 · PixiJS 输入（与空间 InputController 同一套：单指拖动 / 双指缩放 / 点选 / 编辑拖动） ---- */
@@ -2998,12 +3114,23 @@ function townLayoutTags(){
   if(t.renderer==='pixi')return; /* Pixi 标签挂在建筑容器内，随建筑一起动，不用 DOM 定位 */
   const wrap=document.getElementById('townTags');if(!wrap)return;
   const bs=townBuildings();
+  /* V5.3.31 · Canvas 备用模式：装饰标签默认隐藏，放大到全景缩放×3 才显示；已选中的始终显示 */
+  const showDeco=t.cam.k>=(t.fitK||0.25)*3;
   wrap.querySelectorAll('[data-town-tag]').forEach(el=>{
     const [kind,id]=el.dataset.townTag.split(':');
     const b=bs.find(x=>x.kind===kind&&String(x.id)===id);if(!b)return;
+    const sel=t.selectedKind===kind&&String(t.selectedId)===String(id);
+    el.style.display=(b.kind==='deco'&&!showDeco&&!sel)?'none':'';
     const p=townToScreen(b.px,b.py-b.h-16);
     el.style.left=p.x+'px';el.style.top=p.y+'px';
   });
+}
+/* V5.3.31 · Canvas 备用模式重绘节流：拖动/缩放时每帧最多重绘一次（rAF 合并），不随每个指针事件全量重绘 */
+let townCanvasDrawPending=false;
+function townCanvasDrawSoon(){
+  const t=townState();if(t.renderer==='pixi')return;
+  if(townCanvasDrawPending)return;townCanvasDrawPending=true;
+  requestAnimationFrame(()=>{townCanvasDrawPending=false;townLayoutTags();townDraw(performance.now());});
 }
 /* V5.3.30 · Canvas 备用模式的指针：单指拖动 / 双指缩放 / 点选 / 编辑拖动（等距坐标换算） */
 function townBindPointer(cv){
@@ -3036,19 +3163,19 @@ function townBindPointer(cv){
         const g0=hitB?{gx:hitB.gx,gy:hitB.gy}:townIsoInv(t.editDrag.sx,t.editDrag.sy);
         const g1=townIsoInv(townIso(g0.gx,g0.gy).x+ddx,townIso(g0.gx,g0.gy).y+ddy);
         row.gridX=Math.round(g1.gx*TOWN_GRID);row.gridY=Math.round(g1.gy*TOWN_GRID);
-        townLayoutTags();townDraw(performance.now());
+        townCanvasDrawSoon();
       }
       return;
     }
-    if(pts.size===2){const a=[...pts.values()];const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinchD0>0){const r=townZoomRange();t.cam.k=Math.min(r.max,Math.max(r.min,pinchK0*d/pinchD0));townLayoutTags();townDraw(performance.now());}return;}
-    t.cam.cx-=dx/t.cam.k;t.cam.cy-=dy/t.cam.k;townClampCam();townLayoutTags();townDraw(performance.now());
+    if(pts.size===2){const a=[...pts.values()];const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinchD0>0){const r=townZoomRange();t.cam.k=Math.min(r.max,Math.max(r.min,pinchK0*d/pinchD0));townCanvasDrawSoon();}return;}
+    t.cam.cx-=dx/t.cam.k;t.cam.cy-=dy/t.cam.k;townClampCam();townCanvasDrawSoon();
   });
   const up=e=>{
     pts.delete(e.pointerId);cv.classList.remove('dragging');
     const tu=townState();
     if(tu.editDrag){const d=tu.editDrag;tu.editDrag=null;if(d.moved)townSaveDragged(d.bid);}
     if(pts.size<2)pinchD0=0;
-    if(downAt&&Date.now()-downAt<350&&moved<8&&downPos)townTap(downPos.x,downPos.y);
+    if(downAt&&Date.now()-downAt<500&&moved<9&&downPos)townTap(downPos.x,downPos.y);/* V5.3.31 · 点选阈值对齐空间（<9px、<500ms，与 Pixi 主渲染同一口径） */
     if(pts.size===0){townSaveCam();downAt=0;}
   };
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
@@ -3057,7 +3184,7 @@ function townBindPointer(cv){
     const px=e.clientX-r.left,py=e.clientY-r.top,before=townToWorld(px,py);
     const zr=townZoomRange();t.cam.k=Math.min(zr.max,Math.max(zr.min,t.cam.k*(e.deltaY<0?1.12:1/1.12)));
     const after=townToWorld(px,py);t.cam.cx+=before.x-after.x;t.cam.cy+=before.y-after.y;
-    townClampCam();townLayoutTags();townDraw(performance.now());townSaveCam();
+    townClampCam();townCanvasDrawSoon();townSaveCam();
   },{passive:false});
 }
 function townTap(px,py){
@@ -3066,26 +3193,45 @@ function townTap(px,py){
 }
 /* V5.3.30 · 小镇初始化：PixiJS 能加载就用 PixiJS 主渲染，失败自动切回 Canvas 2D 备用；
    Pixi 模式下首次进入永远默认全景（与空间一致，不读旧视角记忆），备用模式保留旧记忆 */
+/* V5.3.31 · PixiJS 脚本后到时自动升回主渲染（只在刚打开 8 秒内、用户还没动手拖之前切，避免打断操作） */
+window.townPixiScriptLoaded=()=>{
+  const t=townState();if(!t||state.tab!=='town'||t.renderer!=='canvas'||t.pixiAutoUpgraded)return;
+  if(Date.now()-(t.townOpenedAt||0)>8000)return;
+  t.pixiAutoUpgraded=true;townCanvasInit();
+};
 function townCanvasInit(){
   townLoadSprites();
   const t=townState();const cv=document.getElementById('townCanvas');if(!cv)return;
   const badge=document.getElementById('townRenderer');
+  if(!t.townOpenedAt)t.townOpenedAt=Date.now();
+  /* V5.3.31 · PixiJS 异步加载中：最多等 3 秒（300ms 重试一次），超时或加载失败直接走 Canvas 备用，不卡首屏 */
+  if(typeof window.PIXI==='undefined'&&!window.__pixiFailed){
+    const waited=Date.now()-(window.__townPixiWaitStart||(window.__townPixiWaitStart=Date.now()));
+    if(waited<3000){
+      if(badge)badge.textContent='渲染加载中…';
+      clearTimeout(t.pixiWaitTimer);t.pixiWaitTimer=setTimeout(()=>{if(document.getElementById('townCanvas'))townCanvasInit();},300);
+      return;
+    }
+  }
   if(townPixiInit()){
     if(badge)badge.textContent='渲染：PixiJS';
     t.fitK=townFitK();
-    townRecenter();
+    /* V5.3.31 · 小镇模式首次进入默认看一片街区（核心经营区），不再整城缩成一小块；视角已定后重复初始化不重置 */
+    if(state.townMode&&!t.townModeViewSet){t.townModeViewSet=true;townDistrictView();}
+    else if(!state.townMode){townRecenter();}
     townRenderTags();townStartLoop();
     return;
   }
   t.renderer='canvas';
   if(badge)badge.textContent='渲染：Canvas 2D（备用）';
-  t.canvas=cv;t.ctx=cv.getContext('2d');t.dpr=Math.min(2,window.devicePixelRatio||1);
+  t.canvas=cv;t.ctx=cv.getContext('2d');t.dpr=Math.min(1.5,window.devicePixelRatio||1);/* V5.3.31 · DPR 上限 1.5 */
   const r=cv.getBoundingClientRect();
   cv.width=Math.max(1,Math.round(r.width*t.dpr));cv.height=Math.max(1,Math.round(r.height*t.dpr));
   cv.style.display='';
   const tags=document.getElementById('townTags');if(tags)tags.style.display='';
   t.fitK=townFitK();
-  if(!t.camSaved){townRecenter();}
+  if(state.townMode&&!t.townModeViewSet){t.townModeViewSet=true;townDistrictView();}
+  else if(!t.camSaved){townRecenter();}
   else{t.cam.k=Math.min(townZoomRange().max,Math.max(townZoomRange().min,t.cam.k));}
   townBindPointer(cv);townRenderTags();townStartLoop();
 }
@@ -3274,8 +3420,18 @@ function townDecoSheet(){
   const asset=TOWN_BUILD_ASSETS.find(a=>a.id===b.assetId);
   return `<div class="townSheetHead"><h2>🏠 ${esc(b.name)}</h2><span class="pill">${esc(b.category)}</span><button class="townSheetClose" onclick="townCloseSheet()" aria-label="关闭">✕</button></div>
   <p class="townSheetSub">装饰建筑，无经营数据，不关联任何业务。外观：${esc(asset?asset.label:b.assetId)} · 瓦片 (${b.gx},${b.gy}) · ${b.status==='closed'?'停业中':b.status==='hidden'?'已隐藏':'正常'}</p>
+  ${(()=>{const links=[];if(b.category==='商业建筑')links.push(['产品中心','catalog']);if(b.category==='办公楼'||b.category==='培训中心')links.push(['工时工资','labor']);if(b.category==='公共设施')links.push(['反馈中心','issues']);if(!links.length)return '';return `<div class="townSec"><h3>功能入口</h3><div class="townActions">${links.map(([l,k])=>`<button class="btn violet" onclick="townGo('${k}')">${l}</button>`).join('')}</div></div>`;})()}
   <div class="townActions"><button class="btn violet" onclick="townCloseSheet();townOpenEdit('deco','${b.buildingId}')">编辑建筑</button><button class="btn light" onclick="townMgmtStatus('${b.buildingId}','hidden')">隐藏</button><button class="btn light" onclick="townCloseSheet();townMgmtOpen();toast('在建筑管理里找到这栋建筑，点“删除档案”确认')">删除档案</button></div>
   <p class="townNote">删除只移除地图建筑这一行，不影响其他建筑与任何业务数据。</p>`;
+}
+
+/* V5.3.31 · 中央广场服务入口（广场服务中心）：复盘与对比类功能走这里进，打开的仍是原有功能页 */
+function townPlazaSheet(){
+  return `<div class="townSheetHead"><h2>⛲ 中央广场</h2><span class="pill">广场服务中心</span><button class="townSheetClose" onclick="townCloseSheet()" aria-label="关闭">✕</button></div>
+  <p class="townSheetSub">复盘、对比与目标类功能入口（与左侧导航同一页面，不新增功能）。</p>
+  <div class="townSec"><h3>经营复盘入口</h3><div class="townActions">
+  ${[['多店对比','compare'],['损益表','pl'],['周月复盘','review'],['目标月历','calendar'],['反馈中心','issues']].map(([l,k])=>`<button class="btn light" onclick="townGo('${k}')">${l}</button>`).join('')}
+  </div></div>`;
 }
 
 /* ---- 小镇页面与底部详情面板 ---- */
@@ -3286,7 +3442,7 @@ function townPage(c){
   c.innerHTML=`<section class="townWrap">
     <div class="townHead"><div><div class="eyebrow">ONEIRA · 像素小镇 · 管理员预览</div><h1>🏙️ ONEIRA 像素小镇</h1><p>只读展示：点建筑看经营，数据来自现有接口，不改任何数据。正式功能请走左侧导航。</p>
     <div class="townChips"><span>📅 ${esc(today())}</span><span>🏪 ${t.stores.length||'—'} 家门店</span><span>📝 今日已交日报 ${t.loaded?submitted+' / '+t.stores.length:'加载中…'}</span><span>${t.error?'⚠️ '+esc(t.error):t.loaded?'数据已同步':'正在加载经营数据…'}</span></div></div>
-    <div class="headActions"><button class="btn violet" onclick="townMgmtOpen()">🏗️ 建筑管理</button><button class="btn light" id="townEditModeBtn" onclick="townToggleEdit()">✏️ 编辑模式</button><button class="btn light" onclick="tab('home')">← 返回总览</button></div></div>
+    <div class="headActions"><button class="btn violet" onclick="townMgmtOpen()">🏗️ 建筑管理</button><button class="btn light" id="townEditModeBtn" onclick="townToggleEdit()">✏️ 编辑模式</button><button class="btn light townBackBtn" onclick="tab('home')">← 返回总览</button></div></div>
     <div class="townStage" id="townStage"><canvas class="townCanvas" id="townCanvas"></canvas><div class="townTags" id="townTags"></div>
     <div class="townCtl"><button onclick="townZoom(1.25)" aria-label="放大">＋</button><button onclick="townZoom(0.8)" aria-label="缩小">－</button><button onclick="townRecenter()" aria-label="居中">◎</button></div>
     <div class="townHint">拖动查看小镇 · 双指 / 滚轮缩放 · 点建筑看经营 · 点空白处关闭面板 · <span id="townSpriteCount">精灵图加载中…</span> · <span id="townRenderer"></span></div></div>
@@ -3324,17 +3480,27 @@ function renderTownSheet(){
   }else if(t.selectedKind==='store'){
     const s=t.stores.find(x=>Number(x.id)===Number(t.selectedId));
     inner=s?townStoreSheet(s):townPendingStoreSheet();
+  }else if(t.selectedKind==='plaza'){
+    inner=townPlazaSheet();
   }else{
     inner=townDecoSheet();
   }
+  /* V5.3.31 · 对齐空间的 Bottom Sheet 动效：新开时从底部滑入；明细加载完重渲染不重播、不丢已展开状态；新开取消待执行的关闭 */
+  const prevSheet=document.getElementById('townSheet'),wasFull=prevSheet?prevSheet.classList.contains('full'):false,hadSheet=!!prevSheet;
+  t.sheetCloseToken=(t.sheetCloseToken||0)+1;
   wrap.innerHTML=`<div class="townSheet" id="townSheet"><div class="townSheetInner"><div class="townSheetHandle" id="townSheetHandle" title="上下拖动可展开 / 收起"></div>${inner}</div></div>`;
   const sheet=document.getElementById('townSheet'),handle=document.getElementById('townSheetHandle');
+  if(sheet){
+    if(wasFull)sheet.classList.add('full');
+    if(hadSheet)sheet.classList.add('open');
+    else requestAnimationFrame(()=>{const sh=document.getElementById('townSheet');if(sh)sh.classList.add('open');});
+  }
   if(handle&&sheet){
     let sy=0;
     handle.addEventListener('pointerdown',e=>{sy=e.clientY;handle.setPointerCapture(e.pointerId);});
     handle.addEventListener('pointerup',e=>{
       const dy=e.clientY-sy;
-      if(dy<-40)sheet.classList.add('full');
+      if(dy<-40){sheet.classList.add('full');toast('面板已展开');}
       else if(dy>40){if(sheet.classList.contains('full'))sheet.classList.remove('full');else townCloseSheet();}
     });
     handle.addEventListener('click',()=>{sheet.classList.toggle('full');});
@@ -3361,20 +3527,25 @@ function townStoreSheet(s){
   else if(sug&&sug.days&&sug.days[0]){const d=sug.days[0];const refs=d.items.filter(x=>x.hasReference);const qty=refs.reduce((a,x)=>a+Number(x.suggestedQty||0),0);tomHtml=refs.length?`<p>智能建议（${esc(d.weatherDesc||'天气未知')}，${esc(d.weatherFactor?d.weatherFactor.label:'')}）：${refs.length} 款有参考，建议总量 ${num(qty)} 件。金额待报货后确定，不编数。</p>`:'<p class="muted">明日智能建议暂无参考（无上周同日数据）。</p>';}
   else tomHtml='<p class="muted">明日数据加载中…</p>';
   const loading=!t.pl[id];
+  const recentReports=(state.reports||[]).filter(x=>Number(x.store_id)===Number(id)).slice().sort((a,b)=>String(b.report_date).localeCompare(String(a.report_date))).slice(0,5);
+  /* V5.3.31 · 对齐空间“点门店看一切状况”：补近期日报（本月最近 5 天，点行看当日明细）与本月关键数（/api/compare 月累计，须本月有日报天数才显示，不编数） */
+  const recentHtml=recentReports.length?`<div class="townRecentList">${recentReports.map(rr=>{const p=rr.payload||{};return `<button class="townRecentRow" onclick="reportDetailById(${rr.id})"><span><b>${esc(String(rr.report_date).slice(5))}</b><small>${esc(rr.submitter_name||rr.submitted_by_name||'未记录')}</small></span><span><b>${money(p.received)}</b><small>营业额 ${money(p.totalRevenue??p.revenue)}</small></span><span>查看 ›</span></button>`}).join('')}</div>`:'<p class="muted">本月暂无日报。</p>';
+  const keyHtml=(cmp&&Number(cmp.reportDays||0)>0)?`<p class="muted" style="margin-top:8px">本月累计：营业额 ${money(cmp.revenue)} · 订单 ${num(cmp.orders)} 单 · 客单价 ${money(cmp.avgOrderValue)} · 试吃率 ${num(cmp.trialRate)}% · 报损率 ${num(cmp.wasteRate)}% · 毛利率 ${num(cmp.grossMargin)}%</p>`:'';
   return `<div class="townSheetHead"><h2>🏪 ${esc(s.name)}</h2><span class="pill">${hasToday?'营业中':'筹备中 / 未录入'}</span><button class="townSheetClose" onclick="townCloseSheet()" aria-label="关闭">✕</button></div>
   <p class="townSheetSub">${esc(s.city||'')} · 今日 ${esc(todayD)}${hasToday?' · 今日已交日报':' · 今日未交日报'}</p>
   <div class="townStat3">
-    <div><label>今日实收</label><b>${hasToday?money(r.received):'未录入'}</b><small>${hasToday?'来自今日日报':''}</small></div>
-    <div><label>今日销量</label><b>${hasToday?num(r.orders)+' 件':'未录入'}</b><small>${hasToday?'订单数':''}</small></div>
+    <div><label>今日实收</label><b>${hasToday?money(r.received):'未录入'}</b><small>${hasToday?'营业额 '+money(r.revenue):''}</small></div>
+    <div><label>今日销量</label><b>${hasToday?num(r.orders)+' 件':'未录入'}</b><small>${hasToday&&Number(r.orders)>0?'客单价 '+money(Number(r.revenue||0)/Number(r.orders)):''}</small></div>
     <div><label>今日盈亏</label><b>${profit===null?'未录入':money(profit)}</b><small>${profit===null?'需今日日报':profit>=0?'盈利':'亏损'}</small></div>
   </div>
   <div class="townSec"><h3>员工在岗</h3><div class="townStaffRow"><span>在册 ${staffList.length} 人</span><span>前厅 ${front} 人</span><span>后厨 ${kitchen} 人</span><span>今日在岗 ${onDuty} 人</span></div><p class="muted" style="margin-top:6px">在岗人数按今日已录工时计；工资数字不在小镇显示，请走工时工资页（仅运营/管理员）。</p></div>
   <div class="townSec"><h3>今日报货量前三</h3>${items.length?`<div class="townTop3">${items.map((it,i)=>`<div><b>TOP${i+1} ${esc(it.product_name)}</b><small>${num(it.quantity)} ${esc(it.unit||'个')} · ${money(it.amount)}</small></div>`).join('')}</div>`:'<p class="muted">今日暂无报货单。</p>'}</div>
   <div class="townSec"><h3>最近 7 天盈亏走势</h3>${loading?'<p class="muted">正在加载盈亏数据…</p>':townSheetLineChart(pld?pld.days:[])}</div>
-  <div class="townSec"><h3>本月目标进度</h3>${goalHtml}</div>
+  <div class="townSec"><h3>近期日报</h3><p class="muted" style="margin:0 0 8px">本月最近 5 天，点击查看当日明细。</p>${recentHtml}</div>
+  <div class="townSec"><h3>本月目标进度</h3>${goalHtml}${keyHtml}</div>
   <div class="townSec"><h3>明日报货需求</h3>${tomHtml}</div>
   <div class="townSec"><h3>本月固定费用</h3>${costs?(costs.costsEntered?`<p>12 项固定费用合计 ${money(fixedSum)}（已录入）</p>`:'<p class="muted">本月固定费用未录入。</p>'):'<p class="muted">正在加载费用数据…</p>'}</div>
-  <div class="townActions"><button class="btn violet" onclick="townGoStore('ordering',${id})">进入报货管理</button><button class="btn light" onclick="townGoStore('pl',${id})">查看损益表</button><button class="btn light" onclick="townGoStore('analytics',${id})">经营分析</button></div>
+  <div class="townActions"><button class="btn violet" onclick="townGoStore('report',${id})">填写今日日报</button><button class="btn light" onclick="townGoStore('ordering',${id})">进入报货管理</button><button class="btn light" onclick="townGoStore('pl',${id})">查看损益表</button><button class="btn light" onclick="townGoStore('analytics',${id})">经营分析</button><button class="btn light" onclick="townGoStore('calendar',${id})">本店目标月历</button></div>
   <p class="townNote">数据来源：日报 /api/analytics、盈亏 /api/pl-range、目标 /api/goals、报货 /api/ordering/orders 与智能建议；只读展示，不改任何数据。</p>`;
 }
 
