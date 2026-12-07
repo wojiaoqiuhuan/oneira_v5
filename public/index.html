@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ONEIRA｜运营控制室</title>
 <script src="/socket.io/socket.io.js"></script>
+<!-- V5.3.30：像素小镇主渲染改成 PixiJS v7（UMD 全局版 CDN，不装 npm、不加构建步骤）；加载失败时自动切回 Canvas 2D 备用渲染 -->
+<script src="https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js"></script>
 <!-- V5.3.13：Leaflet 不再 <head> 同步加载，地图首次渲染时由 ensureLeaflet() 按需加载（首屏更快） -->
 <style>
 :root{--bg:#f6f7f9;--paper:rgba(255,255,255,.86);--paper-2:#fbfcfe;--ink:#111827;--muted:#687386;--line:#e6e9ef;--orange:#ff6b35;--orange-soft:#fff1eb;--blue:#635bff;--blue-soft:#efedff;--green:#159570;--green-soft:#e9f8f2;--red:#d14d5b;--red-soft:#fff0f2;--shadow:0 18px 55px rgba(16,24,40,.07);--radius:20px}*{box-sizing:border-box}html,body{margin:0;min-width:0;overflow-x:hidden;background:linear-gradient(180deg,#fbfaf8 0,var(--bg) 100%);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","Microsoft YaHei",sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}.app{min-height:100vh}.login{min-height:100vh;display:grid;place-items:center;padding:24px}.loginNotice{min-height:20px;margin-top:12px;padding:0 2px;font-size:13px;color:var(--muted);line-height:1.5}.loginNotice.error{color:var(--red);background:var(--red-soft);border-radius:10px;padding:9px 11px}.loginNotice.success{color:var(--green);background:var(--green-soft);border-radius:10px;padding:9px 11px}.loginbox{width:min(440px,100%);padding:32px;background:rgba(255,253,249,.9);border:1px solid var(--line);border-radius:30px;box-shadow:var(--shadow)}.logoMark{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-1px;font-size:23px}.logoIcon{width:38px;height:38px;border-radius:13px;background:var(--ink);color:#fff;display:grid;place-items:center}.eyebrow{font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}.loginbox h1{font-size:34px;line-height:1.14;letter-spacing:-1.8px;margin:12px 0}.tabs{display:flex;gap:4px;background:#f2eee8;border-radius:14px;padding:4px;margin:22px 0 16px}.tabs button{border:0;background:transparent;color:var(--muted);padding:10px;border-radius:10px;flex:1}.tabs .on{background:#fff;color:var(--ink);box-shadow:0 2px 9px #dfd6cb}.form{display:grid;gap:12px}.input{width:100%;border:1px solid var(--line);background:#fff;padding:12px 14px;border-radius:13px;outline:0;color:var(--ink)}.input:focus{border-color:var(--orange);box-shadow:0 0 0 3px var(--orange-soft)}.btn.violet{background:linear-gradient(135deg,#7657d9,#9272ed);color:#fff;border-color:transparent;box-shadow:0 8px 18px rgba(118,87,217,.22)}.btn{border:0;border-radius:13px;padding:12px 16px;background:var(--ink);color:#fff;font-weight:650}.btn.orange{background:var(--orange)}.btn.blue{background:var(--blue)}.btn.light{background:#fff;color:var(--ink);border:1px solid var(--line)}.btn.danger{background:var(--red)}.btn.small{padding:8px 11px;font-size:12px}.shell{max-width:1240px;margin:auto;padding:18px 24px 74px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}.brandline{display:flex;align-items:center;gap:10px}.brandline .logoIcon{width:34px;height:34px;font-size:14px}.brandline strong{font-size:18px}.brandline small{display:block;color:var(--muted);font-size:11px;margin-top:2px}.topright{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.chip{border:1px solid var(--line);background:rgba(255,255,255,.7);padding:8px 11px;border-radius:999px;font-size:12px;color:var(--muted)}.syncDot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:6px}.nav{display:flex;gap:5px;overflow-x:auto;padding:5px;background:rgba(255,255,255,.68);border:1px solid var(--line);border-radius:17px;box-shadow:0 8px 26px rgba(73,54,36,.04);scrollbar-width:none}.nav::-webkit-scrollbar{display:none}.nav button{border:0;background:transparent;color:var(--muted);padding:10px 15px;border-radius:12px;white-space:nowrap}.nav button.on{background:var(--ink);color:#fff}.nav .navIcon{vertical-align:-2px;margin-right:5px}.content{min-width:0}.pageHead{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;padding:30px 2px 20px}.pageHead h1{font-size:34px;line-height:1.08;letter-spacing:-1.8px;margin:6px 0}.pageHead p{color:var(--muted);margin:0;font-size:14px}.headActions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.filters{display:flex;gap:8px;flex-wrap:wrap;padding:12px;background:var(--paper);border:1px solid var(--line);border-radius:18px;margin-bottom:14px}.overviewFilter{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 12px;padding:12px 14px}.overviewFilter>b,.overviewFilter small{display:block}.overviewFilter small{margin-top:3px;color:var(--muted);font-size:11px}.overviewFilterControls{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}.overviewFilterControls .input{width:auto;min-width:130px;padding:9px 10px}.overviewFilterControls span{color:var(--muted);font-size:12px}.filters .input{width:auto;min-width:132px;padding:9px 11px}.sectionTitle{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.sectionTitle h2{font-size:17px;margin:0;letter-spacing:-.4px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.card{min-width:0;background:rgba(255,253,249,.88);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}.stat{display:flex;align-items:flex-start;gap:12px}.statIcon{width:38px;height:38px;flex:none;border-radius:13px;display:grid;place-items:center;color:var(--orange);background:var(--orange-soft)}.statIcon.blue{color:var(--blue);background:var(--blue-soft)}.statIcon.green{color:var(--green);background:var(--green-soft)}.statIcon.red{color:var(--red);background:var(--red-soft)}.stat label{display:block;color:var(--muted);font-size:12px}.stat b{display:block;font-size:25px;letter-spacing:-1px;margin-top:7px}.stat small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.85fr);gap:12px;margin-top:12px}.chart{min-height:240px}.bars{display:flex;align-items:flex-end;gap:8px;height:172px;padding-top:16px}.trendToolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 10px;color:var(--muted);font-size:11px}.trendRows{display:grid;gap:10px}.trendRow{display:grid;grid-template-columns:74px minmax(0,1fr) minmax(82px,auto);align-items:center;gap:10px}.trendRow time{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}.trendTrack{height:12px;background:#f0ebe5;border-radius:999px;overflow:hidden}.trendFill{display:block;height:100%;min-width:4px;border-radius:inherit;background:linear-gradient(90deg,var(--orange),#f3b38b);transition:width .25s ease}.trendRow strong{font-size:12px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.healthOverview{margin-top:12px}.exceptionBoard{margin-top:0}.exceptionSummary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin:10px 0;background:var(--orange-soft);border-radius:12px}.exceptionSummary b{font-size:13px}.exceptionSummary small{color:var(--muted);font-size:10px;text-align:right}.exceptionExpand{width:100%;border:0;border-top:1px solid var(--line);background:transparent;color:var(--orange);font-size:11px;padding:10px 4px 2px;cursor:pointer}.exceptionExpand span{margin-left:5px;font-size:14px}.exceptionBoard:not(:has(.exceptionBoardList)) .exceptionSummary{background:var(--green-soft)}.exceptionFilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.exceptionBoardList{display:grid;gap:8px}.exceptionBoardRow{border:1px solid var(--line);border-radius:14px;padding:8px;background:rgba(255,255,255,.64)}.exceptionJump{width:100%;display:grid;grid-template-columns:9px minmax(0,1fr) auto;gap:9px;align-items:center;border:0;background:transparent;text-align:left;color:var(--ink);cursor:pointer;padding:4px}.exceptionLevel{width:8px;height:38px;border-radius:8px;background:#e58d48}.exceptionLevel.critical,.exceptionLevel.high{background:var(--red)}.exceptionLevel.medium{background:#e58d48}.exceptionMain{min-width:0}.exceptionMain b,.exceptionMain strong,.exceptionMain small{display:block}.exceptionMain b{font-size:12px}.exceptionMain b small{display:inline;margin-left:7px;color:var(--muted);font-weight:400}.exceptionMain strong{margin-top:3px;font-size:12px}.exceptionMain small{margin-top:3px;color:var(--muted);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.exceptionState{padding:4px 7px;border-radius:999px;font-size:10px;white-space:nowrap;background:#f1ece6;color:var(--muted)}.exceptionState.open{background:var(--red-soft);color:var(--red)}.exceptionState.processing{background:#fff0df;color:#b76522}.exceptionState.resolved{background:var(--green-soft);color:var(--green)}.exceptionState.ignored{background:#f1f1f1;color:#777}.exceptionRowActions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:5px;padding-top:7px;border-top:1px solid var(--line)}@media(max-width:600px){.exceptionFilters{grid-template-columns:1fr}.exceptionJump{grid-template-columns:8px minmax(0,1fr) auto}.exceptionRowActions{justify-content:flex-start}.exceptionRowActions .btn{flex:1 1 110px}}.healthScore{display:flex;align-items:baseline;gap:2px;font-size:32px;font-weight:800;letter-spacing:-.06em}.healthScore small{font-size:12px;letter-spacing:0}.healthScore.green{color:var(--green)}.healthScore.orange{color:#bf6a25}.healthScore.red{color:var(--red)}.healthMeter{height:9px;margin:14px 0 10px;background:#eee9e4;border-radius:99px;overflow:hidden}.healthMeter i{display:block;height:100%;border-radius:inherit}.healthMeter i.green{background:var(--green)}.healthMeter i.orange{background:#e58d48}.healthMeter i.red{background:var(--red)}.healthBreakdown{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;color:var(--muted);font-size:10px}.healthBreakdown span{display:grid;gap:3px}.healthBreakdown b{color:var(--ink);font-size:12px}.exceptionList{display:grid;gap:8px}.exceptionItem{display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.58)}.exceptionItem i{width:7px;height:7px;margin-top:5px;border-radius:50%;flex:0 0 auto}.exceptionItem i.red{background:var(--red)}.exceptionItem i.orange{background:#e58d48}.exceptionItem b,.exceptionItem small{display:block}.exceptionItem b{font-size:12px}.exceptionItem small{margin-top:3px;color:var(--muted);font-size:10px}.quickActions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.quickActions .btn{flex:1 1 130px}.feedbackEfficiency{margin-top:12px}.reviewKpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}.reviewKpis span{padding:10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.55)}.reviewKpis small,.reviewKpis b{display:block}.reviewKpis small{color:var(--muted);font-size:10px}.reviewKpis b{margin-top:4px;font-size:15px}.reviewRows{display:grid;gap:6px}.reviewRow{display:grid;grid-template-columns:62px repeat(3,minmax(70px,1fr)) 78px;align-items:center;gap:8px;padding:9px 10px;border-top:1px solid var(--line);font-size:11px}.reviewRow time{font-variant-numeric:tabular-nums;color:var(--muted)}.reviewRow small,.reviewRow b{display:block}.reviewRow small{color:var(--muted);font-size:10px}.reviewRow strong{text-align:right}.reviewRow strong.good{color:var(--green)}.reviewRow strong.warn{color:var(--red)}.packageActions{display:flex;gap:7px;flex-wrap:wrap}.packageActions .btn{flex:1 1 140px}@media(max-width:600px){.healthBreakdown{grid-template-columns:repeat(2,1fr);row-gap:10px}.reviewKpis{grid-template-columns:repeat(2,1fr)}.reviewRows{overflow-x:auto}.reviewRow{min-width:430px}.trendRow{grid-template-columns:66px minmax(0,1fr) 78px}}.barItem{height:100%;flex:1;min-width:8px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}.barTrack{height:140px;width:100%;max-width:30px;display:flex;align-items:flex-end;background:#f0ebe5;border-radius:9px;overflow:hidden}.barFill{width:100%;min-height:3px;background:linear-gradient(180deg,var(--orange),#eda779);border-radius:9px 9px 0 0;transition:height .2s}.barItem small{font-size:10px;color:var(--muted);white-space:nowrap}.barItem em{font-size:10px;font-style:normal;color:var(--ink);max-width:42px;overflow:hidden;text-overflow:ellipsis}.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:11px}.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--orange);margin-right:5px}.ranking{display:grid;gap:13px}.rankRow{display:grid;grid-template-columns:26px minmax(70px,.7fr) minmax(100px,1.3fr) auto;align-items:center;gap:8px;font-size:12px}.rankNo{width:23px;height:23px;border-radius:8px;background:#f1ece6;display:grid;place-items:center;color:var(--muted);font-weight:700}.rankRow:first-child .rankNo{background:var(--orange);color:white}.rankName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rankTrack{height:8px;background:#eee8e1;border-radius:99px;overflow:hidden}.rankTrack i{display:block;height:100%;background:var(--orange);border-radius:99px}.rankValue{font-weight:700;white-space:nowrap}.tableWrap{overflow-x:auto;max-width:100%}.table{width:100%;min-width:620px;border-collapse:collapse;font-size:12px}.table th,.table td{padding:11px 8px;border-bottom:1px solid #eee8e1;text-align:left;white-space:nowrap}.table th{color:var(--muted);font-weight:500}.empty{padding:34px;text-align:center;color:var(--muted)}.pill{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:999px;background:var(--green-soft);color:var(--green);font-size:11px}.pill.red{background:var(--red-soft);color:var(--red)}.pill.orange{background:var(--orange-soft);color:var(--orange)}.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.day{min-width:0;min-height:104px;background:#faf7f3;border:1px solid transparent;border-radius:14px;padding:10px;overflow:hidden;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}.day:active{transform:scale(.98);box-shadow:0 8px 20px rgba(16,24,40,.1)}.day.today{border-color:var(--orange);background:var(--orange-soft)}.day .num{font-weight:750}.day .goal{color:var(--muted);font-size:10px;margin-top:10px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.barLine{height:6px;background:#e8e1d8;border-radius:99px;overflow:hidden;margin-top:9px}.barLine i{display:block;height:100%;background:var(--orange);border-radius:99px}.modal{position:fixed;inset:0;display:none;place-items:center;padding:16px;background:rgba(35,29,24,.28);backdrop-filter:blur(8px);z-index:20;overscroll-behavior:contain;touch-action:none}.confirmModal{width:min(480px,calc(100vw - 28px));padding:26px;border:1px solid rgba(118,87,217,.18);border-radius:24px;background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(246,243,255,.98));box-shadow:0 24px 70px rgba(58,38,120,.22);display:grid;grid-template-columns:38px minmax(0,1fr);align-items:start;gap:0 14px}.confirmIcon{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;background:rgba(217,68,85,.12);color:#c5364a;font-size:20px;font-weight:800}.confirmCopy{min-width:0}.confirmModal h2{margin:4px 0 0;font-size:20px;line-height:1.25;letter-spacing:-.03em}.confirmMessage{margin:10px 0 0;color:var(--ink);font-size:14px;line-height:1.65}.confirmHint{display:block;margin-top:8px;color:var(--muted);font-size:12px;line-height:1.5}.confirmPassword{display:grid;gap:6px;margin-top:16px}.confirmPassword span{font-size:12px;font-weight:700;color:var(--ink)}.confirmPassword input{width:100%;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.82);color:var(--ink);outline:none}.confirmPassword input:focus{border-color:#7657d9;box-shadow:0 0 0 3px rgba(118,87,217,.12)}.confirmError{min-height:18px;margin-top:5px;color:#c5364a;font-size:12px;line-height:1.4}.confirmActions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.confirmActions .btn{min-width:104px}.confirmActions .btn:disabled{opacity:.55;cursor:wait}@media(max-width:600px){.confirmModal{padding:22px;border-radius:20px;grid-template-columns:32px minmax(0,1fr);gap:0 11px}.confirmIcon{width:32px;height:32px;border-radius:11px}.confirmModal h2{font-size:18px}.confirmActions{display:grid;grid-template-columns:1fr 1fr}.confirmActions .btn{width:100%;min-width:0}}.modal.show{display:grid}.modalbox{width:min(600px,100%);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--paper);border:1px solid var(--line);border-radius:24px;padding:22px}.fieldRow{display:grid;grid-template-columns:1.2fr .7fr .7fr auto;gap:7px;align-items:center;padding:8px 0;border-bottom:1px solid #eee8e1}.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:50;background:var(--ink);color:#fff;padding:11px 16px;border-radius:999px;display:none;font-size:13px;max-width:calc(100vw - 30px);text-align:center}.heroNote{padding:13px 15px;background:var(--orange-soft);color:#9b5430;border-radius:15px;font-size:13px;margin-top:12px}.reportSection{margin-top:12px}.detailGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.reportDetailStack{display:grid;gap:8px;margin:12px 0}.reportDetailButton{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.72);color:var(--ink);cursor:pointer}@media (hover:hover) and (pointer:fine){.reportDetailButton:hover{border-color:#8e70e8;background:#f4f1ff}}.reportDetailButton small,.reportDetailHead small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.reportDetailButton strong{font-size:16px;color:#7657d9}.reportDetailButton>span:last-child{font-size:11px;color:var(--muted)}.reportDetailCard{max-height:58vh;overflow:auto;padding:4px 2px 8px}.reportDetailHead{display:flex;justify-content:space-between;align-items:flex-start;padding:10px 4px 14px;border-bottom:1px solid var(--line)}.reportDetailHead b{margin-left:8px}.reportDetailGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:12px}.reportDetailItem{padding:10px 11px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.58)}.reportDetailItem small{display:block;color:var(--muted);font-size:11px}.reportDetailItem b{display:block;margin-top:4px;font-size:14px}.reportDetailItem.emphasis{background:#f2efff;border-color:#cfc4f6}.reportDetailItem.emphasis b{color:#6048bf;font-size:16px}@media(max-width:560px){.reportDetailButton{grid-template-columns:1fr auto}.reportDetailButton>span:last-child{grid-column:1/-1}.reportDetailGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}.detailItem{padding:11px 12px;background:#f6f7fa;border:1px solid #e9ecf2;border-radius:13px}.detailItem small{display:block;color:var(--muted);font-size:11px;margin-bottom:4px}.detailItem b{font-size:16px}.detailStore{padding:12px 0;border-bottom:1px solid var(--line)}.reportGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.reportGrid.two{grid-template-columns:repeat(2,minmax(0,1fr))}.reportGrid .label{min-width:0}.computed{background:#f4f6fa;color:#3b4657;border-color:#e1e5ec}.templateActions{display:flex;gap:7px;flex-wrap:wrap}.templateHint{font-size:12px;color:var(--muted);line-height:1.6}.formula{font-size:11px;color:var(--muted);margin-top:4px}.bottomNav{display:none}.icon{width:18px;height:18px;display:inline-block;vertical-align:-4px}.icon svg{width:100%;height:100%;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -816,7 +818,7 @@ async function loadAnalytics(){const from=state.analyticsFrom||monthStart(),to=s
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.29</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">请选择门店</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.30</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">请选择门店</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 function navItem(key,label,ico,show=true){return show?`<button class="${state.tab===key?'on':''}" onclick="tab('${key}')">${icon(ico)}${label}</button>`:''}
 window.openAIAnalysis=()=>{const job=state.aiAnalysis||{};modal(`<div class="sectionTitle"><div><h2>AI 经营分析</h2><span class="templateHint">关闭弹窗后仍会在后台运行，完成后可在分析页复制</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="form"><textarea class="input" id="aiPrompt" rows="3" placeholder="例如：重点找出营业额下降、损耗偏高和需要跟进的门店">请分析经营趋势、异常指标、门店差异和下一步行动建议。</textarea>${job.status==='running'?'<div class="aiProgress">分析任务正在后台运行，可关闭此弹窗。</div>':job.status==='done'?'<div class="aiAnswer">'+esc(job.content).replaceAll('\n','<br>')+'</div><button class="btn light small" onclick="copyAIResult()">一键复制分析</button>':job.status==='error'?'<div class="aiError">'+esc(job.error)+'</div>':''}<button class="btn orange" onclick="runAIAnalysis(this)" ${job.status==='running'?'disabled':''}>${job.status==='running'?'后台分析中…':'开始分析'}</button></div>`)};
@@ -2204,31 +2206,98 @@ window.exportAllData=async button=>{
   }catch(e){toast('导出失败：'+(e.message||'请重试'))}
   finally{restore()}
 };
-/* V5.3.27 · 管理员专属像素小镇（只读预览）
-   架构：地面/道路层、建筑层、人物层、车辆层、装饰层、状态标识层、UI 层分层渲染在同一块
-   低分辨率像素画布上（800×500 代表 1600×1000 的世界坐标，放大时 imageSmoothingEnabled=false，
-   像素不模糊）；建筑名称标签是独立的 DOM 层，与画布共用同一套相机坐标。
-   建筑、人物、车辆、树木、喷泉改用用户提供的整版精灵图切分成的透明 PNG
-   （public/assets/sprites/，源图为用户 2026-12-06 提供，见下方 TOWN_SPRITES 注释），
-   图片加载失败时自动回落到程序手绘绘制；未用整张背景图冒充地图，
-   每个建筑仍是独立对象、独立点击区、独立数据绑定。
+/* V5.3.30 · 管理员专属像素小镇（主渲染 PixiJS v7 + Canvas 2D 备用）
+   坐标系与预览空间一致：等距 64×32 瓦片，地图 38×38 格，gx 从 -8（西边公园）到 30，
+   gy 0~37；townIso/townIsoInv 换算世界坐标。数据库 town_buildings 的格子单位是半个瓦片
+   （gridX = gx×2，1 格 = 32×16 像素）；V5.3.29 的旧单位（1 格 = 10 世界像素）由迁移 017
+   与种子里的旧值守卫换算过来，见 server.js。分层：地面/道路层、建筑层、装饰层、标签层。
+   地图上没有人物、车辆、小动物（用户 2026-12-07 定），也不做动画。
    数据只读：只调现有只读接口 /api/stores、/api/analytics、/api/pl-range、/api/compare、
    /api/staff、/api/work-hours、/api/goals、/api/monthly-costs、/api/ordering/orders/:date、
    /api/ordering/suggestions；不做任何提交/写入。没有数据的项显示“未录入”，不编数。
    参考图的数字（24 家门店、2,586,000、286,000、奥莱 ¥12,580/842 件/¥2,860、明日 ¥15,000、
    10月27日）全部是示意数，本文件一处也不用。 */
-const TOWN_WORLD={w:1600,h:1000};
-const TOWN_SLOTS=[{x:170,y:700},{x:470,y:750},{x:770,y:700},{x:1070,y:750},{x:1350,y:700},{x:150,y:430},{x:1400,y:430},{x:770,y:900}];
-const TOWN_ROOFS=[
-  {roof:'#8a5cf6',wall:'#fff7ea',awn:'#a78bfa',shape:'gable'},
-  {roof:'#e2607a',wall:'#fff1e6',awn:'#f472b6',shape:'flat'},
-  {roof:'#3f8f7a',wall:'#fdf6e3',awn:'#5fb89f',shape:'dome'},
-  {roof:'#d99a2b',wall:'#fff8e7',awn:'#f2c14e',shape:'gable'},
-  {roof:'#5b7bd5',wall:'#f2f5ff',awn:'#7aa2f0',shape:'flat'},
-  {roof:'#c65d8a',wall:'#fff0f5',awn:'#e58bb1',shape:'gable'},
-  {roof:'#6d8b34',wall:'#f7f9e8',awn:'#9dbb5e',shape:'dome'},
-  {roof:'#9b59b6',wall:'#f8f0ff',awn:'#c084fc',shape:'flat'}
+const TOWN_TW=64,TOWN_TH=32,TOWN_GX0=-8,TOWN_COLS=38,TOWN_ROWS=38,TOWN_OX=800,TOWN_OY=130;
+function townIso(gx,gy){return {x:(gx-gy)*(TOWN_TW/2)+TOWN_OX,y:(gx+gy)*(TOWN_TH/2)+TOWN_OY};}
+function townIsoInv(wx,wy){const a=(wx-TOWN_OX)/(TOWN_TW/2),b=(wy-TOWN_OY)/(TOWN_TH/2);return {gx:(a+b)/2,gy:(b-a)/2};}
+/* 路网 7 条（与空间一致）：主干道 gy11–12、中央大道 gx8–9、东环路 gx20–21、南商业街 gy26–27、
+   西园路 gx-5–-4、北景路 gy7–8、城南路 gy33–34 */
+function townIsRoad(gx,gy){
+  return (gy>=11&&gy<13)||(gx>=8&&gx<10)||(gx>=20&&gx<22)||(gy>=26&&gy<28)||(gx>=-5&&gx<-3)||(gy>=7&&gy<9)||(gy>=33&&gy<35);
+}
+function townIsPlaza(gx,gy){return Math.abs(gx-6.4)+Math.abs(gy-6.6)<=2.6&&!townIsRoad(gx,gy);}
+function townIsParkCell(gx,gy){return gx<=-1&&gy<=6;}
+function townIsEarthCell(gx,gy){return gx>=-8&&gx<=-7&&gy>=3&&gy<=5;}
+function townGroundBlockType(bx,by){
+  const cells=[[bx,by],[bx+1,by],[bx,by+1],[bx+1,by+1]];
+  const all=f=>cells.every(c=>f(c[0],c[1]));
+  if(all((x,y)=>townIsRoad(x,y)))return null;
+  if(all((x,y)=>townIsPlaza(x,y)))return 'stone';
+  if(all((x,y)=>townIsEarthCell(x,y)))return 'earth';
+  if(all((x,y)=>!townIsRoad(x,y)&&!townIsPlaza(x,y)&&!(townIsRoad(x,y-1)||townIsRoad(x,y+1)||townIsRoad(x-1,y)||townIsRoad(x+1,y))))return ((bx*7+by*13)%5===0)?'grass-aged':'grass';
+  if(all((x,y)=>townIsPlaza(x,y)||(!townIsRoad(x,y)&&(townIsRoad(x,y-1)||townIsRoad(x,y+1)||townIsRoad(x-1,y)||townIsRoad(x+1,y)))))return 'stone';
+  return null;
+}
+/* 树木点位 [gx,gy,1=樱花 0=绿树]（与空间一致，已避开道路；渲染用春日花园包真实树图） */
+const TOWN_TREE_SPOTS=[[1.6,3.4,1],[5.8,2.2,0],[8.2,3.8,1],[11.4,1.8,0],[16.9,3.0,1],[0.6,6.4,0],[4.9,6.4,1],[8.6,6.2,0],[12.4,6.6,1],[17.2,6.3,0],[0.5,13.8,1],[5.6,10.6,0],[12.2,10.7,1],[17.3,13.6,0],[0.8,16.8,0],[4.8,17.6,1],[10.6,14.6,0],[14.4,14.2,1],[17.2,17.4,0],[2.2,21.8,1],[7.8,21.0,0],[13.8,21.4,1],[16.8,21.8,0],[10.2,9.6,1],[3.4,10.8,0]];
+/* 花坛点位（与空间一致，轮换花园包花草图，不再程序画） */
+const TOWN_FLOWER_SPOTS=[[4.6,5.2],[12.2,5.0],[5.4,10.2],[12.6,10.2],[3.2,13.0],[14.8,13.0],[7.4,18.2],[10.8,18.4],[6.6,4.2],[11.2,4.4]];
+const TOWN_FLOWER_KEYS=['tulip','daffodil','bluebell','shrub','tulip','bluebell','daffodil','shrub','tulip','fern'];
+/* 公园/广场/城南绿带的花园与露营道具 [素材key,gx,gy]（与空间一致，真实素材、按底部锚点落地） */
+const TOWN_NAT_SPOTS=[
+ ['cherry',-7.4,1.6],['apple',-6.4,0.8],['fern',-7.8,3.0],['tent',-7.0,4.8],['firepit',-6.1,5.7],['log-bench',-7.7,6.0],['mushroom',-6.1,2.2],['rock',-7.9,0.5],['marker',-6.3,4.0],
+ ['cherry',-1.6,1.4],['shrub',-2.7,2.6],['picnic',-2.0,4.2],['gbench',-1.4,5.7],['tulip',-2.9,5.3],['birdhouse',-1.2,3.0],['daffodil',-2.4,0.9],['bluebell',-1.5,6.4],['trail-sign',-3.6,6.5],
+ ['gbench',5.0,5.6],['gbench',7.9,5.2],['basket',5.5,6.3],['tulip',4.8,6.5],['shrub',8.1,6.6],['pot',7.7,4.9],
+ ['birch',6.8,1.2],['birch',11.0,1.0],['fern-planter',18.9,5.9],
+ ['cherry',2.2,29.6],['apple',15.4,29.4],['shrub',21.8,29.8],['fern',28.2,31.0],['gbench',3.4,35.9],['cherry',14.8,36.5],['tulip',10.6,32.4],
+ ['daffodil',17.2,35.7],['bluebell',24.8,29.2],['rock',28.4,35.3],['log',1.8,32.2],['seedling',12.8,36.0],['barrel',19.7,32.7],['basket',6.8,29.8],
+ ['pot',26.2,32.2],['birdhouse',4.2,36.7],['mushroom',16.6,29.0],['fern-planter',22.6,36.9],['picnic',27.7,30.1],['shrub',23.7,32.5],
+ ['cherry',24.6,10.7],['gbench',22.9,22.3],['cherry',24.5,23.6],['tulip',19.8,19.7],['shrub',18.3,13.1]
 ];
+/* 花园围栏 [u=沿+gx边 v=沿+gy边,gx,gy]（地砖包，围住西边公园） */
+const TOWN_FENCE_SPOTS=[
+ ['u',-8,7],['u',-7,7],['u',-6,7],['u',-3,7],['u',-2,7],['u',-1,7],
+ ['v',-5,0],['v',-5,1],['v',-5,2],['v',-5,3],['v',-5,4],['v',-5,5],
+ ['v',-3,1],['v',-3,2],['v',-3,3],['v',-3,4],['v',-3,5]
+];
+/* 街边家具 [素材key,gx,gy]（Mythryl 包真实素材：路灯/公交站/信号灯） */
+const TOWN_FURNITURE_SPOTS=[
+ ['lamp-pack',7.4,10.6],['lamp-pack',10.6,13.6],['lamp-pack',19.5,25.5],['lamp-pack',21.8,10.6],['bus-shelter',6.7,13.9],['signal-pack',10.5,10.6],
+ ['lamp-pack',-3.4,10.6],['lamp-pack',-3.4,13.6],['lamp-pack',13.2,32.4],['lamp-pack',24.2,32.4],['lamp-pack',-3.4,29.6],['bus-shelter',-3.3,9.2],['signal-pack',-3.2,10.5],['signal-pack',21.3,32.3]
+];
+/* 花园/森林自然素材（CC0）：key、原图尺寸 fw/fh、底部锚点 px/py、地图显示宽 w（最近邻缩小） */
+const TOWN_NAT_ASSETS={
+ 'cherry':{file:'assets/sprites/garden/cherry.png',fw:267,fh:263,px:133,py:255,w:100},
+ 'apple':{file:'assets/sprites/garden/apple.png',fw:228,fh:249,px:114,py:241,w:88},
+ 'birch':{file:'assets/sprites/garden/birch.png',fw:180,fh:260,px:90,py:252,w:60},
+ 'shrub':{file:'assets/sprites/garden/shrub.png',fw:232,fh:222,px:116,py:214,w:64},
+ 'tulip':{file:'assets/sprites/garden/tulip.png',fw:210,fh:226,px:105,py:218,w:46},
+ 'daffodil':{file:'assets/sprites/garden/daffodil.png',fw:197,fh:231,px:98,py:223,w:40},
+ 'bluebell':{file:'assets/sprites/garden/bluebell.png',fw:195,fh:220,px:97,py:212,w:40},
+ 'fern':{file:'assets/sprites/garden/fern.png',fw:229,fh:234,px:114,py:226,w:52},
+ 'rock':{file:'assets/sprites/garden/rock.png',fw:214,fh:147,px:107,py:139,w:48},
+ 'birdhouse':{file:'assets/sprites/garden/birdhouse.png',fw:156,fh:243,px:78,py:235,w:34},
+ 'seedling':{file:'assets/sprites/garden/seedling.png',fw:222,fh:178,px:111,py:170,w:44},
+ 'gbench':{file:'assets/sprites/garden/bench.png',fw:231,fh:214,px:115,py:206,w:62},
+ 'basket':{file:'assets/sprites/garden/basket.png',fw:221,fh:201,px:110,py:193,w:40},
+ 'pot':{file:'assets/sprites/garden/pot.png',fw:167,fh:174,px:83,py:166,w:36},
+ 'barrel':{file:'assets/sprites/garden/barrel.png',fw:197,fh:229,px:98,py:221,w:36},
+ 'mushroom':{file:'assets/sprites/garden/mushroom.png',fw:197,fh:191,px:98,py:183,w:38},
+ 'log':{file:'assets/sprites/garden/log.png',fw:229,fh:191,px:114,py:183,w:56},
+ 'tent':{file:'assets/sprites/forest/tent.png',fw:277,fh:225,px:138,py:217,w:118},
+ 'picnic':{file:'assets/sprites/forest/picnic.png',fw:260,fh:184,px:130,py:176,w:78},
+ 'firepit':{file:'assets/sprites/forest/firepit.png',fw:171,fh:210,px:85,py:202,w:44},
+ 'trail-sign':{file:'assets/sprites/forest/trail-sign.png',fw:201,fh:224,px:100,py:216,w:44},
+ 'marker':{file:'assets/sprites/forest/marker.png',fw:159,fh:238,px:79,py:230,w:30},
+ 'log-bench':{file:'assets/sprites/forest/log-bench.png',fw:249,fh:175,px:124,py:167,w:66},
+ 'fern-planter':{file:'assets/sprites/forest/fern-planter.png',fw:242,fh:217,px:121,py:209,w:58}
+};
+/* 基础地砖（CC0）：菱形在画布 (2,130)-(131,195)，129×65 ≈ 2×2 格，按 2×2 块铺 */
+const TOWN_TILE_ASSETS={
+ 'grass':{file:'assets/sprites/tiles/grass.png'},'grass-aged':{file:'assets/sprites/tiles/grass-aged.png'},
+ 'stone':{file:'assets/sprites/tiles/stone.png'},'earth':{file:'assets/sprites/tiles/earth.png'},
+ 'fence-u':{file:'assets/sprites/tiles/fence-u.png'},'fence-v':{file:'assets/sprites/tiles/fence-v.png'}
+};
 /* V5.3.27 · 精灵图（用户 2026-12-06 提供的整版精灵图，1214×1295，白底无透明通道）
    切分方法：Python PIL + 连通域（非白阈值 RGB>200），按上半区白色分隔缝切开粘连的
    第二行小门店（切缝 x=190、x=363）与两棵樱花树（只用左棵完整那棵），去白底转透明 PNG，
@@ -2242,38 +2311,59 @@ const TOWN_SPRITE_FILES={
   flagship:'assets/sprites/store-flagship.png',
   stores:['assets/sprites/store-1.png','assets/sprites/store-2.png','assets/sprites/store-3.png','assets/sprites/store-4.png','assets/sprites/store-5.png'],
   treeCherry:'assets/sprites/tree-cherry.png',treeGreen:'assets/sprites/tree-green.png',
-  fountain:'assets/sprites/fountain.png',truck:'assets/sprites/truck.png',car:'assets/sprites/car-purple.png',
-  people:{boss:'assets/sprites/person-boss.png',exec:'assets/sprites/person-exec.png',front:'assets/sprites/person-front.png',customer:'assets/sprites/person-customer.png',chef:'assets/sprites/person-chef.png',worker:'assets/sprites/person-worker.png',delivery:'assets/sprites/person-delivery.png'}
+  fountain:'assets/sprites/fountain.png'
 };
-TOWN_SPRITE_FILES.city={'city-ranch-buff':'assets/sprites/city/ranch-buff.png','city-ranch-white':'assets/sprites/city/ranch-white.png','city-colonial-white':'assets/sprites/city/colonial-white.png','city-colonial-red':'assets/sprites/city/colonial-red.png','city-craftsman-tan':'assets/sprites/city/craftsman-tan.png','city-shop-brick':'assets/sprites/city/shop-brick.png','city-shop-apt':'assets/sprites/city/shop-apt.png','city-shop-civic':'assets/sprites/city/shop-civic.png','city-gas-blue':'assets/sprites/city/gas-blue.png'};
-/* V5.3.29 · 小镇格子：1 格 = 10 世界像素；现有 8 栋建筑坐标全是 10 的倍数，入库后位置一字不动 */
-const TOWN_GRID=10;
+/* V5.3.30 · 城市建筑单帧（Mythryl 包转 0 朝向，与空间一致）：city-shop-civic 仍加载，
+   只为兼容 V5.3.29 已建的行；空间已把市政示意建筑下架（不拿街角店冒充学校/医院），
+   素材选择器里不再提供它。街边家具 lamp/bus-shelter/signal 是静态街景，不进选择器。 */
+TOWN_SPRITE_FILES.city={'city-ranch-buff':'assets/sprites/city/ranch-buff.png','city-ranch-white':'assets/sprites/city/ranch-white.png','city-ranch-red':'assets/sprites/city/ranch-red.png','city-ranch-blue':'assets/sprites/city/ranch-blue.png','city-ranch-sage':'assets/sprites/city/ranch-sage.png','city-colonial-white':'assets/sprites/city/colonial-white.png','city-colonial-red':'assets/sprites/city/colonial-red.png','city-colonial-yellow':'assets/sprites/city/colonial-yellow.png','city-colonial-blue':'assets/sprites/city/colonial-blue.png','city-craftsman-tan':'assets/sprites/city/craftsman-tan.png','city-craftsman-olive':'assets/sprites/city/craftsman-olive.png','city-craftsman-blue':'assets/sprites/city/craftsman-blue.png','city-shop-brick':'assets/sprites/city/shop-brick.png','city-shop-apt':'assets/sprites/city/shop-apt.png','city-shop-civic':'assets/sprites/city/shop-civic.png','city-shop-buff':'assets/sprites/city/shop-buff.png','city-shop-cream':'assets/sprites/city/shop-cream.png','city-shop-red':'assets/sprites/city/shop-red.png','city-gas-blue':'assets/sprites/city/gas-blue.png','city-gas-green':'assets/sprites/city/gas-green.png','city-lamp':'assets/sprites/city/lamp.png','city-bus-shelter':'assets/sprites/city/bus-shelter.png','city-signal':'assets/sprites/city/signal.png'};
+/* V5.3.30 · 小镇格子：1 格 = 半个等距瓦片（32×16 世界像素）；gridX = gx×2 */
+const TOWN_GRID=2;
+/* V5.3.30 · 半格换算：数据库格子（半瓦片）↔ 等距瓦片坐标 */
+const TOWN_PX_PER_GRID=32;
 const TOWN_BUILD_CATEGORIES=['品牌门店','品牌总部','中央工厂','分公司','分厂','仓库','配送中心','办公楼','培训中心','商业建筑','住宅建筑','公共设施','装饰建筑'];
-/* 建筑素材目录：id 与服务端 TOWN_BUILD_ASSETS 允许列表一致；sprite 是 TOWN_SPRITES 里的键；w/h 是默认世界像素尺寸 */
+/* 建筑素材目录：id 与服务端 TOWN_BUILD_ASSETS 允许列表一致；sprite 是 TOWN_SPRITES 里的键；
+   w/h 是地图显示尺寸（与空间一致：ONEIRA 建筑按空间宽度、城市建筑按帧×ds）；
+   fw/fh 是地面足迹（半格，取显示宽的约 80%——屋檐与透明边不占地，空间里两栋楼贴得近也是这个口径）；ax/ay 是城市建筑的底部锚点（pivot/帧尺寸），ONEIRA 建筑为底部中心 (0.5,1) */
 const TOWN_BUILD_ASSETS=[
- {id:'hq',label:'总部大楼',sprite:'hq',w:380,h:273,cats:['品牌总部']},
- {id:'factory',label:'中央工厂',sprite:'factory',w:360,h:268,cats:['中央工厂']},
- {id:'flagship',label:'旗舰门店',sprite:'flagship',w:300,h:232,cats:['品牌门店']},
- {id:'store-1',label:'门店造型 1',sprite:'store1',w:190,h:184,cats:['品牌门店']},
- {id:'store-2',label:'门店造型 2',sprite:'store2',w:190,h:191,cats:['品牌门店']},
- {id:'store-3',label:'门店造型 3',sprite:'store3',w:190,h:186,cats:['品牌门店']},
- {id:'store-4',label:'门店造型 4',sprite:'store4',w:190,h:195,cats:['品牌门店']},
- {id:'store-5',label:'门店造型 5',sprite:'store5',w:200,h:159,cats:['品牌门店']},
- {id:'city-ranch-buff',label:'牧场屋 · 米黄',sprite:'city-ranch-buff',w:300,h:159,cats:['住宅建筑']},
- {id:'city-ranch-white',label:'牧场屋 · 白',sprite:'city-ranch-white',w:300,h:159,cats:['住宅建筑']},
- {id:'city-colonial-white',label:'殖民小屋 · 白',sprite:'city-colonial-white',w:220,h:203,cats:['住宅建筑']},
- {id:'city-colonial-red',label:'殖民小屋 · 红砖',sprite:'city-colonial-red',w:220,h:203,cats:['住宅建筑']},
- {id:'city-craftsman-tan',label:'工匠小屋 · 棕',sprite:'city-craftsman-tan',w:240,h:150,cats:['住宅建筑']},
- {id:'city-shop-brick',label:'街角店 · 砖红',sprite:'city-shop-brick',w:300,h:236,cats:['商业建筑']},
- {id:'city-shop-apt',label:'街角店 · 公寓',sprite:'city-shop-apt',w:300,h:236,cats:['商业建筑','住宅建筑']},
- {id:'city-shop-civic',label:'市政街角店',sprite:'city-shop-civic',w:300,h:236,cats:['公共设施']},
- {id:'city-gas-blue',label:'加油站 · 蓝',sprite:'city-gas-blue',w:280,h:195,cats:['配送中心','商业建筑']}
+ {id:'hq',label:'总部大楼',sprite:'hq',w:340,h:244,cats:['品牌总部'],fw:9,fh:2,ax:.5,ay:1},
+ {id:'factory',label:'中央工厂',sprite:'factory',w:330,h:246,cats:['中央工厂'],fw:8,fh:2,ax:.5,ay:1},
+ {id:'flagship',label:'旗舰门店',sprite:'flagship',w:268,h:207,cats:['品牌门店'],fw:7,fh:2,ax:.5,ay:1},
+ {id:'store-1',label:'门店造型 1',sprite:'store1',w:176,h:170,cats:['品牌门店'],fw:4,fh:2,ax:.5,ay:1},
+ {id:'store-2',label:'门店造型 2',sprite:'store2',w:176,h:177,cats:['品牌门店'],fw:4,fh:2,ax:.5,ay:1},
+ {id:'store-3',label:'门店造型 3',sprite:'store3',w:176,h:172,cats:['品牌门店'],fw:4,fh:2,ax:.5,ay:1},
+ {id:'store-4',label:'门店造型 4',sprite:'store4',w:176,h:180,cats:['品牌门店'],fw:4,fh:2,ax:.5,ay:1},
+ {id:'store-5',label:'门店造型 5',sprite:'store5',w:212,h:168,cats:['品牌门店'],fw:5,fh:2,ax:.5,ay:1},
+ {id:'city-ranch-buff',label:'牧场屋 · 米黄',sprite:'city-ranch-buff',w:384,h:203,cats:['住宅建筑'],fw:10,fh:2,ax:.5,ay:268/508},
+ {id:'city-ranch-white',label:'牧场屋 · 白',sprite:'city-ranch-white',w:384,h:203,cats:['住宅建筑'],fw:10,fh:2,ax:.5,ay:268/508},
+ {id:'city-ranch-red',label:'牧场屋 · 砖红',sprite:'city-ranch-red',w:384,h:203,cats:['住宅建筑'],fw:10,fh:2,ax:.5,ay:268/508},
+ {id:'city-ranch-blue',label:'牧场屋 · 蓝板',sprite:'city-ranch-blue',w:384,h:203,cats:['住宅建筑'],fw:10,fh:2,ax:.5,ay:268/508},
+ {id:'city-ranch-sage',label:'牧场屋 · 灰绿',sprite:'city-ranch-sage',w:384,h:203,cats:['住宅建筑'],fw:10,fh:2,ax:.5,ay:268/508},
+ {id:'city-colonial-white',label:'殖民小屋 · 白',sprite:'city-colonial-white',w:288,h:266,cats:['住宅建筑'],fw:7,fh:2,ax:.5,ay:387/531},
+ {id:'city-colonial-red',label:'殖民小屋 · 红砖',sprite:'city-colonial-red',w:288,h:266,cats:['住宅建筑'],fw:7,fh:2,ax:.5,ay:387/531},
+ {id:'city-colonial-yellow',label:'殖民小屋 · 黄板',sprite:'city-colonial-yellow',w:288,h:266,cats:['住宅建筑'],fw:7,fh:2,ax:.5,ay:387/531},
+ {id:'city-colonial-blue',label:'殖民小屋 · 蓝板',sprite:'city-colonial-blue',w:288,h:266,cats:['住宅建筑'],fw:7,fh:2,ax:.5,ay:387/531},
+ {id:'city-craftsman-tan',label:'工匠小屋 · 棕',sprite:'city-craftsman-tan',w:288,h:181,cats:['住宅建筑'],fw:7,fh:2,ax:.5,ay:217/361},
+ {id:'city-craftsman-olive',label:'工匠小屋 · 橄榄',sprite:'city-craftsman-olive',w:288,h:181,cats:['住宅建筑'],fw:7,fh:2,ax:.5,ay:217/361},
+ {id:'city-craftsman-blue',label:'工匠小屋 · 蓝',sprite:'city-craftsman-blue',w:288,h:181,cats:['住宅建筑'],fw:7,fh:2,ax:.5,ay:217/361},
+ {id:'city-shop-brick',label:'街角店 · 砖红',sprite:'city-shop-brick',w:329,h:259,cats:['商业建筑'],fw:8,fh:2,ax:.5,ay:368/539},
+ {id:'city-shop-buff',label:'街角店 · 米黄',sprite:'city-shop-buff',w:329,h:259,cats:['商业建筑'],fw:8,fh:2,ax:.5,ay:368/539},
+ {id:'city-shop-cream',label:'街角店 · 奶油',sprite:'city-shop-cream',w:329,h:259,cats:['商业建筑'],fw:8,fh:2,ax:.5,ay:368/539},
+ {id:'city-shop-red',label:'街角店 · 红砖',sprite:'city-shop-red',w:329,h:259,cats:['商业建筑'],fw:8,fh:2,ax:.5,ay:368/539},
+ {id:'city-shop-apt',label:'街角店 · 公寓',sprite:'city-shop-apt',w:329,h:259,cats:['商业建筑','住宅建筑'],fw:8,fh:2,ax:.5,ay:368/539},
+ {id:'city-gas-blue',label:'加油站 · 蓝',sprite:'city-gas-blue',w:404,h:281,cats:['配送中心','商业建筑'],fw:10,fh:2,ax:.5,ay:401/625},
+ {id:'city-gas-green',label:'加油站 · 绿',sprite:'city-gas-green',w:404,h:281,cats:['配送中心','商业建筑'],fw:10,fh:2,ax:.5,ay:401/625}
 ];
+/* 街边家具素材（静态街景，不进建筑素材选择器）：帧尺寸、底部锚点、显示缩放（与空间一致） */
+const TOWN_FURNITURE_ASSETS={
+ 'lamp-pack':{sprite:'city-lamp',fw:170,fh:381,px:85,py:339,ds:.3},
+ 'bus-shelter':{sprite:'city-bus-shelter',fw:148,fh:164,px:74,py:127,ds:.85},
+ 'signal-pack':{sprite:'city-signal',fw:260,fh:347,px:130,py:282,ds:.35}
+};
 /* 精灵图加载计数（只计成功加载的，失败的不计，左下角如实显示） */
 let TOWN_SPRITE_TOTAL=0,TOWN_SPRITE_DONE=0;
-function townSpriteCounted(){TOWN_SPRITE_DONE++;const el=document.getElementById('townSpriteCount');if(el)el.textContent='精灵图 '+TOWN_SPRITE_DONE+'/'+TOWN_SPRITE_TOTAL+' 已加载';}
-/* 小门店绘制尺寸（宽×高，按切分后原图宽高比算：s1 177×171、s2 177×178、s3 178×174、s4 174×178、s5 228×181、旗舰 331×256） */
-const TOWN_STORE_DRAW=[{w:190,h:184},{w:190,h:191},{w:190,h:186},{w:190,h:195},{w:200,h:159}];
+function townSpriteCounted(){TOWN_SPRITE_DONE++;const el=document.getElementById('townSpriteCount');if(el)el.textContent='精灵图 '+TOWN_SPRITE_DONE+'/'+TOWN_SPRITE_TOTAL+' 已加载';townPixiSpriteReady();}
+/* 12 项固定费用字段（与 V5.3.22 向导、服务端 PL_FIXED_COST_FIELDS 同一套） */
 const TOWN_SPRITES={};let townSpritesReady=false;
 function townLoadSprites(){
   if(townSpritesReady)return;townSpritesReady=true;
@@ -2291,63 +2381,92 @@ function townLoadSprites(){
     }).catch(()=>{TOWN_SPRITES[key]=null;});
   };
   const load=(key,src)=>{TOWN_SPRITE_TOTAL++;const im=new Image();im.onload=()=>{TOWN_SPRITES[key]=im;townSpriteCounted();};im.onerror=()=>{loadB64(key,src);};im.src=src;};
-  ['hq','factory','flagship','treeCherry','treeGreen','fountain','truck','car'].forEach(k=>load(k,TOWN_SPRITE_FILES[k]));
+  /* V5.3.30 · 地图上没有人物、车辆、小动物，不再加载人物/车辆精灵图 */
+  ['hq','factory','flagship','treeCherry','treeGreen','fountain'].forEach(k=>load(k,TOWN_SPRITE_FILES[k]));
   TOWN_SPRITE_FILES.stores.forEach((src,i)=>load('store'+(i+1),src));
-  Object.entries(TOWN_SPRITE_FILES.people).forEach(([k,src])=>load('person-'+k,src));
   Object.entries(TOWN_SPRITE_FILES.city).forEach(([k,src])=>load(k,src));
-  /* 人物变体（同批切分，供 townDrawPerson 按姓名取不同造型，不新增文件） */
-  ['person-front-2','person-front-3','person-staff','person-staff-2','person-staff-3','person-staff-4','person-staff-5'].forEach(k=>load(k,'assets/sprites/'+k+'.png'));
+  Object.entries(TOWN_NAT_ASSETS).forEach(([k,a])=>load('nat-'+k,a.file));
+  Object.entries(TOWN_TILE_ASSETS).forEach(([k,a])=>load('tile-'+k,a.file));
 }
 /* 12 项固定费用字段（与 V5.3.22 向导、服务端 PL_FIXED_COST_FIELDS 同一套） */
 const TOWN_FIXED_FIELDS=['labor_social','dorm_fee','rent_commission','rent_fixed','marketing_fee','utilities_fee','office_fee','supplies_cost','storage_fee','other_fee','transport_fee','depreciation'];
-const TOWN_TREES=[[120,360,1],[620,300,0],[880,300,1],[1500,360,0],[120,560,0],[640,560,1],[960,560,0],[1500,560,1],[120,800,1],[380,860,0],[1180,860,1],[1520,800,0],[700,380,1],[900,380,0],[60,660,0],[1560,660,1],[560,470,1],[1040,470,0]];
 let town=null;
 function townState(){
   if(!town){
-    let cam={cx:800,cy:560,k:0.45},saved=false;
+    let cam={cx:544,cy:674,k:0.25},saved=false;
     try{const s=JSON.parse(localStorage.getItem('oneira.town.cam')||'null');if(s&&isFinite(s.cx)&&isFinite(s.cy)&&isFinite(s.k)){cam={cx:s.cx,cy:s.cy,k:Math.min(2.2,Math.max(.3,s.k))};saved=true;}}catch(e){}
-    town={loaded:false,loading:false,error:'',stores:[],byStore:{},compare:{},staff:{},hqStaff:[],hours:{},goals:{},pl:{},costs:{},orderToday:{},orderTomorrow:{},sug:{},selectedId:null,selectedKind:null,cam,camSaved:saved,people:[],truckT:0,raf:0,lastTs:0,canvas:null,ctx:null,dpr:1,buf:null,bctx:null,bufOX:0,bufOY:0,dbBuildings:null,dbError:'',editMode:false,editDrag:null,mgmtOpen:false,mgmtFilter:'all',mgmtQuery:'',pickMode:false};
+    town={loaded:false,loading:false,error:'',stores:[],byStore:{},compare:{},staff:{},hqStaff:[],hours:{},goals:{},pl:{},costs:{},orderToday:{},orderTomorrow:{},sug:{},selectedId:null,selectedKind:null,cam,camSaved:saved,raf:0,canvas:null,ctx:null,dpr:1,dbBuildings:null,dbError:'',editMode:false,editDrag:null,mgmtOpen:false,mgmtFilter:'all',mgmtQuery:'',pickMode:false,
+    /* V5.3.30 · 渲染器：'pixi' 主渲染，'canvas' 为 PixiJS 加载失败时的备用；fitK 是当前全景缩放 */
+    renderer:null,fitK:1,pixiApp:null,pixiWorld:null,pixiLayers:null,pixiNodes:{},pixiTex:{},pixiView:{x:0,y:0,k:1},pixiBuilt:false,pixiRebuildTimer:0};
   }
   return town;
 }
-function townShade(hex,f){const n=parseInt(hex.slice(1),16);const r=Math.min(255,Math.round(((n>>16)&255)*f)),g=Math.min(255,Math.round(((n>>8)&255)*f)),b=Math.min(255,Math.round((n&255)*f));return `rgb(${r},${g},${b})`;}
-function townPoly(c,pts){c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);c.closePath();c.fill();}
+/* V5.3.30 · 建筑列表（等距坐标）：数据库优先，库里 gridX/gridY 是半格（gx = gridX/2），
+   锚点是底部中心（ONEIRA 精灵）或素材 pivot（城市建筑）；px/py 是世界坐标锚点；
+   w/h 是显示尺寸；hit 是世界坐标点击区；按 (gx+gy) 深度排序。 */
 function townBuildings(){
   const t=townState();
-  /* V5.3.29 · 数据库优先：town_buildings 表有数据时按库里坐标/素材/分类画；表未就绪或空时回落到
-     原有派生逻辑（总部/工厂写死 + 门店按表顺序排位），小镇不白屏。格子 1 格 = 10 世界像素。 */
+  const imgH=(key,w,fb)=>{const im=TOWN_SPRITES[key];return im&&im.naturalWidth?Math.round(w*im.naturalHeight/im.naturalWidth):fb;};
+  const build=o=>{
+    const asset=TOWN_BUILD_ASSETS.find(a=>a.id===o.assetId);
+    const w=asset?asset.w:o.fw*TOWN_PX_PER_GRID;
+    const h=asset?(TOWN_SPRITES[asset.sprite]?imgH(asset.sprite,w,asset.h):asset.h):160;
+    const ax=asset?asset.ax:.5,ay=asset?asset.ay:1;
+    const p=townIso(o.gx,o.gy);
+    const hit=o.isCity
+      ?{x:p.x-w*ax-6,y:p.y-h*ay-70,w:w+12,h:h*ay+84}
+      :{x:p.x-w/2-8,y:p.y-h-92,w:w+16,h:h+108};
+    return {kind:o.kind,id:o.id,name:o.name,sub:o.sub,gx:o.gx,gy:o.gy,px:p.x,py:p.y,w,h,ax,ay,fw:o.fw,fh:o.fh,sprite:asset?asset.sprite:o.assetId,buildingId:o.buildingId,assetId:o.assetId,category:o.category,businessId:o.businessId,status:o.status,hit,depth:o.gx+o.gy};
+  };
   if(t.dbBuildings&&t.dbBuildings.length){
     const list=[];
     t.dbBuildings.forEach(r=>{
       if(!r.visible||r.status==='hidden')return;
-      const w=r.sizeW*TOWN_GRID,h=r.sizeH*TOWN_GRID,x=r.gridX*TOWN_GRID,y=r.gridY*TOWN_GRID;
+      const gx=r.gridX/TOWN_GRID,gy=r.gridY/TOWN_GRID;
       const asset=TOWN_BUILD_ASSETS.find(a=>a.id===r.assetId);
-      const sprite=asset?asset.sprite:r.assetId;
+      const isCity=asset?asset.id.indexOf('city-')===0:String(r.assetId).indexOf('city-')===0;
       let kind='deco',id=r.buildingId,name=r.displayName||r.name,sub=r.category;
       if(r.category==='品牌门店'&&r.businessId!=null){kind='store';id=r.businessId;const s=t.stores.find(x=>Number(x.id)===Number(r.businessId));if(s){name=s.name;sub=s.city||'';}}
       else if(r.category==='品牌门店'){kind='store';id=r.buildingId;sub='筹备中 · 未关联业务';}
       else if(r.buildingId==='b-hq'){kind='hq';id='hq';sub='数据 · 决策 · 管理';}
       else if(r.buildingId==='b-factory'){kind='factory';id='factory';sub='报货 · 生产 · 供应';}
-      const si2=t.stores.findIndex(x=>Number(x.id)===Number(r.businessId));
-      list.push({kind,id,name,sub,x,y,w,h,sprite,pal:si2>=0?TOWN_ROOFS[si2%TOWN_ROOFS.length]:TOWN_ROOFS[0],buildingId:r.buildingId,assetId:r.assetId,category:r.category,businessId:r.businessId,status:r.status,hit:{x:x-10,y:y-h-25,w:w+20,h:h+35}});
+      list.push(build({kind,id,name,sub,gx,gy,assetId:r.assetId,buildingId:r.buildingId,category:r.category,businessId:r.businessId,status:r.status,fw:r.sizeW,fh:r.sizeH,isCity}));
     });
-    return list.sort((a,b)=>a.y-b.y);
+    return list.sort((a,b)=>a.depth-b.depth);
   }
   const list=[
-    {kind:'hq',id:'hq',name:'总部大楼',sub:'数据 · 决策 · 管理',x:180,y:330,w:380,h:273,sprite:'hq'},
-    {kind:'factory',id:'factory',name:'中央工厂',sub:'报货 · 生产 · 供应',x:1020,y:320,w:360,h:268,sprite:'factory'}
+    build({kind:'hq',id:'hq',name:'总部大楼',sub:'数据 · 决策 · 管理',gx:3.4,gy:3.2,assetId:'hq',buildingId:'b-hq',category:'品牌总部',businessId:null,status:'active',fw:11,fh:2,isCity:false}),
+    build({kind:'factory',id:'factory',name:'中央工厂',sub:'报货 · 生产 · 供应',gx:13.6,gy:3.0,assetId:'factory',buildingId:'b-factory',category:'中央工厂',businessId:null,status:'active',fw:10,fh:2,isCity:false})
   ];
-  /* 门店→精灵分配：旗舰给奥莱店，其余按门店表顺序取 store-1…5 循环（见 TOWN_SPRITES 注释） */
+  /* 门店→精灵分配：旗舰给奥莱店，其余按门店表顺序取 store-1…5 循环（见 TOWN_SPRITES 注释）；
+     槽位与空间一致：旗舰 (15.2,8.4)，其余按小序号取 [(2.6,15.6),(6.0,20.2),(11.6,20.0),(15.2,15.4),(2.4,8.6)] */
   const flagIdx=t.stores.findIndex(s=>String(s.name||'').includes('奥莱'));
+  const SLOTS=[[2.6,15.6],[6.0,20.2],[11.6,20.0],[15.2,15.4],[2.4,8.6]];
+  const SLOT_FW=[6,6,6,6,7];
   t.stores.forEach((s,i)=>{
-    const sl=TOWN_SLOTS[i%TOWN_SLOTS.length],pal=TOWN_ROOFS[i%TOWN_ROOFS.length];
     const isFlag=i===flagIdx;
     const smallIdx=flagIdx<0?i:(i<flagIdx?i:i-1);
-    const draw=isFlag?{w:300,h:232}:TOWN_STORE_DRAW[((smallIdx%5)+5)%5];
-    list.push({kind:'store',id:s.id,name:s.name,sub:s.city||'',x:sl.x,y:sl.y,w:draw.w,h:draw.h,pal,sprite:isFlag?'flagship':'store'+((((smallIdx%5)+5)%5)+1),hit:{x:sl.x-10,y:sl.y-draw.h-25,w:draw.w+20,h:draw.h+35}});
+    const si=(((smallIdx%5)+5)%5);
+    const sl=isFlag?[15.2,8.4]:SLOTS[si];
+    list.push(build({kind:'store',id:s.id,name:s.name,sub:s.city||'',gx:sl[0],gy:sl[1],assetId:isFlag?'flagship':'store-'+(si+1),buildingId:'b-store-'+s.id,category:'品牌门店',businessId:s.id,status:'active',fw:isFlag?8:SLOT_FW[si],fh:2,isCity:false}));
   });
-  list.forEach(b=>{if(!b.hit)b.hit={x:b.x,y:b.y-b.h-30,w:b.w,h:b.h+40};});
-  return list.sort((a,b)=>a.y-b.y);
+  return list.sort((a,b)=>a.depth-b.depth);
+}
+/* 标签文案（DOM 标签与 Pixi 气泡共用）：门店看今日日报状态，装饰建筑只写分类 */
+function townBuildingLabel(b){
+  const t=townState();
+  let sub=b.sub||'',dot='#9aa3b2';
+  if(b.kind==='store'&&!Number.isFinite(Number(b.id))){sub='筹备中 · 未关联业务';dot='#c9a227';}
+  else if(b.kind==='store'){
+    const r=t.byStore[b.id],cmp=t.compare[b.id];
+    const hasToday=r&&r.reportDays>0,hasMonth=cmp&&cmp.reportDays>0;
+    if(!t.loaded){sub='加载中…';}
+    else if(hasToday){sub='今日实收 '+money(r.received);dot='#22a06b';}
+    else if(hasMonth){sub='今日未交日报';dot='#c9a227';}
+    else{sub='筹备中 · 未录入';dot='#c9a227';}
+  }
+  else if(b.kind==='deco'){sub=b.sub||b.category||'装饰';dot='#8a7fb8';}
+  return {title:b.name,sub,dot};
 }
 function townEntryHtml(){
   if(!state.user||state.user.role!=='admin')return '';
@@ -2366,28 +2485,55 @@ window.townGoStore=(x,id)=>{
 window.townCloseSheet=()=>{
   const t=townState();t.selectedKind=null;t.selectedId=null;
   const w=document.getElementById('townSheetWrap');if(w)w.innerHTML='';
-  const p=document.getElementById('townPersonWrap');if(p)p.innerHTML='';
-  townLayoutTags();
+  townLayoutTags();townPixiUpdateRings();
 };
 window.townSelect=(kind,id)=>{
   const t=townState();t.selectedKind=kind;t.selectedId=id;
   if(t.editMode){townOpenEdit(kind,id);return;}
-  townLayoutTags();renderTownSheet();
+  townLayoutTags();townPixiUpdateRings();renderTownSheet();
   if(kind==='store'&&Number.isFinite(Number(id)))loadTownStoreDetail(id);
 };
+/* V5.3.30 · 全景缩放（与空间一致）：fitK = 舞台刚好装下整个城市时的缩放；缩放范围 [fitK×0.85, fitK×3.4] */
+function townStageSize(){const st=document.getElementById('townStage');if(st&&st.clientWidth)return {w:st.clientWidth,h:st.clientHeight};const cv=townState().canvas;return {w:cv?cv.clientWidth:800,h:cv?cv.clientHeight:500};}
+function townFitK(){const bd=townWorldBounds(),s=townStageSize();return Math.min(s.w/(bd.maxX-bd.minX),s.h/(bd.maxY-bd.minY))*0.995;}
+function townZoomRange(){const t=townState(),f=t.fitK||0.25;return {min:Math.max(.08,f*.85),max:f*3.4};}
 window.townZoom=f=>{
-  const t=townState();t.cam.k=Math.min(2.2,Math.max(.3,t.cam.k*f));townClampCam();townLayoutTags();townDraw(performance.now());townSaveCam();
+  const t=townState();
+  if(t.renderer==='pixi'){const s=townStageSize();townPixiZoomAt(s.w/2,s.h/2,t.pixiView.k*f);return;}
+  const r=townZoomRange();t.cam.k=Math.min(r.max,Math.max(r.min,t.cam.k*f));townClampCam();townLayoutTags();townDraw(performance.now());townSaveCam();
 };
 window.townRecenter=()=>{
-  const t=townState();const cv=t.canvas;const bd=townWorldBounds();
-  let k=cv?Math.min(1,Math.max(.35,cv.clientWidth/950)):.45,cx=800,cy=560;
-  if(bd.maxX-bd.minX>1600||bd.maxY-bd.minY>1000){cx=(bd.minX+bd.maxX)/2;cy=(bd.minY+bd.maxY)/2;if(cv)k=Math.max(.25,Math.min(k,cv.clientWidth/((bd.maxX-bd.minX)+120),cv.clientHeight/((bd.maxY-bd.minY)+120)));}
-  t.cam={cx,cy,k};townLayoutTags();townDraw(performance.now());townSaveCam();
+  const t=townState();const bd=townWorldBounds(),s=townStageSize();
+  const k=townFitK();t.fitK=k;
+  if(t.renderer==='pixi'){
+    t.pixiView.k=k;
+    t.pixiView.x=(s.w-(bd.maxX-bd.minX)*k)/2-bd.minX*k;
+    t.pixiView.y=(s.h-(bd.maxY-bd.minY)*k)/2-bd.minY*k;
+    townPixiApplyView();townPixiRender();return;
+  }
+  t.cam={cx:(bd.minX+bd.maxX)/2,cy:(bd.minY+bd.maxY)/2,k};townLayoutTags();townDraw(performance.now());townSaveCam();
 };
 function townClampCam(){const t=townState();const bd=townWorldBounds();t.cam.cx=Math.min(bd.maxX+200,Math.max(bd.minX-200,t.cam.cx));t.cam.cy=Math.min(bd.maxY+200,Math.max(bd.minY-200,t.cam.cy));}
-function townSaveCam(){try{localStorage.setItem('oneira.town.cam',JSON.stringify(townState().cam));}catch(e){}}
+function townSaveCam(){if(townState().renderer==='pixi')return;try{localStorage.setItem('oneira.town.cam',JSON.stringify(townState().cam));}catch(e){}}
 function townToScreen(wx,wy){const t=townState();const cv=t.canvas;const w=cv?cv.clientWidth:0,h=cv?cv.clientHeight:0;return {x:(wx-t.cam.cx)*t.cam.k+w/2,y:(wy-t.cam.cy)*t.cam.k+h/2};}
 function townToWorld(px,py){const t=townState();const cv=t.canvas;const w=cv?cv.clientWidth:0,h=cv?cv.clientHeight:0;return {x:(px-w/2)/t.cam.k+t.cam.cx,y:(py-h/2)/t.cam.k+t.cam.cy};}
+/* ---- V5.3.30 · PixiJS 相机（与空间 CameraController 同一套 view{x,y,k}） ---- */
+function townPixiToScreen(wx,wy){const t=townState();return {x:wx*t.pixiView.k+t.pixiView.x,y:wy*t.pixiView.k+t.pixiView.y};}
+function townPixiToWorld(px,py){const t=townState();return {x:(px-t.pixiView.x)/t.pixiView.k,y:(py-t.pixiView.y)/t.pixiView.k};}
+function townPixiClampView(){
+  const t=townState(),s=townStageSize(),bd=townWorldBounds(),k=t.pixiView.k;
+  const minTx=s.w-bd.maxX*k-150,maxTx=-bd.minX*k+150,minTy=s.h-bd.maxY*k-120,maxTy=-bd.minY*k+120;
+  t.pixiView.x=minTx>maxTx?(minTx+maxTx)/2:Math.min(maxTx,Math.max(minTx,t.pixiView.x));
+  t.pixiView.y=minTy>maxTy?(minTy+maxTy)/2:Math.min(maxTy,Math.max(minTy,t.pixiView.y));
+}
+function townPixiZoomAt(px,py,nk){
+  const t=townState(),r=townZoomRange();
+  nk=Math.min(r.max,Math.max(r.min,nk));
+  t.pixiView.x=px-(px-t.pixiView.x)*(nk/t.pixiView.k);t.pixiView.y=py-(py-t.pixiView.y)*(nk/t.pixiView.k);t.pixiView.k=nk;
+  townPixiClampView();townPixiApplyView();townPixiRender();
+}
+function townPixiApplyView(){const t=townState();if(t.pixiWorld){t.pixiWorld.position.set(t.pixiView.x,t.pixiView.y);t.pixiWorld.scale.set(t.pixiView.k);}}
+function townPixiRender(){const t=townState();if(t.pixiApp)try{t.pixiApp.render();}catch(e){}}
 /* ---- 只读取数：全部走现有接口，无一处写入 ---- */
 async function loadTownData(){
   const t=townState();if(t.loading||t.loaded)return;t.loading=true;t.error='';
@@ -2413,7 +2559,7 @@ async function loadTownData(){
     (Array.isArray(goals)?goals:[]).forEach(g=>{t.goals[g.store_id]=Number(g.goal_value||0);});
     const hrs=await Promise.all(t.stores.map(s=>api(`/work-hours?storeId=${s.id}&date=${todayD}`).catch(()=>[])));
     hrs.forEach((rows,i)=>{t.hours[t.stores[i].id]=(rows||[]).filter(r=>Number(r.hours||0)>0);});
-    t.loaded=true;t.loading=false;buildTownPeople();
+    t.loaded=true;t.loading=false;
     if(state.tab==='town'&&document.getElementById('content'))townPage(document.getElementById('content'));
   }catch(e){t.loading=false;t.error=e.message||'加载失败';if(state.tab==='town'&&document.getElementById('content'))townPage(document.getElementById('content'));}
 }
@@ -2433,199 +2579,433 @@ async function loadTownStoreDetail(id){
     if(t.selectedId===id&&t.selectedKind==='store')renderTownSheet();
   }catch(e){/* 明细缺失时面板按“未录入”显示，不弹错打断浏览 */}
 }
-function buildTownPeople(){
-  const t=townState();const people=[];
-  const palette=['#e2607a','#3f8f7a','#d99a2b','#5b7bd5','#c65d8a','#8a5cf6'];
-  const bs=townBuildings();
-  t.stores.forEach((s,i)=>{
-    const b=bs.find(x=>x.kind==='store'&&x.id===s.id);if(!b)return;
-    const staff=(t.staff[s.id]||[]).slice(0,2);
-    staff.forEach((st,j)=>{people.push({kind:'staff',name:st.name,group:st.group,storeId:s.id,storeName:s.name,staffId:st.id,x:b.x+45+j*70,y:b.y+26,tx:b.x+45+j*70,ty:b.y+26,area:{x0:b.x+12,x1:b.x+b.w-12,y0:b.y+8,y1:b.y+44},speed:22+Math.random()*10,pause:0,phase:Math.random()*6});});
-    for(let c=0;c<2;c++)people.push({kind:'customer',name:'顾客',group:'customer',storeId:s.id,storeName:s.name,x:b.x+30+c*90,y:b.y+30,tx:b.x+30+c*90,ty:b.y+30,area:{x0:b.x+12,x1:b.x+b.w-12,y0:b.y+8,y1:b.y+44},speed:15+Math.random()*10,pause:0,phase:Math.random()*6,color:palette[(i*2+c)%palette.length]});
+/* ---- V5.3.30 · 斑马线与停车位（Pixi 主渲染与 Canvas 备用共用同一组坐标） ---- */
+function townZebraPolys(){
+  const quads=[];
+  const zh=(cx,gy0)=>{gy0=gy0===undefined?11.15:gy0;for(let i=0;i<5;i++)quads.push([townIso(cx+i*0.16,gy0),townIso(cx+i*0.16+0.09,gy0),townIso(cx+i*0.16+0.09,gy0+1.7),townIso(cx+i*0.16,gy0+1.7)]);};
+  const zv=(cy,gx0)=>{gx0=gx0===undefined?8.15:gx0;for(let i=0;i<5;i++)quads.push([townIso(gx0,cy+i*0.16),townIso(gx0+1.7,cy+i*0.16),townIso(gx0+1.7,cy+i*0.16+0.09),townIso(gx0,cy+i*0.16+0.09)]);};
+  zh(7.0);zh(10.3);zv(10.0);zv(13.3);
+  zh(-4.9);zh(20.1);zv(7.08);zv(32.1,20.15);zh(7.05,33.15);zh(10.35,33.15);zh(-4.9,33.15);zh(20.1,33.15);
+  return quads;
+}
+function townParkingSegs(){
+  const segs=[];
+  for(let px2=1;px2<29;px2+=2){
+    segs.push([townIso(px2,25.55),townIso(px2,25.95)]);
+    segs.push([townIso(px2,32.55),townIso(px2,32.95)]);
+  }
+  return segs;
+}
+
+/* ---- V5.3.30 · PixiJS 主渲染（与空间 GameScene 同一套：分层 + 等距 + 标签气泡挂建筑容器内） ---- */
+/* 精灵图陆续加载完成时刷新 Pixi 场景（防抖；只在 Pixi 模式下） */
+function townPixiSpriteReady(){
+  const t=townState();if(t.renderer!=='pixi'||!t.pixiBuilt)return;
+  clearTimeout(t.pixiRebuildTimer);t.pixiRebuildTimer=setTimeout(()=>{if(townState().renderer==='pixi')townPixiRebuild();},120);
+}
+function townPixiTexture(key){
+  const t=townState();if(t.pixiTex[key])return t.pixiTex[key];
+  const img=TOWN_SPRITES[key];if(!img||!img.naturalWidth)return null;
+  try{const tx=PIXI.Texture.from(img);t.pixiTex[key]=tx;return tx;}catch(e){return null;}
+}
+/* 标签气泡：建筑容器的子节点，永远准确悬浮在该建筑上方（与空间 makeLabel 同款） */
+function townPixiLabel(title,sub,dotColor){
+  const c=new PIXI.Container();
+  const titleStyle=new PIXI.TextStyle({fontFamily:'"Noto Sans SC", sans-serif',fontSize:31,fontWeight:'900',fill:0x68278a});
+  const subStyle=new PIXI.TextStyle({fontFamily:'"Noto Sans SC", sans-serif',fontSize:20,fontWeight:'700',fill:0x7a6488});
+  const t1=new PIXI.Text(title,titleStyle),t2=new PIXI.Text(sub,subStyle);
+  const w=Math.max(t1.width,t2.width)+58,h=76;
+  const bg=new PIXI.Graphics();
+  bg.beginFill(0xffffff,0.94);bg.lineStyle(2.5,0x8b3fae,0.55);bg.drawRoundedRect(-w/2,-h,w,h,14);bg.endFill();
+  bg.beginFill(0xffffff,0.94);bg.moveTo(-8,-1);bg.lineTo(8,-1);bg.lineTo(0,10);bg.closePath();bg.endFill();
+  const dot=new PIXI.Graphics();dot.beginFill(dotColor);dot.drawCircle(-w/2+22,-h+25,7.5);dot.endFill();
+  t1.position.set(-w/2+38,-h+7);t2.position.set(-w/2+38,-h+44);
+  c.addChild(bg,dot,t1,t2);
+  return c;
+}
+function townPixiNatSprite(key){
+  const a=TOWN_NAT_ASSETS[key];if(!a)return null;
+  const tx=townPixiTexture('nat-'+key);if(!tx)return null;
+  const sp=new PIXI.Sprite(tx);
+  sp.anchor.set(a.px/a.fw,a.py/a.fh);
+  sp.width=a.w;sp.height=a.w*tx.height/tx.width;
+  return sp;
+}
+function townPixiInit(){
+  const t=townState();
+  if(typeof window.PIXI==='undefined')return false;
+  try{
+    if(t.pixiApp){
+      /* 小镇页重渲染会重建 #townStage，把已有的 Pixi 画布重新挂回新舞台，不新建应用 */
+      const stage=document.getElementById('townStage'),cv=document.getElementById('townCanvas');
+      if(stage&&t.pixiApp.view.parentNode!==stage)stage.insertBefore(t.pixiApp.view,cv);
+      if(cv)cv.style.display='none';
+      const tags=document.getElementById('townTags');if(tags)tags.style.display='none';
+      t.renderer='pixi';
+      townPixiRebuild();
+      return true;
+    }
+    PIXI.settings.SCALE_MODE=PIXI.SCALE_MODES.NEAREST;
+    const app=new PIXI.Application({antialias:true,backgroundAlpha:0,resolution:Math.min(window.devicePixelRatio||1,2),autoDensity:true});
+    app.ticker.stop();
+    const stage=document.getElementById('townStage'),cv=document.getElementById('townCanvas');
+    if(!stage)return false;
+    app.view.className='townCanvas';app.view.id='townPixiCanvas';
+    stage.insertBefore(app.view,cv);
+    if(cv)cv.style.display='none';
+    const tags=document.getElementById('townTags');if(tags)tags.style.display='none';
+    t.pixiApp=app;
+    const worldC=new PIXI.Container();worldC.sortableChildren=true;app.stage.addChild(worldC);
+    t.pixiWorld=worldC;
+    t.pixiLayers={};
+    ['ground','deco','building'].forEach(n=>{const c=new PIXI.Container();c.sortableChildren=true;t.pixiLayers[n]=c;worldC.addChild(c);});
+    t.renderer='pixi';
+    townPixiBindPointer(app.view);
+    townPixiRebuild();
+    return true;
+  }catch(e){t.renderer='canvas';return false;}
+}
+function townPixiRebuild(){
+  const t=townState();if(!t.pixiApp||!t.pixiLayers)return;
+  const s=townStageSize();t.pixiApp.renderer.resize(s.w,s.h);
+  Object.values(t.pixiLayers).forEach(c=>{c.removeChildren();});
+  t.pixiNodes={};
+  const L=t.pixiLayers;
+  /* 地面/道路：逐格等距菱形（与空间同款配色） */
+  const g=new PIXI.Graphics();
+  for(let gx=TOWN_GX0;gx<TOWN_GX0+TOWN_COLS;gx++)for(let gy=0;gy<TOWN_ROWS;gy++){
+    const p0=townIso(gx,gy),p1=townIso(gx+1,gy),p2=townIso(gx+1,gy+1),p3=townIso(gx,gy+1);
+    const road=townIsRoad(gx,gy),plaza=townIsPlaza(gx,gy);
+    const nearRoad=!road&&(townIsRoad(gx,gy-1)||townIsRoad(gx,gy+1)||townIsRoad(gx-1,gy)||townIsRoad(gx+1,gy));
+    const color=road?0x8d7fa8:plaza?0xf3ddae:nearRoad?0xe9dcc0:((gx+gy)%2===0?0xa9d97e:0x9ed171);
+    g.beginFill(color);g.moveTo(p0.x,p0.y);g.lineTo(p1.x,p1.y);g.lineTo(p2.x,p2.y);g.lineTo(p3.x,p3.y);g.closePath();g.endFill();
+    if(road){
+      const horiz=(gy>=11&&gy<13)||(gy>=26&&gy<28)||(gy>=7&&gy<9)||(gy>=33&&gy<35);
+      g.lineStyle(2,0xffffff,0.4);
+      const ce=horiz?townIso(gx+0.9,gy+0.5):townIso(gx+0.5,gy+0.9),cs=horiz?townIso(gx+0.1,gy+0.5):townIso(gx+0.5,gy+0.1);
+      g.moveTo(cs.x,cs.y);g.lineTo(ce.x,ce.y);g.lineStyle(0);
+    }
+  }
+  townZebraPolys().forEach(q=>{
+    g.beginFill(0xffffff,0.85);
+    g.moveTo(q[0].x,q[0].y);g.lineTo(q[1].x,q[1].y);g.lineTo(q[2].x,q[2].y);g.lineTo(q[3].x,q[3].y);g.closePath();g.endFill();
   });
-  for(let c=0;c<3;c++)people.push({kind:'customer',name:'顾客',group:'customer',storeId:null,storeName:'中央广场',x:720+c*55,y:472,tx:720+c*55,ty:472,area:{x0:690,x1:910,y0:442,y1:500},speed:13+Math.random()*8,pause:0,phase:Math.random()*6,color:palette[c%palette.length]});
-  t.people=people;
-}
-/* ---- 像素绘制：低分辨率缓冲画布（800×500 = 世界 1600×1000 的一半）---- */
-function townDrawTree(b,x,y,pink){
-  const img=TOWN_SPRITES[pink?'treeCherry':'treeGreen'];
-  if(img&&img.naturalWidth){const w=pink?60:48,h=w*img.naturalHeight/img.naturalWidth;b.drawImage(img,x-w/2,y+4-h,w,h);return;}
-  b.fillStyle='#8a5a3b';b.fillRect(x-3,y-12,6,14);
-  const cols=pink?['#f7a8c4','#f78fb8','#f9c1d8']:['#5da24a','#6fb457','#4c8f3e'];
-  b.fillStyle=cols[0];b.fillRect(x-14,y-30,28,16);
-  b.fillStyle=cols[1];b.fillRect(x-10,y-36,20,10);
-  b.fillStyle=cols[2];b.fillRect(x-6,y-28,7,7);b.fillRect(x+6,y-24,5,5);
-}
-function townDrawStore(b,bl){
-  const img=TOWN_SPRITES[bl.sprite];
-  if(img&&img.naturalWidth){b.drawImage(img,bl.x+bl.w/2-bl.w/2,bl.y+8-bl.h,bl.w,bl.h);return;}
-  const pal=bl.pal,x=bl.x,y=bl.y,w=bl.w,h=bl.h,d=30;
-  b.fillStyle=townShade(pal.wall,.8);townPoly(b,[[x+w,y-h],[x+w+d,y-h-d*.5],[x+w+d,y-d*.5],[x+w,y]]);
-  b.fillStyle=pal.wall;b.fillRect(x,y-h,w,h);
-  b.fillStyle=pal.roof;townPoly(b,[[x,y-h],[x+d,y-h-d*.5],[x+w+d,y-h-d*.5],[x+w,y-h]]);
-  if(pal.shape==='gable'){b.fillStyle=townShade(pal.roof,.85);townPoly(b,[[x,y-h],[x+w/2,y-h-26],[x+w,y-h]]);b.fillStyle=townShade(pal.roof,1.15);b.fillRect(x+w/2-3,y-h-26,6,8);}
-  else if(pal.shape==='dome'){b.fillStyle=pal.roof;b.beginPath();b.ellipse(x+w/2,y-h,w/2,20,0,Math.PI,0);b.fill();b.fillStyle=townShade(pal.roof,1.2);b.fillRect(x+w/2-2,y-h-24,4,6);}
-  else{b.fillStyle=townShade(pal.roof,.9);b.fillRect(x,y-h-8,w,8);}
-  b.fillStyle='#68278a';b.fillRect(x+8,y-h+12,w-16,20);
-  b.fillStyle='#ffe9a8';b.fillRect(x+18,y-h+19,6,6);b.fillRect(x+30,y-h+19,6,6);b.fillRect(x+42,y-h+19,6,6);
-  for(let r=0;r<2;r++)for(let c2=0;c2<3;c2++){const wx=x+16+c2*58,wy=y-h+44+r*30;b.fillStyle='#cfe8ff';b.fillRect(wx,wy,34,20);b.fillStyle='#ffffff';b.fillRect(wx,wy,34,4);b.fillStyle='#7fb7e8';b.fillRect(wx+15,wy,4,20);}
-  b.fillStyle='#7a5a3b';b.fillRect(x+w/2-15,y-36,30,36);
-  b.fillStyle='#ffd97a';b.fillRect(x+w/2+8,y-22,4,4);
-  for(let i=0;i<5;i++){b.fillStyle=i%2? '#ffffff':pal.awn;b.fillRect(x+w/2-24+i*10,y-46,10,10);}
-  b.fillStyle='#6fb457';b.fillRect(x+14,y-14,26,6);b.fillStyle='#f78fb8';b.fillRect(x+18,y-18,5,5);b.fillRect(x+28,y-18,5,5);
-  b.fillStyle='#6fb457';b.fillRect(x+w-40,y-14,26,6);b.fillStyle='#f7a8c4';b.fillRect(x+w-36,y-18,5,5);
-}
-function townDrawHQ(b,bl,frame){
-  const img=TOWN_SPRITES.hq;
-  if(img&&img.naturalWidth){b.drawImage(img,bl.x+bl.w/2-bl.w/2,bl.y+8-bl.h,bl.w,bl.h);return;}
-  const x=bl.x,y=bl.y;
-  const tier=(tx,ty,tw,th)=>{
-    b.fillStyle=townShade('#efe9fb',.8);townPoly(b,[[tx+tw,ty-th],[tx+tw+28,ty-th-14],[tx+tw+28,ty-14],[tx+tw,ty]]);
-    b.fillStyle='#f4f0ff';b.fillRect(tx,ty-th,tw,th);
-    b.fillStyle='#d9c8ff';townPoly(b,[[tx,ty-th],[tx+28,ty-th-14],[tx+tw+28,ty-th-14],[tx+tw,ty-th]]);
-    const cols=['#b9a7f5','#8fd0f5','#e6dcff'];
-    for(let r=0;r<Math.floor(th/26);r++)for(let c2=0;c2<Math.floor(tw/34);c2++){b.fillStyle=cols[(r+c2)%3];b.fillRect(tx+10+c2*34,ty-th+10+r*26,22,15);b.fillStyle='rgba(255,255,255,.7)';b.fillRect(tx+10+c2*34,ty-th+10+r*26,22,3);}
+  g.lineStyle(2.5,0xffffff,0.75);
+  townParkingSegs().forEach(sg=>{g.moveTo(sg[0].x,sg[0].y);g.lineTo(sg[1].x,sg[1].y);});
+  g.lineStyle(0);
+  L.ground.addChild(g);
+  /* 真实地砖（地砖包）：按 2×2 块铺草地/石材/泥土菱形，盖住纯色草地 */
+  const tileTexCache={};
+  const tileTex=key=>{
+    if(tileTexCache[key])return tileTexCache[key];
+    const img=TOWN_SPRITES['tile-'+key];if(!img||!img.naturalWidth)return null;
+    const bt=PIXI.Texture.from(img).baseTexture;
+    const tx=new PIXI.Texture(bt,new PIXI.Rectangle(2,130,129,65));
+    tileTexCache[key]=tx;return tx;
   };
-  tier(x,y,380,92);tier(x+40,y-92,300,78);tier(x+80,y-170,220,62);
-  b.fillStyle='#68278a';b.fillRect(x+52,y-160,276,26);
-  b.fillStyle='#ffe9a8';b.fillRect(x+62,y-153,10,10);b.fillRect(x+78,y-153,10,10);b.fillStyle='#fff';b.fillRect(x+96,y-153,60,10);
-  b.fillStyle='#6fb457';b.fillRect(x+90,y-228,200,8);b.fillStyle='#f78fb8';b.fillRect(x+120,y-234,7,7);b.fillRect(x+200,y-234,7,7);b.fillRect(x+250,y-234,7,7);
-  b.fillStyle='#4c2f9e';b.fillRect(x+186,y-252,4,22);b.fillStyle=frame?'#ffd97a':'#f2c14e';b.fillRect(x+183,y-258,10,8);
-  b.fillStyle='#7a5a3b';b.fillRect(x+170,y-38,40,38);b.fillStyle='#cfe8ff';b.fillRect(x+178,y-32,24,20);
+  for(let bx=TOWN_GX0;bx<TOWN_GX0+TOWN_COLS;bx+=2)for(let by=0;by<TOWN_ROWS;by+=2){
+    const bt2=townGroundBlockType(bx,by);if(!bt2)continue;
+    const tx2=tileTex(bt2);if(!tx2)continue;
+    const tsp=new PIXI.Sprite(tx2);
+    tsp.width=128;tsp.height=64;tsp.anchor.set(0.5,0);
+    const tp0=townIso(bx,by);tsp.position.set(tp0.x,tp0.y);tsp.zIndex=1;
+    L.ground.addChild(tsp);
+  }
+  /* 喷泉（中央广场） */
+  const fPos=townIso(6.4,6.6);
+  const fImg=TOWN_SPRITES.fountain;
+  if(fImg&&fImg.naturalWidth){
+    const fs=new PIXI.Sprite(townPixiTexture('fountain'));fs.anchor.set(0.5,1);fs.width=128;fs.height=128*fImg.naturalHeight/fImg.naturalWidth;fs.position.set(fPos.x,fPos.y+14);fs.zIndex=(6.4+6.6)*10+2;L.deco.addChild(fs);
+  }else{
+    const fg=new PIXI.Graphics();fg.beginFill(0xa8cdf0);fg.drawEllipse(fPos.x,fPos.y,40,18);fg.endFill();fg.zIndex=(6.4+6.6)*10+2;L.deco.addChild(fg);
+  }
+  /* 树木：春日花园包真实树图（樱花/苹果树/白桦轮换）；加载失败才回落原有树精灵 */
+  TOWN_TREE_SPOTS.forEach((tp,ti)=>{
+    const pos=townIso(tp[0],tp[1]),key=tp[2]?'cherry':(ti%2?'apple':'birch');
+    let sp=townPixiNatSprite(key);
+    if(!sp){const im=TOWN_SPRITES[tp[2]?'treeCherry':'treeGreen'];if(im&&im.naturalWidth){sp=new PIXI.Sprite(townPixiTexture(tp[2]?'treeCherry':'treeGreen'));sp.anchor.set(0.5,1);sp.width=tp[2]?80:58;sp.height=sp.width*im.naturalHeight/im.naturalWidth;}}
+    if(sp){sp.position.set(pos.x,pos.y+6);sp.zIndex=(tp[0]+tp[1])*10+2;L.deco.addChild(sp);}
+  });
+  /* 花坛：轮换花园包花草图，不再程序画 */
+  TOWN_FLOWER_SPOTS.forEach((f,fi)=>{
+    const sp=townPixiNatSprite(TOWN_FLOWER_KEYS[fi%TOWN_FLOWER_KEYS.length]);if(!sp)return;
+    const p=townIso(f[0],f[1]);sp.position.set(p.x,p.y+4);sp.zIndex=(f[0]+f[1])*10+2;L.deco.addChild(sp);
+  });
+  /* 公园/广场/城南绿带的花园与露营道具（真实素材，逐件锚点对齐） */
+  TOWN_NAT_SPOTS.forEach(s=>{
+    const sp=townPixiNatSprite(s[0]);if(!sp)return;
+    const p=townIso(s[1],s[2]);sp.position.set(p.x,p.y+4);sp.zIndex=(s[1]+s[2])*10+2;L.deco.addChild(sp);
+  });
+  /* 花园围栏（地砖包，围住西边公园） */
+  TOWN_FENCE_SPOTS.forEach(s=>{
+    const tx=townPixiTexture('tile-fence-'+s[0]);if(!tx)return;
+    const sp=new PIXI.Sprite(tx);sp.width=66;sp.height=98;
+    const v=townIso(s[1],s[2]);sp.position.set(v.x-33,v.y-65);sp.zIndex=(s[1]+s[2])*10+1;
+    L.deco.addChild(sp);
+  });
+  /* 街边家具：路灯 / 公交站 / 信号灯（Mythryl 包真实素材） */
+  TOWN_FURNITURE_SPOTS.forEach(f=>{
+    const a=TOWN_FURNITURE_ASSETS[f[0]];if(!a)return;
+    const tx=townPixiTexture(a.sprite);if(!tx)return;
+    const sp=new PIXI.Sprite(tx);
+    sp.anchor.set(a.px/a.fw,a.py/a.fh);sp.width=a.fw*a.ds;sp.height=a.fh*a.ds;
+    const pos=townIso(f[1],f[2]);sp.position.set(pos.x,pos.y);sp.zIndex=(f[1]+f[2])*10+3;
+    L.deco.addChild(sp);
+  });
+  /* 建筑：真实建筑与装饰建筑都是独立对象 */
+  townBuildings().forEach(b=>townPixiBuildBuilding(b));
+  t.pixiBuilt=true;
+  townPixiUpdateRings();
+  townPixiApplyView();
+  townPixiRender();
 }
-function townDrawFactory(b,bl,frame){
-  const img=TOWN_SPRITES.factory;
-  if(img&&img.naturalWidth){b.drawImage(img,bl.x+bl.w/2-bl.w/2,bl.y+8-bl.h,bl.w,bl.h);return;}
-  const x=bl.x,y=bl.y,w=bl.w,h=110;
-  b.fillStyle=townShade('#f3e9d8',.8);townPoly(b,[[x+w,y-h],[x+w+28,y-h-14],[x+w+28,y-14],[x+w,y]]);
-  b.fillStyle='#f3e9d8';b.fillRect(x,y-h,w,h);
-  b.fillStyle='#d99a2b';townPoly(b,[[x,y-h],[x+28,y-h-14],[x+w+28,y-h-14],[x+w,y-h]]);
-  b.fillStyle='#b87a1e';
-  for(let i=0;i<5;i++){const sx=x+10+i*72;townPoly(b,[[sx,y-h],[sx+36,y-h-30],[sx+72,y-h]]);}
-  b.fillStyle='#8a5a3b';b.fillRect(x+w-70,y-h-72,20,72);b.fillRect(x+w-40,y-h-58,20,58);
-  b.fillStyle=`rgba(200,200,210,${frame?0.55:0.35})`;b.beginPath();b.arc(x+w-60,y-h-84-frame*4,9,0,7);b.fill();b.beginPath();b.arc(x+w-30,y-h-70-frame*3,7,0,7);b.fill();
-  for(let c2=0;c2<6;c2++){b.fillStyle='#cfe8ff';b.fillRect(x+16+c2*52,y-h+16,34,20);b.fillStyle='#fff';b.fillRect(x+16+c2*52,y-h+16,34,4);}
-  b.fillStyle='#68278a';b.fillRect(x+10,y-h+44,w-20,20);b.fillStyle='#ffe9a8';b.fillRect(x+20,y-h+50,8,8);b.fillRect(x+34,y-h+50,8,8);
-  b.fillStyle='#8a6f4d';b.fillRect(x+w-120,y-52,72,52);b.fillStyle='#a8875f';for(let i=0;i<4;i++)b.fillRect(x+w-120,y-46+i*12,72,3);
-  b.fillStyle='#fff';b.fillRect(x+20,y-30,26,22);b.fillStyle='#7657d9';b.fillRect(x+24,y-26,18,10);
+function townPixiBuildBuilding(b){
+  const t=townState();if(!t.pixiLayers)return;
+  const c=new PIXI.Container();c.position.set(b.px,b.py);c.zIndex=b.depth*10+(b.kind==='deco'?3:4);c.sortableChildren=true;
+  const isReal=b.kind!=='deco';
+  const topY=-b.h*b.ay;
+  const ring=new PIXI.Graphics();
+  const hw=b.w*0.58;
+  ring.lineStyle(5,0xf2b134,0.95);ring.beginFill(0xf2b134,0.13);
+  ring.moveTo(0,2);ring.lineTo(hw,2+hw/2);ring.lineTo(0,2+hw);ring.lineTo(-hw,2+hw/2);ring.closePath();ring.endFill();
+  ring.visible=false;c.addChild(ring);
+  const tx=townPixiTexture(b.sprite);
+  if(tx){
+    const sp=new PIXI.Sprite(tx);
+    sp.anchor.set(b.ax,b.ay);sp.width=b.w;sp.height=b.h;c.addChild(sp);
+  }else{
+    /* 素材未加载：只画轮廓框 + 文字，不画方块房子 */
+    const pg=new PIXI.Graphics();
+    pg.lineStyle(2,0x68278a,0.55);pg.drawRoundedRect(-b.w*b.ax,topY,b.w,b.h,6);
+    const pt=new PIXI.Text('素材加载中',{fontFamily:'"Noto Sans SC", sans-serif',fontSize:13,fontWeight:'700',fill:0x68278a});
+    pt.anchor.set(0.5);pt.position.set(0,topY+b.h/2);
+    c.addChild(pg,pt);
+  }
+  if(isReal){
+    /* 紫色 ONEIRA 标识牌（真实建筑专属，装饰建筑没有） */
+    const sign=new PIXI.Graphics();sign.beginFill(0x68278a);sign.drawRoundedRect(-34,topY-6,68,20,5);sign.endFill();
+    const st=new PIXI.Text('ONEIRA',{fontFamily:'"Noto Sans SC", sans-serif',fontSize:12.5,fontWeight:'900',fill:0xffffff});
+    st.anchor.set(0.5);st.position.set(0,topY+4);
+    c.addChild(sign,st);
+  }
+  const lab=townBuildingLabel(b);
+  const label=townPixiLabel(lab.title,lab.sub,parseInt(lab.dot.slice(1),16));
+  label.position.set(0,topY-16);c.addChild(label);
+  t.pixiLayers.building.addChild(c);
+  t.pixiNodes[b.buildingId]={node:c,label,ring,b};
 }
-function townDrawPerson(b,p,frame){
-  let key=p.group==='kitchen'?'person-chef':p.group==='front'?'person-front':p.group==='hq'?'person-boss':p.kind==='customer'?'person-customer':'person-worker';
-  const hv=[...(p.name||'')].reduce((a,c)=>a+c.charCodeAt(0),0);
-  if(key==='person-front')key=['person-front','person-front-2','person-front-3'][hv%3];
-  if(key==='person-worker')key=['person-worker','person-staff','person-staff-2','person-staff-3','person-staff-4','person-staff-5'][hv%6];
-  const img=TOWN_SPRITES[key];
-  if(img&&img.naturalWidth){const h=68,w=h*img.naturalWidth/img.naturalHeight;b.drawImage(img,p.x-w/2,p.y+2-h,w,h);return;}
-  const bob=frame?1:0;
-  b.fillStyle='rgba(0,0,0,.16)';b.fillRect(p.x-5,p.y+1,12,3);
-  b.fillStyle='#4a3f66';b.fillRect(p.x-4+bob,p.y-6,3,6);b.fillRect(p.x+1-bob,p.y-6,3,6);
-  const shirt=p.group==='kitchen'?'#ffffff':p.group==='front'?'#7657d9':(p.color||'#e2607a');
-  b.fillStyle=shirt;b.fillRect(p.x-5,p.y-14,10,9);
-  if(p.group==='front'){b.fillStyle='#fff';b.fillRect(p.x-3,p.y-13,6,7);}
-  b.fillStyle='#f2c09a';b.fillRect(p.x-4,p.y-22,8,8);
-  if(p.group==='kitchen'){b.fillStyle='#fff';b.fillRect(p.x-5,p.y-27,10,5);}
-  else{b.fillStyle=p.group==='front'?'#3a2b5c':'#5b4636';b.fillRect(p.x-4,p.y-24,8,4);}
+function townPixiUpdateRings(){
+  const t=townState();if(t.renderer!=='pixi')return;
+  Object.values(t.pixiNodes).forEach(n=>{
+    if(n.ring)n.ring.visible=(t.selectedKind===n.b.kind&&String(t.selectedId)===String(n.b.id));
+  });
+  townPixiRender();
+}
+function townPixiRefreshLabels(){
+  const t=townState();if(t.renderer!=='pixi')return;
+  Object.values(t.pixiNodes).forEach(n=>{
+    const lab=townBuildingLabel(n.b);
+    const label=townPixiLabel(lab.title,lab.sub,parseInt(lab.dot.slice(1),16));
+    label.position.set(0,-n.b.h*n.b.ay-16);
+    n.node.removeChild(n.label);n.node.addChild(label);n.label=label;
+  });
+  townPixiRender();
+}
+/* 世界坐标点选（按深度倒序，近处建筑先中；anyBuilding=false 时只认有 buildingId 的建筑） */
+function townHitAt(wx,wy,anyBuilding){
+  const bs=townBuildings().slice().sort((a,b)=>b.depth-a.depth);
+  for(const b of bs){
+    if(!anyBuilding&&!b.buildingId)continue;
+    if(wx>=b.hit.x&&wx<=b.hit.x+b.hit.w&&wy>=b.hit.y&&wy<=b.hit.y+b.hit.h)return b;
+  }
+  return null;
+}
+function townTapWorld(wx,wy){
+  const t=townState();
+  if(t.pickMode){const g=townIsoInv(wx,wy);townPickSet(Math.max(-16,Math.round(g.gx*TOWN_GRID)),Math.max(0,Math.round(g.gy*TOWN_GRID)));return;}
+  const b=townHitAt(wx,wy,false);
+  if(b){townSelect(b.kind,b.id);return;}
+  townCloseSheet();
+}
+/* ---- V5.3.30 · PixiJS 输入（与空间 InputController 同一套：单指拖动 / 双指缩放 / 点选 / 编辑拖动） ---- */
+function townPixiBindPointer(cv){
+  if(!cv||cv.__townPixiBound)return;cv.__townPixiBound=true;
+  const pointers=new Map();let startInfo=null,pinch=null,editDrag=null;
+  const toWorld=e=>{const r=cv.getBoundingClientRect();return townPixiToWorld(e.clientX-r.left,e.clientY-r.top);};
+  cv.addEventListener('pointerdown',e=>{
+    cv.setPointerCapture(e.pointerId);
+    if(townState().editMode&&pointers.size===0){
+      const w0=toWorld(e);
+      const hit=townHitAt(w0.x,w0.y,true);
+      if(hit){editDrag={b:hit,dx:w0.x-hit.px,dy:w0.y-hit.py,moved:false};pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});return;}
+    }
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pointers.size===1){startInfo={x:e.clientX,y:e.clientY,vx:townState().pixiView.x,vy:townState().pixiView.y,t:Date.now(),moved:0};}
+    if(pointers.size===2){const ps=[...pointers.values()];pinch={d:Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y),k:townState().pixiView.k};startInfo=null;}
+  });
+  cv.addEventListener('pointermove',e=>{
+    if(!pointers.has(e.pointerId))return;
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const t=townState();
+    if(editDrag){
+      const w1=toWorld(e);
+      const g1=townIsoInv(w1.x-editDrag.dx,w1.y-editDrag.dy);
+      const ngx=Math.round(g1.gx*2)/2,ngy=Math.round(g1.gy*2)/2;
+      const row=(t.dbBuildings||[]).find(x=>x.buildingId===editDrag.b.buildingId);
+      if(row){row.gridX=Math.round(ngx*TOWN_GRID);row.gridY=Math.round(ngy*TOWN_GRID);}
+      const np=townIso(ngx,ngy);
+      const rec=t.pixiNodes[editDrag.b.buildingId];
+      if(rec){rec.node.position.set(np.x,np.y);rec.node.zIndex=(ngx+ngy)*10+(editDrag.b.kind==='deco'?3:4);}
+      editDrag.moved=true;
+      townPixiRender();
+      return;
+    }
+    if(pinch&&pointers.size===2){
+      const ps=[...pointers.values()];
+      const d=Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y);
+      const r=cv.getBoundingClientRect();
+      townPixiZoomAt((ps[0].x+ps[1].x)/2-r.left,(ps[0].y+ps[1].y)/2-r.top,pinch.k*d/pinch.d);
+      return;
+    }
+    if(startInfo){
+      const dx=e.clientX-startInfo.x,dy=e.clientY-startInfo.y;
+      startInfo.moved=Math.max(startInfo.moved,Math.abs(dx)+Math.abs(dy));
+      t.pixiView.x=startInfo.vx+dx;t.pixiView.y=startInfo.vy+dy;townPixiClampView();townPixiApplyView();townPixiRender();
+    }
+  });
+  const up=e=>{
+    if(editDrag){
+      pointers.delete(e.pointerId);
+      const moved=editDrag;editDrag=null;
+      if(moved.moved)townSaveDragged(moved.b.buildingId);
+      return;
+    }
+    const wasTap=startInfo&&startInfo.moved<9&&(Date.now()-startInfo.t)<500&&pointers.size===1;
+    pointers.delete(e.pointerId);
+    if(pointers.size<2)pinch=null;
+    if(wasTap){
+      const r=cv.getBoundingClientRect();
+      const w=townPixiToWorld(e.clientX-r.left,e.clientY-r.top);
+      townTapWorld(w.x,w.y);
+    }
+    if(pointers.size===0)startInfo=null;
+  };
+  cv.addEventListener('pointerup',up);
+  cv.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);pinch=null;startInfo=null;editDrag=null;});
+  cv.addEventListener('wheel',e=>{
+    e.preventDefault();
+    const r=cv.getBoundingClientRect();
+    townPixiZoomAt(e.clientX-r.left,e.clientY-r.top,townState().pixiView.k*(e.deltaY<0?1.09:0.92));
+  },{passive:false});
+}
+
+/* ---- V5.3.30 · Canvas 2D 备用渲染（PixiJS 加载失败时用；与空间备用渲染同一坐标系/同一数据） ----
+   直接按相机变换绘制，不用低分辨率缓冲；没有人物、车辆、小动物与动画。 */
+function townDrawBuildingCanvas(ctx,b){
+  const t=townState();
+  if(t.selectedKind===b.kind&&String(t.selectedId)===String(b.id)){
+    const hw=b.w*0.58;
+    ctx.save();ctx.strokeStyle='#f2b134';ctx.lineWidth=5;ctx.fillStyle='rgba(242,177,52,.13)';
+    ctx.beginPath();ctx.moveTo(b.px,b.py+2);ctx.lineTo(b.px+hw,b.py+2+hw/2);ctx.lineTo(b.px,b.py+2+hw);ctx.lineTo(b.px-hw,b.py+2+hw/2);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+  }
+  const img=TOWN_SPRITES[b.sprite];
+  if(img&&img.naturalWidth){ctx.drawImage(img,b.px-b.w*b.ax,b.py-b.h*b.ay,b.w,b.h);return;}
+  /* 素材未加载：只画虚线占位框，不画方块房子 */
+  ctx.save();ctx.setLineDash([6,4]);ctx.strokeStyle='rgba(104,39,138,.55)';ctx.lineWidth=2;
+  ctx.strokeRect(b.px-b.w*b.ax+4,b.py-b.h*b.ay+8,b.w-8,b.h-8);ctx.setLineDash([]);
+  ctx.fillStyle='rgba(104,39,138,.8)';ctx.font='14px sans-serif';ctx.textAlign='center';
+  ctx.fillText('素材加载中',b.px,b.py-b.h*b.ay/2+5);ctx.restore();
 }
 function townDraw(ts){
-  const t=townState();if(!t.bctx||!t.canvas)return;
-  const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const frame=Math.floor(ts/450)%2;
-  if(!RM&&t.lastTs){
-    const dt=Math.min(.05,(ts-t.lastTs)/1000);
-    t.truckT=(t.truckT+dt*46)%1700;
-    t.people.forEach(p=>{
-      if(p.pause>0){p.pause-=dt;return;}
-      const dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy);
-      if(d<3){p.pause=1+Math.random()*2.5;p.tx=p.area.x0+Math.random()*(p.area.x1-p.area.x0);p.ty=p.area.y0+Math.random()*(p.area.y1-p.area.y0);return;}
-      p.x+=dx/d*p.speed*dt;p.y+=dy/d*p.speed*dt;
-    });
-  }
-  t.lastTs=ts;
-  /* V5.3.29 · 地图自动扩展：画布覆盖范围按建筑实际分布算（默认仍是 1600×1000，一字不动） */
-  const bd=townWorldBounds();
-  const bw=Math.min(3200,Math.max(1600,Math.ceil((bd.maxX-bd.minX)/80)*80)),bh=Math.min(2000,Math.max(1000,Math.ceil((bd.maxY-bd.minY)/80)*80));
-  const bx=Math.min(0,Math.floor(bd.minX/80)*80),by=Math.min(0,Math.floor(bd.minY/80)*80);
-  if(t.bufOX!==bx||t.bufOY!==by||!t.buf||t.buf.width!==bw/2||t.buf.height!==bh/2){if(!t.buf)t.buf=document.createElement('canvas');t.buf.width=bw/2;t.buf.height=bh/2;t.bctx=t.buf.getContext('2d');t.bufOX=bx;t.bufOY=by;}
-  const b=t.bctx;
-  b.setTransform(1,0,0,1,0,0);b.clearRect(0,0,t.buf.width,t.buf.height);b.setTransform(.5,0,0,.5,-bx*.5,-by*.5);b.imageSmoothingEnabled=false;
-  for(let gy=by;gy<by+bh;gy+=80)for(let gx=bx;gx<bx+bw;gx+=80){b.fillStyle=(((gx-bx)/80+(gy-by)/80)%2===0)?'#9bd67e':'#8ecb70';b.fillRect(gx,gy,80,80);}
-  b.fillStyle='#d9d2c7';b.fillRect(0,534,1600,92);b.fillRect(764,330,72,670);
-  b.fillStyle='#6b6f7d';b.fillRect(0,542,1600,76);b.fillRect(772,330,56,670);
-  b.fillStyle='#fff';for(let x=20;x<1600;x+=44)b.fillRect(x,576,22,4);
-  for(let y=350;y<1000;y+=44)b.fillRect(796,y,4,22);
-  for(let i=0;i<6;i++){b.fillStyle='#fff';b.fillRect(776+i*9,548,5,64);}
-  const fImg=TOWN_SPRITES.fountain;
-  if(fImg&&fImg.naturalWidth){b.drawImage(fImg,800-80,500-155,160,155);}
-  else{
-  b.fillStyle='#e8e2f7';b.beginPath();b.ellipse(800,470,132,48,0,0,7);b.fill();
-  b.fillStyle='#8ecdf5';b.beginPath();b.ellipse(800,470,96,34,0,0,7);b.fill();
-  b.fillStyle='#fff';b.beginPath();b.ellipse(800,470,96,34,0,0,7);b.strokeStyle='rgba(255,255,255,.9)';b.lineWidth=3;b.stroke();
-  b.fillStyle='#cfe8ff';b.fillRect(794,448,12,26);b.fillStyle='#7cc4f5';b.fillRect(790,442,20,8);
-  b.fillStyle='#fff';b.fillRect(796-frame*3,436,4,4);b.fillRect(806+frame*3,440,4,4);}
-  TOWN_TREES.forEach(([x,y,pink])=>townDrawTree(b,x,y,!!pink));
-  for(let x=100;x<1600;x+=180){b.fillStyle='#6b5b8f';b.fillRect(x,530,4,16);b.fillStyle='#ffd97a';b.fillRect(x-3,524,10,8);}
-  const bs=townBuildings();
-  bs.forEach(bl=>{
-    if(bl.kind==='hq')townDrawHQ(b,bl,frame);
-    else if(bl.kind==='factory')townDrawFactory(b,bl,frame);
-    else if(bl.kind==='deco')townDrawAsset(b,bl);
-    else townDrawStore(b,bl);
-  });
-  [...t.people].sort((a,b2)=>a.y-b2.y).forEach(p=>townDrawPerson(b,p,frame));
-  const tx=40+t.truckT;
-  const truckImg=TOWN_SPRITES.truck,carImg=TOWN_SPRITES.car;
-  if(truckImg&&truckImg.naturalWidth){b.drawImage(truckImg,tx,612-79,96,79);}
-  else{b.fillStyle='rgba(0,0,0,.16)';b.fillRect(tx,600,64,4);
-  b.fillStyle='#fff';b.fillRect(tx,578,44,18);b.fillStyle='#7657d9';b.fillRect(tx,578,44,5);b.fillRect(tx+44,582,16,14);
-  b.fillStyle='#cfe8ff';b.fillRect(tx+48,584,10,8);b.fillStyle='#222';b.fillRect(tx+6,596,8,6);b.fillRect(tx+30,596,8,6);b.fillRect(tx+50,596,8,6);}
-  const cx2=1560-((t.truckT*.7)%1700);
-  if(carImg&&carImg.naturalWidth){b.drawImage(carImg,cx2,618-50,72,50);}
-  else{b.fillStyle='#f78fb8';b.fillRect(cx2,604,26,12);b.fillStyle='#cfe8ff';b.fillRect(cx2+16,606,7,6);b.fillStyle='#222';b.fillRect(cx2+4,616,6,5);b.fillRect(cx2+18,616,6,5);}
+  const t=townState();if(!t.ctx||!t.canvas)return;
   const ctx=t.ctx,cw=t.canvas.clientWidth,ch=t.canvas.clientHeight,dpr=t.dpr||1;
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,cw,ch);
-  const o=townToScreen(t.bufOX||0,t.bufOY||0);
-  ctx.drawImage(t.buf,o.x,o.y,(t.buf.width*2)*t.cam.k,(t.buf.height*2)*t.cam.k);
+  ctx.save();
+  ctx.translate(cw/2,ch/2);ctx.scale(t.cam.k,t.cam.k);ctx.translate(-t.cam.cx,-t.cam.cy);
+  const poly=(pts,fill)=>{ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();};
+  for(let gx=TOWN_GX0;gx<TOWN_GX0+TOWN_COLS;gx++)for(let gy=0;gy<TOWN_ROWS;gy++){
+    const road=townIsRoad(gx,gy),plaza=townIsPlaza(gx,gy);
+    poly([townIso(gx,gy),townIso(gx+1,gy),townIso(gx+1,gy+1),townIso(gx,gy+1)],road?'#8d7fa8':plaza?'#f3ddae':((gx+gy)%2?'#9ed171':'#a9d97e'));
+  }
+  for(let bx=TOWN_GX0;bx<TOWN_GX0+TOWN_COLS;bx+=2)for(let by=0;by<TOWN_ROWS;by+=2){
+    const btk=townGroundBlockType(bx,by);if(!btk)continue;
+    const img=TOWN_SPRITES['tile-'+btk];if(!img||!img.naturalWidth)continue;
+    const tp=townIso(bx,by);
+    ctx.drawImage(img,2,130,129,65,tp.x-64,tp.y,128,64);
+  }
+  townZebraPolys().forEach(q=>poly(q,'rgba(255,255,255,.85)'));
+  ctx.save();ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2.5;ctx.beginPath();
+  townParkingSegs().forEach(sg=>{ctx.moveTo(sg[0].x,sg[0].y);ctx.lineTo(sg[1].x,sg[1].y);});
+  ctx.stroke();ctx.restore();
+  TOWN_FENCE_SPOTS.forEach(fs=>{
+    const fimg=TOWN_SPRITES['tile-fence-'+fs[0]];if(!fimg||!fimg.naturalWidth)return;
+    const fv=townIso(fs[1],fs[2]);ctx.drawImage(fimg,fv.x-33,fv.y-65,66,98);
+  });
+  const items=[];
+  townBuildings().forEach(b=>items.push({d:b.depth*10+(b.kind==='deco'?3:4),b}));
+  TOWN_TREE_SPOTS.forEach((tp,ti)=>items.push({d:(tp[0]+tp[1])*10+2,tree:tp,ti}));
+  TOWN_FLOWER_SPOTS.forEach((f,fi)=>items.push({d:(f[0]+f[1])*10+2,nat:[TOWN_FLOWER_KEYS[fi%TOWN_FLOWER_KEYS.length],f[0],f[1]]}));
+  TOWN_NAT_SPOTS.forEach(ns=>items.push({d:(ns[1]+ns[2])*10+2,nat:ns}));
+  items.push({d:(6.4+6.6)*10+2,fountain:true});
+  items.sort((a,b2)=>a.d-b2.d);
+  items.forEach(it=>{
+    if(it.b){townDrawBuildingCanvas(ctx,it.b);return;}
+    if(it.fountain){
+      const fPos=townIso(6.4,6.6),fImg=TOWN_SPRITES.fountain;
+      if(fImg&&fImg.naturalWidth){const w=128,h=128*fImg.naturalHeight/fImg.naturalWidth;ctx.drawImage(fImg,fPos.x-w/2,fPos.y+14-h,w,h);}
+      else{ctx.fillStyle='#a8cdf0';ctx.beginPath();ctx.ellipse(fPos.x,fPos.y,40,18,0,0,7);ctx.fill();}
+      return;
+    }
+    if(it.tree){
+      const tp=it.tree,p=townIso(tp[0],tp[1]);
+      const key=tp[2]?'cherry':(it.ti%2?'apple':'birch');
+      const a=TOWN_NAT_ASSETS[key],im=TOWN_SPRITES['nat-'+key];
+      if(a&&im&&im.naturalWidth){const w=a.w,h=w*im.naturalHeight/im.naturalWidth;ctx.drawImage(im,p.x-w*(a.px/a.fw),p.y+6-h*(a.py/a.fh),w,h);}
+      else{const im2=TOWN_SPRITES[tp[2]?'treeCherry':'treeGreen'];if(im2&&im2.naturalWidth){const w=tp[2]?80:58,h=w*im2.naturalHeight/im2.naturalWidth;ctx.drawImage(im2,p.x-w/2,p.y+6-h,w,h);}}
+      return;
+    }
+    if(it.nat){
+      const na=TOWN_NAT_ASSETS[it.nat[0]],nim=TOWN_SPRITES['nat-'+it.nat[0]];
+      if(na&&nim&&nim.naturalWidth){const np=townIso(it.nat[1],it.nat[2]),nw=na.w,nh=nw*nim.naturalHeight/nim.naturalWidth;ctx.drawImage(nim,np.x-nw*(na.px/na.fw),np.y+4-nh*(na.py/na.fh),nw,nh);}
+      return;
+    }
+  });
+  ctx.restore();
 }
+/* V5.3.30 · 地图是静态场景，不做动画：不跑 requestAnimationFrame 循环，有变化时重绘一次即可 */
 function townStartLoop(){
-  const t=townState();if(t.raf)cancelAnimationFrame(t.raf);
-  const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(RM){townDraw(0);return;}
-  const step=ts=>{t.raf=0;townDraw(ts||0);if(state.tab==='town'&&document.getElementById('townCanvas'))t.raf=requestAnimationFrame(step);};
-  t.raf=requestAnimationFrame(step);
+  const t=townState();
+  if(t.renderer==='pixi'){townPixiRebuild();return;}
+  townDraw(performance.now());
 }
 function townStopLoop(){const t=townState();if(t&&t.raf){cancelAnimationFrame(t.raf);t.raf=0;}}
 function townRenderTags(){
-  const wrap=document.getElementById('townTags');if(!wrap)return;
   const t=townState();
+  /* Pixi 模式：标签是建筑容器内的气泡，建筑集合变化时重建整个场景 */
+  if(t.renderer==='pixi'){townPixiRebuild();return;}
+  const wrap=document.getElementById('townTags');if(!wrap)return;
   wrap.innerHTML=townBuildings().map(b=>{
-    let sub=b.sub||'',dot='#9aa3b2';
-    if(b.kind==='store'&&!Number.isFinite(Number(b.id))){sub='筹备中 · 未关联业务';dot='#c9a227';}
-    else if(b.kind==='store'){
-      const r=t.byStore[b.id],cmp=t.compare[b.id];
-      const hasToday=r&&r.reportDays>0,hasMonth=cmp&&cmp.reportDays>0;
-      if(!t.loaded){sub='加载中…';}
-      else if(hasToday){sub='今日实收 '+money(r.received);dot='#22a06b';}
-      else if(hasMonth){sub='今日未交日报';dot='#c9a227';}
-      else{sub='筹备中 · 未录入';dot='#c9a227';}
-    }
-    else if(b.kind==='deco'){sub=b.sub||b.category||'装饰';dot='#8a7fb8';}
+    const lab=townBuildingLabel(b);
     const on=(t.selectedKind===b.kind&&String(t.selectedId)===String(b.id))?' on':'';
     const cls=b.kind==='hq'?' hqTag':b.kind==='factory'?' facTag':'';
     const arg=b.kind==='store'?b.id:`'${b.id}'`;
-    return `<button class="townTag${cls}${on}" data-town-tag="${b.kind}:${b.id}" onclick="townSelect('${b.kind}',${arg})"><b>${esc(b.name)}</b><small><i class="dot" style="background:${dot}"></i>${esc(sub)}</small></button>`;
+    return `<button class="townTag${cls}${on}" data-town-tag="${b.kind}:${b.id}" onclick="townSelect('${b.kind}',${arg})"><b>${esc(lab.title)}</b><small><i class="dot" style="background:${lab.dot}"></i>${esc(lab.sub)}</small></button>`;
   }).join('');
   townLayoutTags();
 }
 function townLayoutTags(){
+  const t=townState();
+  if(t.renderer==='pixi')return; /* Pixi 标签挂在建筑容器内，随建筑一起动，不用 DOM 定位 */
   const wrap=document.getElementById('townTags');if(!wrap)return;
-  const t=townState();const bs=townBuildings();
+  const bs=townBuildings();
   wrap.querySelectorAll('[data-town-tag]').forEach(el=>{
     const [kind,id]=el.dataset.townTag.split(':');
     const b=bs.find(x=>x.kind===kind&&String(x.id)===id);if(!b)return;
-    const p=townToScreen(b.x+b.w/2,b.y-b.h-16);
+    const p=townToScreen(b.px,b.py-b.h-16);
     el.style.left=p.x+'px';el.style.top=p.y+'px';
   });
 }
+/* V5.3.30 · Canvas 备用模式的指针：单指拖动 / 双指缩放 / 点选 / 编辑拖动（等距坐标换算） */
 function townBindPointer(cv){
   if(cv.__townBound)return;cv.__townBound=true;
   const pts=new Map();let downAt=0,downPos=null,moved=0,pinchD0=0,pinchK0=1;
@@ -2637,8 +3017,8 @@ function townBindPointer(cv){
     const te=townState();
     if(te.editMode&&pts.size===1){
       const re=cv.getBoundingClientRect();const we=townToWorld(e.clientX-re.left,e.clientY-re.top);
-      const hitB=townBuildings().slice().reverse().find(b=>b.buildingId&&we.x>=b.hit.x&&we.x<=b.hit.x+b.hit.w&&we.y>=b.hit.y&&we.y<=b.hit.y+b.hit.h);
-      if(hitB){const row=(te.dbBuildings||[]).find(x=>x.buildingId===hitB.buildingId);if(row)te.editDrag={bid:hitB.buildingId,sx:we.x,sy:we.y,ox:hitB.x,oy:hitB.y,ogx:row.gridX,ogy:row.gridY,moved:false};}
+      const hitB=townHitAt(we.x,we.y,true);
+      if(hitB){const row=(te.dbBuildings||[]).find(x=>x.buildingId===hitB.buildingId);if(row)te.editDrag={bid:hitB.buildingId,sx:we.x,sy:we.y,ogx:row.gridX,ogy:row.gridY,moved:false};}
     }
   });
   cv.addEventListener('pointermove',e=>{
@@ -2651,10 +3031,16 @@ function townBindPointer(cv){
       const ddx=we.x-t.editDrag.sx,ddy=we.y-t.editDrag.sy;
       if(Math.abs(ddx)+Math.abs(ddy)>4)t.editDrag.moved=true;
       const row=(t.dbBuildings||[]).find(x=>x.buildingId===t.editDrag.bid);
-      if(row){row.gridX=Math.max(0,Math.round((t.editDrag.ox+ddx)/TOWN_GRID));row.gridY=Math.max(0,Math.round((t.editDrag.oy+ddy)/TOWN_GRID));townLayoutTags();townDraw(performance.now());}
+      if(row){
+        const hitB=townBuildings().find(b=>b.buildingId===t.editDrag.bid);
+        const g0=hitB?{gx:hitB.gx,gy:hitB.gy}:townIsoInv(t.editDrag.sx,t.editDrag.sy);
+        const g1=townIsoInv(townIso(g0.gx,g0.gy).x+ddx,townIso(g0.gx,g0.gy).y+ddy);
+        row.gridX=Math.round(g1.gx*TOWN_GRID);row.gridY=Math.round(g1.gy*TOWN_GRID);
+        townLayoutTags();townDraw(performance.now());
+      }
       return;
     }
-    if(pts.size===2){const a=[...pts.values()];const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinchD0>0){t.cam.k=Math.min(2.2,Math.max(.3,pinchK0*d/pinchD0));townLayoutTags();townDraw(performance.now());}return;}
+    if(pts.size===2){const a=[...pts.values()];const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinchD0>0){const r=townZoomRange();t.cam.k=Math.min(r.max,Math.max(r.min,pinchK0*d/pinchD0));townLayoutTags();townDraw(performance.now());}return;}
     t.cam.cx-=dx/t.cam.k;t.cam.cy-=dy/t.cam.k;townClampCam();townLayoutTags();townDraw(performance.now());
   });
   const up=e=>{
@@ -2669,62 +3055,57 @@ function townBindPointer(cv){
   cv.addEventListener('wheel',e=>{
     e.preventDefault();const t=townState();const r=cv.getBoundingClientRect();
     const px=e.clientX-r.left,py=e.clientY-r.top,before=townToWorld(px,py);
-    t.cam.k=Math.min(2.2,Math.max(.3,t.cam.k*(e.deltaY<0?1.12:1/1.12)));
+    const zr=townZoomRange();t.cam.k=Math.min(zr.max,Math.max(zr.min,t.cam.k*(e.deltaY<0?1.12:1/1.12)));
     const after=townToWorld(px,py);t.cam.cx+=before.x-after.x;t.cam.cy+=before.y-after.y;
     townClampCam();townLayoutTags();townDraw(performance.now());townSaveCam();
   },{passive:false});
 }
 function townTap(px,py){
-  const t=townState();const w=townToWorld(px,py);
-  if(t.pickMode){townPickSet(Math.max(0,Math.round(w.x/TOWN_GRID)),Math.max(0,Math.round(w.y/TOWN_GRID)));return;}
-  const person=t.people.find(p=>Math.hypot(p.x-w.x,p.y-12-w.y)<26);
-  if(person){townShowPerson(person);return;}
-  const bs=townBuildings();
-  for(let i=bs.length-1;i>=0;i--){const b=bs[i];if(w.x>=b.hit.x&&w.x<=b.hit.x+b.hit.w&&w.y>=b.hit.y&&w.y<=b.hit.y+b.hit.h){townSelect(b.kind,b.id);return;}}
-  townCloseSheet();
+  const w=townToWorld(px,py);
+  townTapWorld(w.x,w.y);
 }
-function townShowPerson(p){
-  const t=townState();const wrap=document.getElementById('townPersonWrap');if(!wrap)return;
-  let body='';
-  if(p.kind==='staff'){
-    const hrs=p.storeId?(t.hours[p.storeId]||[]).find(r=>Number(r.staff_id||r.staffId)===Number(p.staffId)):null;
-    const label=p.group==='front'?'前厅':p.group==='kitchen'?'后厨':p.group==='hq'?'总部':'员工';
-    body=`<b>${esc(p.name)} · ${label}</b><p>${esc(p.storeName||'总部')} · ${esc(p.group==='kitchen'?'后厨岗位':p.group==='front'?'前厅岗位':'岗位：'+(p.group||'—'))}<br>今日工时：${hrs?Number(hrs.hours||0)+' 小时':'今日未录工时'}</p>`;
-  }else{
-    body=`<b>顾客</b><p>正在${esc(p.storeName||'小镇')}逛店 · 顾客小人仅为场景装饰，不对应真实会员数据。</p>`;
-  }
-  wrap.innerHTML=`<div class="townPerson">${body}<button class="btn light small" onclick="document.getElementById('townPersonWrap').innerHTML=''">关闭</button></div>`;
-}
+/* V5.3.30 · 小镇初始化：PixiJS 能加载就用 PixiJS 主渲染，失败自动切回 Canvas 2D 备用；
+   Pixi 模式下首次进入永远默认全景（与空间一致，不读旧视角记忆），备用模式保留旧记忆 */
 function townCanvasInit(){
   townLoadSprites();
   const t=townState();const cv=document.getElementById('townCanvas');if(!cv)return;
+  const badge=document.getElementById('townRenderer');
+  if(townPixiInit()){
+    if(badge)badge.textContent='渲染：PixiJS';
+    t.fitK=townFitK();
+    townRecenter();
+    townRenderTags();townStartLoop();
+    return;
+  }
+  t.renderer='canvas';
+  if(badge)badge.textContent='渲染：Canvas 2D（备用）';
   t.canvas=cv;t.ctx=cv.getContext('2d');t.dpr=Math.min(2,window.devicePixelRatio||1);
   const r=cv.getBoundingClientRect();
   cv.width=Math.max(1,Math.round(r.width*t.dpr));cv.height=Math.max(1,Math.round(r.height*t.dpr));
-  if(!t.buf){t.buf=document.createElement('canvas');t.buf.width=800;t.buf.height=500;t.bctx=t.buf.getContext('2d');}
-  if(!t.camSaved){t.cam.k=Math.min(1,Math.max(.35,cv.clientWidth/950));t.cam.cx=800;t.cam.cy=560;}
+  cv.style.display='';
+  const tags=document.getElementById('townTags');if(tags)tags.style.display='';
+  t.fitK=townFitK();
+  if(!t.camSaved){townRecenter();}
+  else{t.cam.k=Math.min(townZoomRange().max,Math.max(townZoomRange().min,t.cam.k));}
   townBindPointer(cv);townRenderTags();townStartLoop();
 }
-/* ---- V5.3.29 · 小镇建筑管理（数据库持久化；buildingId 与 businessId 分离） ---- */
+/* V5.3.30 · 世界边界（与空间 computeBounds 同一套）：38×38 格四角 + 建筑外扩 */
 function townWorldBounds(){
-  let minX=0,minY=0,maxX=1600,maxY=1000;
-  townBuildings().forEach(b=>{minX=Math.min(minX,b.x-120);minY=Math.min(minY,b.y-b.h-120);maxX=Math.max(maxX,b.x+b.w+120);maxY=Math.max(maxY,b.y+120);});
-  return {minX,minY,maxX,maxY};
+  const pts=[townIso(TOWN_GX0,0),townIso(TOWN_GX0+TOWN_COLS,0),townIso(TOWN_GX0,TOWN_ROWS),townIso(TOWN_GX0+TOWN_COLS,TOWN_ROWS)];
+  let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+  pts.forEach(p=>{minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);});
+  townBuildings().forEach(b=>{
+    minX=Math.min(minX,b.px-260);maxX=Math.max(maxX,b.px+260);
+    minY=Math.min(minY,b.py-b.h-190);maxY=Math.max(maxY,b.py+60);
+  });
+  return {minX:minX-60,maxX:maxX+60,minY:minY-40,maxY:maxY+40};
 }
+/* ---- V5.3.29 · 小镇建筑管理（数据库持久化；buildingId 与 businessId 分离） ---- */
 async function loadTownBuildings(){
   const t=townState();
   try{const rows=await api('/town/buildings');t.dbBuildings=Array.isArray(rows)?rows:[];t.dbError='';}
   catch(e){t.dbBuildings=null;t.dbError=e.message||'加载失败';}
-  townRenderTags();townDraw(performance.now());if(t.mgmtOpen)renderTownMgmt();
-}
-function townDrawAsset(b,bl){
-  const img=TOWN_SPRITES[bl.sprite];
-  if(img&&img.naturalWidth){b.drawImage(img,bl.x,bl.y+8-bl.h,bl.w,bl.h);return;}
-  /* 素材未加载：只画虚线占位框，不画方块房子（用户 2026-12-07 明确不要程序画的方块房） */
-  b.save();b.setLineDash([6,4]);b.strokeStyle='rgba(104,39,138,.55)';b.lineWidth=2;
-  b.strokeRect(bl.x+4,bl.y-bl.h+8,bl.w-8,bl.h-8);b.setLineDash([]);
-  b.fillStyle='rgba(104,39,138,.8)';b.font='14px sans-serif';b.textAlign='center';
-  b.fillText('素材加载中',bl.x+bl.w/2,bl.y-bl.h/2+5);b.restore();
+  townRenderTags();if(t.renderer!=='pixi')townDraw(performance.now());if(t.mgmtOpen)renderTownMgmt();
 }
 window.townMgmtOpen=()=>{const t=townState();t.mgmtOpen=true;renderTownMgmt();const w=document.getElementById('townMgmtWrap');if(w)w.scrollIntoView({behavior:'smooth',block:'start'});};
 window.townMgmtClose=()=>{townState().mgmtOpen=false;const w=document.getElementById('townMgmtWrap');if(w)w.innerHTML='';};
@@ -2792,14 +3173,15 @@ function townRenderAssetGrid(){
 window.townPickAsset=id=>{
   townFormAsset=id;
   const a=TOWN_BUILD_ASSETS.find(x=>x.id===id);
-  if(a&&!townFormEdit){const w=document.getElementById('tfW'),h=document.getElementById('tfH');if(w)w.value=Math.round(a.w/TOWN_GRID);if(h)h.value=Math.round(a.h/TOWN_GRID);}
+  if(a&&!townFormEdit){const w=document.getElementById('tfW'),h=document.getElementById('tfH');if(w)w.value=a.fw;if(h)h.value=a.fh;}
   townRenderAssetGrid();
 };
 function townFindFreeSpot(sw,sh){
   const rows=townState().dbBuildings||[];
-  const clash=(gx,gy)=>rows.some(r=>r.visible&&r.status!=='hidden'&&r.gridX<gx+sw&&r.gridX+r.sizeW>gx&&r.gridY>gy-3&&r.gridY-3<gy);
-  for(const gy of [95,105,85,115,75,65,55,45,35,25,15])for(let gx=5;gx<=145;gx+=5)if(!clash(gx,gy))return {x:gx,y:gy};
-  return {x:5,y:95};
+  /* 落地点矩形重叠判定（与服务端 townBuildingOverlap 同一套）：中心锚点，宽 sw、深 sh（半格） */
+  const clash=(gx,gy)=>rows.some(r=>r.visible&&r.status!=='hidden'&&r.gridX-r.sizeW/2<gx+sw/2&&r.gridX+r.sizeW/2>gx-sw/2&&r.gridY-r.sizeH<gy&&r.gridY>gy-sh);
+  for(const gy of [72,64,56,48,40,32,24,16,8,4])for(let gx=-14;gx<=56;gx+=2)if(!clash(gx,gy))return {x:gx,y:gy};
+  return {x:-14,y:72};
 }
 window.townPickModeOn=()=>{townState().pickMode=true;toast('点地图上的空地选位置，点后自动填入格子');};
 function townPickSet(gx,gy){
@@ -2811,8 +3193,9 @@ function townPickSet(gx,gy){
 function townMgmtNew(){
   const t=townState();t.mgmtOpen=true;renderTownMgmt();
   townFormEdit=null;townFormAsset='store-1';
-  const spot=townFindFreeSpot(19,19);
-  document.getElementById('townMgmtForm').innerHTML=townMgmtFormHtml({buildingId:'',name:'',displayName:'',category:'品牌门店',assetId:'store-1',gridX:spot.x,gridY:spot.y,sizeW:19,sizeH:19,businessId:null,visible:true,status:'active'});
+  const a0=TOWN_BUILD_ASSETS.find(x=>x.id==='store-1');
+  const spot=townFindFreeSpot(a0.fw,a0.fh);
+  document.getElementById('townMgmtForm').innerHTML=townMgmtFormHtml({buildingId:'',name:'',displayName:'',category:'品牌门店',assetId:'store-1',gridX:spot.x,gridY:spot.y,sizeW:a0.fw,sizeH:a0.fh,businessId:null,visible:true,status:'active'});
   townRenderAssetGrid();
 }
 window.townOpenEdit=(kind,id)=>{
@@ -2836,7 +3219,7 @@ function townMgmtFormHtml(r){
     <div><label>建筑名称</label><input class="input" id="tfName" value="${esc(r.name||'')}" placeholder="如：渭南高新店"></div>
     <div><label>唯一建筑 ID${isNew?'':'（不可改）'}</label><input class="input" id="tfBid" value="${esc(r.buildingId||'')}" ${isNew?'':'disabled'} placeholder="如 b-store-7"></div>
     <div><label>显示名称（留空则与名称一致）</label><input class="input" id="tfDisp" value="${esc(r.displayName===r.name?'':(r.displayName||''))}" placeholder="留空则与名称一致"></div>
-    <div><label>格子 X（1 格 = 10 像素）</label><input class="input" id="tfX" type="number" value="${r.gridX}"></div>
+    <div><label>格子 X（1 格 = 半个等距瓦片）</label><input class="input" id="tfX" type="number" value="${r.gridX}"></div>
     <div><label>格子 Y（地面落地点）</label><input class="input" id="tfY" type="number" value="${r.gridY}"></div>
     <div><label>宽（格）</label><input class="input" id="tfW" type="number" value="${r.sizeW}"></div>
     <div><label>高（格）</label><input class="input" id="tfH" type="number" value="${r.sizeH}"></div>
@@ -2890,7 +3273,7 @@ function townDecoSheet(){
   if(!b)return `<div class="townSheetHead"><h2>建筑</h2><button class="townSheetClose" onclick="townCloseSheet()" aria-label="关闭">✕</button></div><p class="townSheetSub">该建筑不存在或已隐藏。</p>`;
   const asset=TOWN_BUILD_ASSETS.find(a=>a.id===b.assetId);
   return `<div class="townSheetHead"><h2>🏠 ${esc(b.name)}</h2><span class="pill">${esc(b.category)}</span><button class="townSheetClose" onclick="townCloseSheet()" aria-label="关闭">✕</button></div>
-  <p class="townSheetSub">装饰建筑，无经营数据，不关联任何业务。外观：${esc(asset?asset.label:b.assetId)} · 格子 (${Math.round(b.x/TOWN_GRID)},${Math.round(b.y/TOWN_GRID)}) · ${b.status==='closed'?'停业中':b.status==='hidden'?'已隐藏':'正常'}</p>
+  <p class="townSheetSub">装饰建筑，无经营数据，不关联任何业务。外观：${esc(asset?asset.label:b.assetId)} · 瓦片 (${b.gx},${b.gy}) · ${b.status==='closed'?'停业中':b.status==='hidden'?'已隐藏':'正常'}</p>
   <div class="townActions"><button class="btn violet" onclick="townCloseSheet();townOpenEdit('deco','${b.buildingId}')">编辑建筑</button><button class="btn light" onclick="townMgmtStatus('${b.buildingId}','hidden')">隐藏</button><button class="btn light" onclick="townCloseSheet();townMgmtOpen();toast('在建筑管理里找到这栋建筑，点“删除档案”确认')">删除档案</button></div>
   <p class="townNote">删除只移除地图建筑这一行，不影响其他建筑与任何业务数据。</p>`;
 }
@@ -2906,9 +3289,9 @@ function townPage(c){
     <div class="headActions"><button class="btn violet" onclick="townMgmtOpen()">🏗️ 建筑管理</button><button class="btn light" id="townEditModeBtn" onclick="townToggleEdit()">✏️ 编辑模式</button><button class="btn light" onclick="tab('home')">← 返回总览</button></div></div>
     <div class="townStage" id="townStage"><canvas class="townCanvas" id="townCanvas"></canvas><div class="townTags" id="townTags"></div>
     <div class="townCtl"><button onclick="townZoom(1.25)" aria-label="放大">＋</button><button onclick="townZoom(0.8)" aria-label="缩小">－</button><button onclick="townRecenter()" aria-label="居中">◎</button></div>
-    <div class="townHint">拖动查看小镇 · 双指 / 滚轮缩放 · 点建筑看经营 · 点空白处关闭面板 · <span id="townSpriteCount">精灵图加载中…</span></div></div>
-    <div id="townSheetWrap"></div><div id="townPersonWrap"></div><div id="townMgmtWrap"></div>
-    <p class="townNote">门店与建筑位置来自建筑管理（数据库 town_buildings）；新店先在系统管理里建门店档案，再在建筑管理里新增建筑并关联业务 ID，保存后自动进小镇。奥莱店真实位置待确认，与总览页地图一致。建筑、人物、车辆、树木、喷泉为用户提供的精灵图素材切分（public/assets/sprites/），图片加载失败时自动回落到程序绘制；新建筑素材在建筑管理的素材选择器里。</p>
+    <div class="townHint">拖动查看小镇 · 双指 / 滚轮缩放 · 点建筑看经营 · 点空白处关闭面板 · <span id="townSpriteCount">精灵图加载中…</span> · <span id="townRenderer"></span></div></div>
+    <div id="townSheetWrap"></div><div id="townMgmtWrap"></div>
+    <p class="townNote">门店与建筑位置来自建筑管理（数据库 town_buildings）；新店先在系统管理里建门店档案，再在建筑管理里新增建筑并关联业务 ID，保存后自动进小镇。奥莱店真实位置待确认，与总览页地图一致。建筑、树木、喷泉、街边设施为用户提供的精灵图与素材包真实素材（public/assets/sprites/），图片加载失败时画虚线占位框，不用程序画的方块房子；新建筑素材在建筑管理的素材选择器里。</p>
   </section>`;
   requestAnimationFrame(()=>{townCanvasInit();if(t.selectedKind)renderTownSheet();if(t.mgmtOpen)renderTownMgmt();});
   if(!t.loaded&&!t.loading)loadTownData();

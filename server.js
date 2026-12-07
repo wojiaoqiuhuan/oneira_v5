@@ -714,11 +714,11 @@ async function log(req, action, entity, entityId, detail = {}) {
 }
 function changed() { io.emit('data:changed', { at: new Date().toISOString() }); }
 
-/* V5.3.29 · 小镇建筑种子：把现有 8 栋真实建筑（总部、工厂、6 家门店）写入 town_buildings。
-   坐标沿用前端 TOWN_SLOTS/总部/工厂的原值（格子 = 世界像素 ÷ 10，现有坐标全是 10 的倍数，
-   入库后位置一字不动）；门店分配规则与前端 townBuildings() 同一套（旗舰→奥莱、其余按门店表
-   顺序取 store-1…5 循环）。只做加法：已存在的 building_id 跳过，绝不改 stores 表与任何业务数据。
-   装饰建筑不在此种子——工作台小镇目前没有装饰建筑，由管理员以后在建筑管理里新增。 */
+/* V5.3.30 · 小镇建筑种子：8 栋真实建筑 + 19 栋装饰建筑（与空间 DYN_DEFAULTS 一致）。
+   坐标系改成等距瓦片：库里格子 = 瓦片 ×2（1 格 = 半个瓦片 32×16 像素）。
+   8 栋真实建筑的 businessId 与相对位置不变；已按 V5.3.29 旧单位（1 格 = 10 世界像素）
+   入库的行，由下面的旧值守卫换算成新坐标——用户自己拖动过的行（坐标已不是旧种子值）
+   一律不动。装饰建筑没有 businessId。只做加法：已存在的 building_id 跳过，绝不改 stores 表与任何业务数据。 */
 async function seedTownBuildings() {
   const [[has]] = await pool.query("SELECT COUNT(*) AS count FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='town_buildings'");
   if (!Number(has.count)) return;
@@ -728,21 +728,54 @@ async function seedTownBuildings() {
     await execSql('INSERT INTO town_buildings(building_id,asset_id,name,category,grid_x,grid_y,size_w,size_h,business_id,visible,status) VALUES(?,?,?,?,?,?,?,?,?,1,?)', [bid, asset, name, cat, gx, gy, sw, sh, biz, 'active']);
     have.add(bid);
   };
-  await put('b-hq', 'hq', '总部大楼', '品牌总部', 18, 33, 38, 27, null);
-  await put('b-factory', 'factory', '中央工厂', '中央工厂', 102, 32, 36, 27, null);
+  /* 8 栋真实建筑：旧坐标 → 新坐标（半格）的守卫换算，只动仍是旧种子值的行 */
+  const move = async (bid, ogx, ogy, ngx, ngy) => {
+    await execSql('UPDATE town_buildings SET grid_x=?,grid_y=? WHERE building_id=? AND grid_x=? AND grid_y=?', [ngx, ngy, bid, ogx, ogy]);
+  };
+  await move('b-hq', 18, 33, 7, 6);
+  await move('b-factory', 102, 32, 27, 6);
+  await put('b-hq', 'hq', '总部大楼', '品牌总部', 7, 6, 9, 2, null);
+  await put('b-factory', 'factory', '中央工厂', '中央工厂', 27, 6, 8, 2, null);
   const stores = await q("SELECT id,name FROM stores WHERE status='active' ORDER BY id");
-  const SLOTS = [{x:17,y:70},{x:47,y:75},{x:77,y:70},{x:107,y:75},{x:135,y:70},{x:15,y:43},{x:140,y:43},{x:77,y:90}];
-  const DRAW = [{w:19,h:18},{w:19,h:19},{w:19,h:19},{w:19,h:20},{w:20,h:16}];
+  /* 门店槽位（瓦片×2）与前端 townBuildings() 同一套：旗舰 (15.2,8.4)，其余按小序号取下表 */
+  const SLOTS = [{x:5,y:31},{x:12,y:40},{x:23,y:40},{x:30,y:31},{x:5,y:17}];
+  const OLD_SLOTS = [{x:17,y:70},{x:47,y:75},{x:77,y:70},{x:107,y:75},{x:135,y:70},{x:15,y:43},{x:140,y:43},{x:77,y:90}];
+  const SLOT_FW = [4,4,4,4,5];
   const flagIdx = stores.findIndex(x => String(x.name || '').includes('奥莱'));
   for (let i = 0; i < stores.length; i++) {
     const st = stores[i];
     const isFlag = i === flagIdx;
     const smallIdx = flagIdx < 0 ? i : (i < flagIdx ? i : i - 1);
-    const draw = isFlag ? {w:30,h:23} : DRAW[((smallIdx % 5) + 5) % 5];
-    const sl = SLOTS[i % SLOTS.length];
-    const asset = isFlag ? 'flagship' : 'store-' + ((((smallIdx % 5) + 5) % 5) + 1);
-    await put('b-store-' + st.id, asset, st.name, '品牌门店', sl.x, sl.y, draw.w, draw.h, st.id);
+    const si = ((smallIdx % 5) + 5) % 5;
+    const sl = isFlag ? {x:30,y:17} : SLOTS[si];
+    const osl = OLD_SLOTS[i % OLD_SLOTS.length];
+    const asset = isFlag ? 'flagship' : 'store-' + (si + 1);
+    await move('b-store-' + st.id, osl.x, osl.y, sl.x, sl.y);
+    await put('b-store-' + st.id, asset, st.name, '品牌门店', sl.x, sl.y, isFlag ? 7 : SLOT_FW[si], 2, st.id);
   }
+  /* 19 栋装饰建筑（与空间 DYN_DEFAULTS 一致；无 businessId；坐标为瓦片×2） */
+  const deco = [
+    ['dyn-r1', 'city-craftsman-blue', '蓝墙工匠小屋', '住宅建筑', 36, 5, 7, 2],
+    ['dyn-r2', 'city-colonial-red', '红砖住宅', '住宅建筑', 46, 8, 7, 2],
+    ['dyn-r3', 'city-craftsman-tan', '米色工匠小屋', '住宅建筑', 36, 14, 7, 2],
+    ['dyn-r4', 'city-colonial-blue', '蓝板住宅', '住宅建筑', 46, 16, 7, 2],
+    ['dyn-r5', 'city-ranch-white', '白墙别墅', '住宅建筑', 35, 46, 10, 2],
+    ['dyn-r6', 'city-ranch-sage', '灰绿别墅', '住宅建筑', 47, 38, 10, 2],
+    ['dyn-c1', 'city-shop-brick', '街角咖啡馆（装饰）', '商业建筑', 24, 50, 8, 2],
+    ['dyn-c2', 'city-shop-buff', '社区便利店（装饰）', '商业建筑', 34, 50, 8, 2],
+    ['dyn-c3', 'city-shop-cream', '甜品小店（装饰）', '商业建筑', 46, 49, 8, 2],
+    ['dyn-i1', 'city-gas-blue', '配送加油站', '配送中心', 37, 33, 10, 2],
+    ['dyn-n1', 'city-ranch-red', '红砖别墅', '住宅建筑', 53, 30, 10, 2],
+    ['dyn-n2', 'city-shop-red', '红砖街角店（装饰）', '商业建筑', 53, 10, 8, 2],
+    ['dyn-s1', 'city-colonial-white', '白板住宅', '住宅建筑', 49, 61, 7, 2],
+    ['dyn-s2', 'city-craftsman-olive', '橄榄工匠小屋', '住宅建筑', 37, 62, 7, 2],
+    ['dyn-s3', 'city-shop-apt', '公寓商铺（装饰）', '商业建筑', 24, 61, 8, 2],
+    ['dyn-s4', 'city-ranch-buff', '米黄别墅', '住宅建筑', 11, 62, 10, 2],
+    ['dyn-s5', 'city-colonial-yellow', '黄板住宅', '住宅建筑', 54, 72, 7, 2],
+    ['dyn-s6', 'city-ranch-blue', '蓝板别墅', '住宅建筑', 17, 72, 10, 2],
+    ['dyn-s7', 'city-gas-green', '城南配送加油站', '配送中心', 41, 73, 10, 2]
+  ];
+  for (const [bid, asset, name, cat, gx, gy, sw, sh] of deco) await put(bid, asset, name, cat, gx, gy, sw, sh, null);
 }
 async function migrateAndSeed() {
   await execSql('CREATE TABLE IF NOT EXISTS schema_migrations (id VARCHAR(120) PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)');
@@ -801,6 +834,10 @@ async function migrateAndSeed() {
      business_id 不设强制外键——删建筑行时绝不牵连 stores 表） */
   const [[townBldMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['016_town_buildings']);
   if (!townBldMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/016_town_buildings.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['016_town_buildings']); }
+  /* V5.3.30 · 迁移 017：小镇坐标系换成等距瓦片（1 格 = 半个瓦片）；8 栋真实建筑由种子守卫换算，
+     这里只换算管理员在 V5.3.29 里新建的其他建筑行（见 017 文件头注释） */
+  const [[townLayoutMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['017_town_layout']);
+  if (!townLayoutMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/017_town_layout.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['017_town_layout']); }
   await seedTownBuildings();
   await seedOrderingCatalog();
 }
@@ -819,7 +856,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.29-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.30-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -861,15 +898,15 @@ app.get('/api/stores', auth(['ops', 'admin']), async (_req, res) => res.json(awa
 app.post('/api/stores', auth(['admin']), async (req, res) => { const { name, address = '', managerName = '', code, city = '', lat = null, lng = null } = req.body; if (!name || !code) return res.status(400).json({ error: '门店名称和口令必填' }); const cityV=String(city||'').trim().slice(0,60); const latV=lat===null||lat===''||lat===undefined?null:Number(lat); const lngV=lng===null||lng===''||lng===undefined?null:Number(lng); if ((latV!==null&&(!Number.isFinite(latV)||latV<-90||latV>90))||(lngV!==null&&(!Number.isFinite(lngV)||lngV<-180||lngV>180))) return res.status(400).json({ error: '经纬度无效' }); const r = await execSql('INSERT INTO stores(name,address,city,lat,lng,manager_name,login_code) VALUES(?,?,?,?,?,?,?)', [name, address, cityV, latV, lngV, managerName, code]); await seedOrderingCatalogForStore(r.insertId); if (managerName) await execSql("INSERT INTO users(name,store_id,role) VALUES(?,?, 'store')", [managerName, r.insertId]); await log(req, 'create', 'stores', r.insertId, { name }); changed(); res.json({ id: r.insertId, name, address, city: cityV, lat: latV, lng: lngV, manager_name: managerName, status: 'active' }); });
 app.patch('/api/stores/:id', auth(['admin']), async (req, res) => { const { name = null, address = null, managerName = null, code = null, status = null, city = null, lat = null, lng = null } = req.body; const cityV=city===null||city===undefined?null:String(city).trim().slice(0,60); const latV=lat===null||lat===''||lat===undefined?null:Number(lat); const lngV=lng===null||lng===''||lng===undefined?null:Number(lng); if ((latV!==null&&(!Number.isFinite(latV)||latV<-90||latV>90))||(lngV!==null&&(!Number.isFinite(lngV)||lngV<-180||lngV>180))) return res.status(400).json({ error: '经纬度无效' }); await execSql('UPDATE stores SET name=COALESCE(?,name),address=COALESCE(?,address),city=COALESCE(?,city),lat=COALESCE(?,lat),lng=COALESCE(?,lng),manager_name=COALESCE(?,manager_name),login_code=COALESCE(?,login_code),status=COALESCE(?,status) WHERE id=?', [name, address, cityV, latV, lngV, managerName, code, status, req.params.id]); if (managerName) await execSql("UPDATE users SET name=? WHERE store_id=? AND role='store'", [managerName, req.params.id]); await log(req, 'update', 'stores', req.params.id, { changed: req.body }); changed(); res.json((await q('SELECT * FROM stores WHERE id=?', [req.params.id]))[0]); });
 app.delete('/api/stores/:id', auth(['admin']), verifyActionPassword, async (req, res) => { if (req.body.confirm !== 'DELETE') return res.status(400).json({ error: '需要二次确认' }); await execSql("UPDATE stores SET status='archived' WHERE id=?", [req.params.id]); await log(req, 'archive', 'stores', req.params.id); changed(); res.json({ ok: true }); });
-/* V5.3.29 · 小镇建筑管理 API：buildingId（地图实例）与 businessId（业务门店）严格分离。
+/* V5.3.30 · 小镇建筑管理 API：buildingId（地图实例）与 businessId（业务门店）严格分离。
    删除只删 town_buildings 这一行，绝不碰 stores / daily_reports / 员工 / 报货 / 损益等业务表。
-   重叠检查只看建筑底部落地点条带（grid_y-3 ~ grid_y）：高楼在画面上前后遮挡是等距排序的
-   正常效果，不算重叠；现有 8 栋建筑的落地点条带互不重叠，种子数据可通过本检查。 */
+   重叠检查看落地点矩形：中心锚点，宽 size_w、深 size_h（半格），两矩形相交即重叠；
+   高楼在画面上前后遮挡是等距排序的正常效果，不算重叠；种子里的 27 栋建筑落地点互不重叠。 */
 const TOWN_BUILD_CATEGORIES = ['品牌门店','品牌总部','中央工厂','分公司','分厂','仓库','配送中心','办公楼','培训中心','商业建筑','住宅建筑','公共设施','装饰建筑'];
-const TOWN_BUILD_ASSETS = ['hq','factory','flagship','store-1','store-2','store-3','store-4','store-5','city-ranch-buff','city-ranch-white','city-colonial-white','city-colonial-red','city-craftsman-tan','city-shop-brick','city-shop-apt','city-shop-civic','city-gas-blue'];
+const TOWN_BUILD_ASSETS = ['hq','factory','flagship','store-1','store-2','store-3','store-4','store-5','city-ranch-buff','city-ranch-white','city-ranch-red','city-ranch-blue','city-ranch-sage','city-colonial-white','city-colonial-red','city-colonial-yellow','city-colonial-blue','city-craftsman-tan','city-craftsman-olive','city-craftsman-blue','city-shop-brick','city-shop-buff','city-shop-cream','city-shop-red','city-shop-apt','city-shop-civic','city-gas-blue','city-gas-green'];
 const townBuildingRow = r => ({ id: r.building_id, buildingId: r.building_id, assetId: r.asset_id, name: r.name, displayName: r.display_name || r.name, category: r.category, gridX: Number(r.grid_x), gridY: Number(r.grid_y), sizeW: Number(r.size_w), sizeH: Number(r.size_h), rotation: r.rotation == null ? null : Number(r.rotation), businessId: r.business_id == null ? null : Number(r.business_id), visible: Number(r.visible) === 1, status: r.status, createdAt: r.created_at, updatedAt: r.updated_at });
 async function townBuildingOverlap(excludeId, gx, gy, sw, sh) {
-  const rows = await q("SELECT building_id,name FROM town_buildings WHERE building_id<>? AND visible=1 AND status<>'hidden' AND grid_x < ? AND grid_x+size_w > ? AND grid_y > ? AND grid_y-3 < ?", [excludeId || '', gx + sw, gx, gy - 3, gy]);
+  const rows = await q("SELECT building_id,name FROM town_buildings WHERE building_id<>? AND visible=1 AND status<>'hidden' AND grid_x - size_w/2 < ? AND grid_x + size_w/2 > ? AND grid_y - size_h < ? AND grid_y > ?", [excludeId || '', gx + sw / 2, gx - sw / 2, gy, gy - sh]);
   return rows[0] || null;
 }
 function townBuildingValidate(b, partial = false) {
@@ -884,8 +921,10 @@ function townBuildingValidate(b, partial = false) {
   if (b.category !== undefined && !TOWN_BUILD_CATEGORIES.includes(b.category)) return '建筑分类不在 13 类列表内';
   if ((e = need('asset_id', '建筑外观必填'))) return e;
   if (b.asset_id !== undefined && !TOWN_BUILD_ASSETS.includes(b.asset_id)) return '建筑外观不在素材库内';
-  for (const k of ['grid_x','grid_y']) { if (b[k] !== undefined && (!Number.isInteger(Number(b[k])) || Number(b[k]) < 0 || Number(b[k]) > 400)) return '地图位置必须是 0~400 的整数格子'; }
-  for (const k of ['size_w','size_h']) { if (b[k] !== undefined && (!Number.isInteger(Number(b[k])) || Number(b[k]) < 1 || Number(b[k]) > 60)) return '建筑尺寸必须是 1~60 的整数格子'; }
+  /* V5.3.30 · 格子单位是半个等距瓦片：X -16~76（西边公园到东区），Y 0~90（可向南扩建） */
+  if (b.grid_x !== undefined && (!Number.isInteger(Number(b.grid_x)) || Number(b.grid_x) < -16 || Number(b.grid_x) > 76)) return '地图位置 X 必须是 -16~76 的整数格子';
+  if (b.grid_y !== undefined && (!Number.isInteger(Number(b.grid_y)) || Number(b.grid_y) < 0 || Number(b.grid_y) > 90)) return '地图位置 Y 必须是 0~90 的整数格子';
+  for (const k of ['size_w','size_h']) { if (b[k] !== undefined && (!Number.isInteger(Number(b[k])) || Number(b[k]) < 1 || Number(b[k]) > 38)) return '建筑尺寸必须是 1~38 的整数格子'; }
   if (b.rotation !== undefined && b.rotation !== null && (!Number.isInteger(Number(b.rotation)) || Number(b.rotation) < 0 || Number(b.rotation) > 3)) return '朝向必须是 0~3 的整数（仅素材支持时有效）';
   if (b.business_id !== undefined && b.business_id !== null && b.business_id !== '' && !Number.isInteger(Number(b.business_id))) return '业务 ID 必须是门店表里的整数 ID';
   if (b.status !== undefined && !['active','closed','hidden'].includes(b.status)) return '状态只能是 active / closed / hidden';
