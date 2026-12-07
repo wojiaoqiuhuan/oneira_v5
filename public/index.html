@@ -849,7 +849,7 @@ async function loadAnalytics(){const from=state.analyticsFrom||monthStart(),to=s
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.31</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">请选择门店</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.33</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">请选择门店</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 function navItem(key,label,ico,show=true){return show?`<button class="${state.tab===key?'on':''}" onclick="tab('${key}')">${icon(ico)}${label}</button>`:''}
 window.openAIAnalysis=()=>{const job=state.aiAnalysis||{};modal(`<div class="sectionTitle"><div><h2>AI 经营分析</h2><span class="templateHint">关闭弹窗后仍会在后台运行，完成后可在分析页复制</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="form"><textarea class="input" id="aiPrompt" rows="3" placeholder="例如：重点找出营业额下降、损耗偏高和需要跟进的门店">请分析经营趋势、异常指标、门店差异和下一步行动建议。</textarea>${job.status==='running'?'<div class="aiProgress">分析任务正在后台运行，可关闭此弹窗。</div>':job.status==='done'?'<div class="aiAnswer">'+esc(job.content).replaceAll('\n','<br>')+'</div><button class="btn light small" onclick="copyAIResult()">一键复制分析</button>':job.status==='error'?'<div class="aiError">'+esc(job.error)+'</div>':''}<button class="btn orange" onclick="runAIAnalysis(this)" ${job.status==='running'?'disabled':''}>${job.status==='running'?'后台分析中…':'开始分析'}</button></div>`)};
@@ -1331,7 +1331,7 @@ function plPage(c){
   const preset=state.plPreset||plPresetOf(dispFrom,dispTo);
   const monthVal=(from||t).slice(0,7);
   const storeSel=canEdit?`<select class="input" style="max-width:170px" onchange="plSelectStore(this.value)">${(state.stores||[]).filter(x=>x.status==='active').map(st=>`<option value="${st.id}" ${Number(sid)===Number(st.id)?'selected':''}>${esc(st.name)}</option>`).join('')}</select>`:`<span class="pill">${esc(storeName)}</span>`;
-  const head=`<section class="pageHead"><div><div class="eyebrow">损益表 · ${esc(storeName)}</div><h1>损益表</h1><p>${esc(dispFrom)} 至 ${esc(dispTo)}${state.plFutureDays?` · 未来 ${state.plFutureDays} 天未计入`:''}</p></div><div class="headActions">${storeSel}<button class="btn light" onclick="exportPLRangeCsv()">导出 CSV</button>${canEdit?`<button class="btn orange small" onclick="openPlWizard()">一步步填</button><button class="btn light" onclick="plOpenCost()">录入本月费用</button><button class="btn light" onclick="openForecastModal()">预判设置</button>`:''}</div></section>`;
+  const head=`<section class="pageHead"><div><div class="eyebrow">损益表 · ${esc(storeName)}</div><h1>损益表</h1><p>${esc(dispFrom)} 至 ${esc(dispTo)}${state.plFutureDays?` · 未来 ${state.plFutureDays} 天未计入`:''}</p></div><div class="headActions">${storeSel}<button class="btn light" onclick="exportPLRangeCsv()">导出 CSV</button>${canEdit?`<button class="btn orange small" onclick="openPlWizard()">一步步填</button><button class="btn light" onclick="plOpenCost()">录入本月费用</button><button class="btn light" onclick="openForecastModal()">预判设置</button><button class="btn light" onclick="openProductMargin()">产品利润测算</button>`:''}</div></section>`;
   const chips=`<section class="card"><div class="periodChips" id="plChips">${[['today','当日'],['yesterday','昨日'],['week','本周'],['lastweek','上周'],['month','本月'],['lastmonth','上月'],['custom','自定义']].map(([k,l])=>`<button data-preset="${k}" class="${preset===k?'on':''}" onclick="applyPlPreset('${k}')">${l}</button>`).join('')}</div><div id="plDates" ${preset==='custom'?'':'hidden'} style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><input class="input" id="plFrom2" type="date" value="${dispFrom}" style="max-width:170px"><span>至</span><input class="input" id="plTo2" type="date" value="${dispTo}" style="max-width:170px"><button class="btn orange small" onclick="applyPlRange()">应用</button></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><label class="muted" style="font-size:12px">按月查看</label><input class="input" type="month" value="${monthVal}" style="max-width:150px" onchange="setPlRangeMonth(this.value)"><span class="muted" style="font-size:12px">选整月可看月度实际口径</span></div></section>`;
   if(!r){c.innerHTML=head+plFillBarHtml()+chips+`<section class="card"><div class="empty"></div></section>`;return}
   const s=r.summary||{};
@@ -1433,6 +1433,48 @@ window.toggleForecastLock=async(field,locked)=>{
     }
     await loadPLRange();openForecastModal();
   }catch(e){toast(e.message||'操作失败')}
+};
+
+/* V5.3.32 · 产品利润测算：现输现算的定价工具——选产品自动带售价、也可全部手动填；不保存、不调写接口、不改任何已有计算 */
+function pmMath(price,material,packaging,target){
+  const p=Number(price);
+  if(!Number.isFinite(p)||p<=0)return null;
+  const m=Math.max(0,Number(material)||0),k=Math.max(0,Number(packaging)||0);
+  const cost=m+k,margin=p-cost,rate=margin/p*100;
+  const t=Number(target);
+  const targetPrice=(Number.isFinite(t)&&t>0&&t<100)?cost/(1-t/100):null;
+  return {cost,margin,rate,targetPrice};
+}
+window.openProductMargin=async()=>{
+  if(state.user.role==='store')return toast('仅运营和管理员可测算产品利润');
+  const sid=plStoreId();
+  const storeName=(state.stores||[]).find(x=>Number(x.id)===Number(sid))?.name||state.user.storeName||'当前门店';
+  let products=[];
+  try{if(sid)products=await api('/ordering/products?storeId='+encodeURIComponent(sid));}catch(e){products=[];}
+  window.__pmProducts=Array.isArray(products)?products:[];
+  const opts=['<option value="">手动输入</option>'].concat(window.__pmProducts.map(p=>`<option value="${p.id}">${esc(p.name)} · ${moneyPL(p.unit_price)}/个</option>`)).join('');
+  modal(`<div class="sectionTitle"><div><h2>产品利润测算</h2><span class="templateHint">${esc(storeName)} · 现输现算，不保存；售价、原料、包材都可手动改</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="form" style="margin-top:12px"><label class="label"><span>产品</span><select class="input" id="pmProduct" onchange="pmPickProduct(this)">${opts}</select></label><label class="label"><span>产品名称</span><input class="input" id="pmName" type="text" placeholder="如：原味提拉米苏"></label><label class="label"><span>售价 / 个（元）</span><input class="input" id="pmPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="pmCalc()"></label><label class="label"><span>原料成本 / 个（元）</span><input class="input" id="pmMaterial" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="pmCalc()"></label><label class="label"><span>包材成本 / 个（元）</span><input class="input" id="pmPackaging" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="pmCalc()"></label><label class="label"><span>目标毛利率 %（可选）</span><input class="input" id="pmTarget" type="number" min="0" max="99.9" step="0.1" inputmode="decimal" placeholder="如 60" oninput="pmCalc()"></label></div><div id="pmResult" style="margin-top:12px"></div><div class="heroNote">只做定价测算，不保存、不改任何数据：单位毛利 = 售价 − 原料成本 − 包材成本；不计人工、房租等分摊费用。</div>`);
+  pmCalc();
+};
+window.pmPickProduct=sel=>{
+  const id=sel?sel.value:'';
+  const nameEl=$('#pmName'),priceEl=$('#pmPrice');
+  if(!id){if(nameEl)nameEl.value='';if(priceEl)priceEl.value='';pmCalc();return;}
+  const p=(window.__pmProducts||[]).find(x=>String(x.id)===String(id));
+  if(!p)return;
+  if(nameEl)nameEl.value=p.name||'';
+  if(priceEl)priceEl.value=(p.unit_price===null||p.unit_price===undefined)?'':String(p.unit_price);
+  pmCalc();
+};
+window.pmCalc=()=>{
+  const box=$('#pmResult');if(!box)return;
+  const val=id=>{const el=$('#'+id);return el?el.value:''};
+  const r=pmMath(val('pmPrice'),val('pmMaterial'),val('pmPackaging'),val('pmTarget'));
+  if(!r){box.innerHTML='<div class="muted" style="font-size:13px">先填售价，就能看到单位毛利和毛利率。</div>';return;}
+  const neg=r.margin<0;
+  let rows=`<tr><td>单位毛利</td><td class="amt"><b class="${neg?'plWarn':''}">${moneyPL(r.margin)}</b>${neg?' <span class="plWarn">低于成本</span>':''}</td></tr><tr><td>毛利率</td><td class="amt"><b>${r.rate.toFixed(1)}%</b></td></tr>`;
+  if(r.targetPrice!==null)rows+=`<tr><td>目标售价（毛利率 ${Number(val('pmTarget'))}%）</td><td class="amt"><b>${moneyPL(r.targetPrice)}</b></td></tr>`;
+  box.innerHTML=`<div class="tableWrap plFormTable"><table class="table"><tbody>${rows}</tbody></table></div>`;
 };
 
 /* ---- 损益表填写向导（V5.3.22）----
@@ -1914,6 +1956,7 @@ async function loadLabor(){
   state.laborWages=wages;
   state.laborWagesMonth=month;
   await loadLaborHours(state.laborDate||today());
+  if(state.laborTab==='monthly')await loadLaborMonthHours(month);
 }
 async function loadLaborHours(date){
   const sid=laborStoreId();
@@ -1925,7 +1968,7 @@ async function loadLaborHours(date){
   state.laborDraftHours={...map};
   state.laborHoursDate=date;
 }
-window.setLaborTab=t=>{state.laborTab=t;if(t==='hours'&&state.laborHoursDate!==(state.laborDate||today())){loadLaborHours(state.laborDate||today()).then(render).catch(e=>toast(e.message))}else render()};
+window.setLaborTab=t=>{state.laborTab=t;if(t==='hours'&&state.laborHoursDate!==(state.laborDate||today())){loadLaborHours(state.laborDate||today()).then(render).catch(e=>toast(e.message))}else if(t==='monthly'){const m=state.laborMonth||fmtDateLocal(new Date()).slice(0,7);if(state.laborMonthHoursMonth!==m){loadLaborMonthHours(m).then(render).catch(e=>toast(e.message))}else render()}else render()};
 window.setLaborStore=v=>{state.laborStore=v;loadLabor().then(render).catch(e=>toast(e.message))};
 window.setLaborMonth=v=>{state.laborMonth=v;loadLabor().then(render).catch(e=>toast(e.message))};
 window.setLaborDate=v=>{state.laborDate=v;loadLaborHours(v).then(render).catch(e=>toast(e.message))};
@@ -1942,10 +1985,10 @@ function labor(c){
   const storeName=sid==='hq'?'总部':((state.stores||[]).find(x=>Number(x.id)===Number(sid))?.name||u.storeName||'当前门店');
   const storeSelect=isStore?'':`<select class="input" onchange="setLaborStore(this.value)">${(state.stores||[]).filter(x=>x.status==='active').map(x=>`<option value="${x.id}" ${Number(sid)===Number(x.id)?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="hq" ${sid==='hq'?'selected':''}>总部</option></select>`;
   const tab=canWage?(state.laborTab||'staff'):'hours';
-  c.innerHTML=`<section class="pageHead"><div><div class="eyebrow">LABOR · 工时与工资</div><h1>工时工资</h1><p>${canWage?'工资标准、每日工时与日工资自动测算；人力成本自动计入月度损益。':'每日工时录入；人力成本自动计入月度损益。'}</p></div></section>
+  c.innerHTML=`<section class="pageHead"><div><div class="eyebrow">LABOR · 工时与工资</div><h1>工时工资</h1><p>${canWage?'工资标准、每日/按月工时与日工资自动测算；人力成本自动计入月度损益。':'每日/按月工时录入；人力成本自动计入月度损益。'}</p></div></section>
   <section class="filters">${storeSelect}<div class="periodChips">${[['本月',0],['上月',-1]].map(([l,o])=>{const mv=monthStrOf(o);return `<button class="${month===mv?'on':''}" onclick="setLaborMonth('${mv}')">${l}</button>`}).join('')}</div><input class="input" type="month" value="${month}" onchange="setLaborMonth(this.value)"><span class="muted" style="align-self:center">${esc(storeName)}</span></section>
-  <div class="tabs">${canWage?`<button class="${tab==='staff'?'on':''}" onclick="setLaborTab('staff')">工资标准</button>`:''}<button class="${tab==='hours'?'on':''}" onclick="setLaborTab('hours')">每日工时</button>${canWage?`<button class="${tab==='wages'?'on':''}" onclick="setLaborTab('wages')">日工资</button>`:''}</div>
-  ${tab==='staff'?laborStaffHtml(canWage,isAdmin):tab==='hours'?laborHoursHtml():laborWagesHtml()}`;
+  <div class="tabs">${canWage?`<button class="${tab==='staff'?'on':''}" onclick="setLaborTab('staff')">工资标准</button>`:''}<button class="${tab==='hours'?'on':''}" onclick="setLaborTab('hours')">每日工时</button><button class="${tab==='monthly'?'on':''}" onclick="setLaborTab('monthly')">按月录入</button>${canWage?`<button class="${tab==='wages'?'on':''}" onclick="setLaborTab('wages')">日工资</button>`:''}</div>
+  ${tab==='staff'?laborStaffHtml(canWage,isAdmin):tab==='hours'?laborHoursHtml():tab==='monthly'?laborMonthHtml():laborWagesHtml()}`;
 }
 function laborStaffHtml(canWage,isAdmin){
   const rows=state.laborStaff;
@@ -2027,6 +2070,101 @@ window.saveLaborHours=async button=>{
     const items=[...document.querySelectorAll('.laborHours')].map(el=>({staffId:Number(el.dataset.staffId),date,hours:Number(el.value||0)}));
     const out=await api('/work-hours',{method:'PUT',body:JSON.stringify({items})});
     toast(`工时已保存（${out.saved||0} 条，清空 ${out.deleted||0} 条）`);
+    state.plFillStatus=null;
+    await loadLabor();render();
+  }catch(e){toast(e.message)}finally{restore()}
+};
+/* V5.3.33 · 按月录入：每人一个月一个总数，保存时按规则拆到每天再调现有批量接口；
+   拆分规则（纯函数 splitMonthHours）：总数 H、应出勤天数 D（超过当月天数时按当月天数算），
+   第 1..D-1 天每天 base（H/D 向下取 0.5），第 D 天补余数，D 天之后为 0；H=0 表示清空该人本月。 */
+function splitMonthHours(total,workdays,daysInMonth){
+  const H=Number(total)||0;
+  const D=Math.max(0,Math.min(Number(workdays)||0,Number(daysInMonth)||0));
+  if(D<=0||H<0)return null;
+  const base=Math.floor((H/D)/0.5)*0.5;
+  const days=[];
+  for(let d=1;d<=D;d++)days.push(d<D?base:Math.round((H-base*(D-1))*100)/100);
+  return days;
+}
+function laborMonthWage(s,total,daysInMonth){
+  const days=splitMonthHours(total,s.workdays_per_month,daysInMonth);
+  if(!days)return null;
+  let sum=0;
+  for(const h of days){const w=calcWageFront(s,h);if(w===null)return null;sum+=w}
+  return Math.round(sum*100)/100;
+}
+async function loadLaborMonthHours(month){
+  const sid=laborStoreId();
+  if(sid===null){state.laborMonthTotals={};state.laborMonthHoursMonth=month;return}
+  const rows=await api(`/work-hours?storeId=${encodeURIComponent(sid)}&month=${month}`);
+  const totals={};
+  for(const r of rows)totals[r.staffId]=Math.round(((totals[r.staffId]||0)+Number(r.hours||0))*100)/100;
+  state.laborMonthTotals=totals;
+  state.laborMonthHoursMonth=month;
+}
+function laborMonthHtml(){
+  const month=state.laborMonth||fmtDateLocal(new Date()).slice(0,7);
+  const parts=month.split('-').map(Number);
+  const daysInMonth=new Date(parts[0],parts[1],0).getDate();
+  const isStore=state.user.role==='store';
+  const staff=(state.laborStaff||[]).filter(x=>Number(x.enabled));
+  const totals=state.laborMonthTotals||{};
+  if(state.laborStaff===null)return `<section class="card"><div class="empty"></div></section>`;
+  const groups=[['front','前厅'],['kitchen','后厨'],['hq','总部']];
+  const groupHtml=groups.map(([g,label])=>{
+    const list=staff.filter(x=>x.group===g);
+    if(!list.length)return '';
+    const rows=list.map(s=>{
+      const D=Math.max(0,Math.min(Number(s.workdays_per_month)||0,daysInMonth));
+      const total=Number(totals[s.id]||0);
+      const wage=isStore?null:laborMonthWage(s,total,daysInMonth);
+      return `<div style="display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)"><div style="flex:1 1 150px;min-width:140px"><b>${esc(s.name)}</b> <span class="muted" style="font-size:12px">${esc(s.position||'—')} · ${laborTypeName(s.employment_type)} · 应出勤 ${s.workdays_per_month||'—'} 天</span></div><div style="flex:0 0 150px;min-width:140px"><span class="muted" style="font-size:12px">本月总工时（小时）</span><input class="input laborMonthHours" type="number" min="0" max="${24*D}" step="0.5" data-staff-id="${s.id}" value="${total||''}" oninput="previewLaborMonthWage(this)"></div>${isStore?'':`<span style="flex:0 0 auto;font-weight:700;white-space:nowrap" data-month-wage-for="${s.id}">${wage===null?'—':moneyPL(wage)}</span>`}</div>`;
+    }).join('');
+    return `<h3 style="margin:16px 0 4px">${label} · ${list.length} 人</h3>${rows}`;
+  }).join('');
+  return `<section class="card"><div class="sectionTitle"><div><h2>按月录入 · ${esc(month)}</h2><span class="muted">每人一个月一个总数</span></div><div class="headActions"><button class="btn orange small" onclick="saveLaborMonthHours(this)">保存本月工时</button></div></div><div class="heroNote">按月填总数，保存后按每天 8 小时先排满、剩余算加班分到各天；会覆盖这个人本月已填的每天明细，要保留某天实际数的，填完再去按天改那一天。兼职按小时算，拆分不影响结果。</div>${groupHtml||'<div class="empty">暂无启用员工</div>'}<div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end"><button class="btn orange" onclick="saveLaborMonthHours(this)">保存本月工时</button></div></section>`;
+}
+window.previewLaborMonthWage=input=>{
+  const id=Number(input.dataset.staffId);
+  const s=(state.laborStaff||[]).find(x=>Number(x.id)===id);
+  const cell=document.querySelector(`[data-month-wage-for="${id}"]`);
+  if(!s||!cell)return;
+  const month=state.laborMonth||fmtDateLocal(new Date()).slice(0,7);
+  const parts=month.split('-').map(Number);
+  const daysInMonth=new Date(parts[0],parts[1],0).getDate();
+  const w=laborMonthWage(s,Number(input.value||0),daysInMonth);
+  cell.textContent=w===null?'—':moneyPL(w);
+};
+window.saveLaborMonthHours=async button=>{
+  const month=state.laborMonth||fmtDateLocal(new Date()).slice(0,7);
+  const parts=month.split('-').map(Number);
+  const daysInMonth=new Date(parts[0],parts[1],0).getDate();
+  const totals=state.laborMonthTotals||{};
+  const items=[];
+  let changed=0;
+  for(const el of document.querySelectorAll('.laborMonthHours')){
+    const id=Number(el.dataset.staffId);
+    const s=(state.laborStaff||[]).find(x=>Number(x.id)===id);
+    if(!s)continue;
+    const H=Number(el.value||0);
+    if(!Number.isFinite(H)||H<0){toast(`${s.name} 的总工时须为非负数字`);return}
+    if(Math.abs(H-Number(totals[id]||0))<=0.001)continue;
+    const D=Math.max(0,Math.min(Number(s.workdays_per_month)||0,daysInMonth));
+    if(D<=0){toast(`${s.name} 没有应出勤天数，先在工资标准里填好再按月录入`);return}
+    if(H>24*D){toast(`${s.name} 本月总工时不能超过 ${24*D} 小时`);return}
+    const days=splitMonthHours(H,D,daysInMonth);
+    if(!days){toast(`${s.name} 的总工时拆分失败`);return}
+    const last=days[D-1];
+    if(last<0||last>24){toast(`${s.name} 的总数按规则拆到最后一天会超过 24 小时，请改小一点再保存`);return}
+    changed++;
+    for(let d=1;d<=daysInMonth;d++)items.push({staffId:id,date:`${month}-${String(d).padStart(2,'0')}`,hours:d<=D?days[d-1]:0});
+  }
+  if(!changed)return toast('没有改动');
+  const restore=busy(button,'保存中…');
+  try{
+    const out=await api('/work-hours',{method:'PUT',body:JSON.stringify({items})});
+    toast(`本月工时已保存（${out.saved||0} 条，清空 ${out.deleted||0} 条）`);
+    state.plFillStatus=null;
     await loadLabor();render();
   }catch(e){toast(e.message)}finally{restore()}
 };
