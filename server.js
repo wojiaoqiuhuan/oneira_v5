@@ -737,7 +737,7 @@ async function seedTownBuildings() {
   await put('b-hq', 'hq', '总部大楼', '品牌总部', 7, 6, 9, 2, null);
   await put('b-factory', 'factory', '中央工厂', '中央工厂', 27, 6, 8, 2, null);
   const stores = await q("SELECT id,name FROM stores WHERE status='active' ORDER BY id");
-  /* 门店槽位（瓦片×2）与前端 townBuildings() 同一套：旗舰 (15.2,8.4)，其余按小序号取下表 */
+  /* 门店槽位（瓦片×2）：旗舰 (15.2,8.4)，其余按小序号取下表 */
   const SLOTS = [{x:5,y:31},{x:12,y:40},{x:23,y:40},{x:30,y:31},{x:5,y:17}];
   const OLD_SLOTS = [{x:17,y:70},{x:47,y:75},{x:77,y:70},{x:107,y:75},{x:135,y:70},{x:15,y:43},{x:140,y:43},{x:77,y:90}];
   const SLOT_FW = [4,4,4,4,5];
@@ -856,7 +856,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.35-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.36-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();

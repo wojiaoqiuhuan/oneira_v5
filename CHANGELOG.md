@@ -1,3 +1,6 @@
+# V5.3.36 — 2026-12-08
+- 修 V5.3.35 上线后登录页报错 “requestMapInit is not defined”（用户 2026-12-08 手机截图：登录页底部弹出该错误）。① 原因：撤出地图时删了 requestMapInit 的定义（原在门店地图代码段），但 home() 末尾的调用没删掉；每次渲染总览页都会调它。② 影响（已按代码链确认）：登录后 load() 拉完数据调 render() → view() → home()，最后一行抛 ReferenceError，load() 的 catch 把 token 删掉、跳回登录页并 toast 报错原文——等于所有角色都进不去工作台，是 P0 回归，不是小提示。③ 修：删掉 home() 末尾的 requestMapInit() 调用（1 处）；顺带清理地图死 CSS（.mapCard、.pinDot 相关 6 处样式定义，无任何元素再用）和 server.js 种子注释里对已删函数 townBuildings() 的引用（注释，不执行）。④ 版本统一：package.json、server.js 健康检查、登录页三处统一成 5.3.36。⑤ 复查：按 standalone-town 包里删掉的代码段定义的全部函数名（地图 11 个 + 小镇 70 余个）逐个在本地副本里搜，0 残留；另查 analyticsMap、mapCard、mapBox、homeMapCollapsed、townMode、townCanvas、pixi、leaflet 等标识全部 0 处。未验证：本地无真实 MySQL 与真机，须等用户发布后在手机上验收（登录能进工作台、总览页正常显示、不再弹该错误、12 个功能逐个打开正常、11 月日报仍为 145 条）。
+
 # V5.3.35 — 2026-12-08
 - 撤掉像素小镇与门店地图（用户 2026-12-08 决定：小镇全是 bug、完全不是空间那个样子，修一版也达不到，改为直接撤掉）。① 删：顶栏“小镇模式”切换按钮与小镇模式、像素小镇页/详情面板/建筑管理入口与全部小镇 JS/CSS、PixiJS 引入、总览页小镇入口、门店地图（Leaflet + 高德瓦片 + SVG 兜底）与地图卡片；总览页恢复为没有小镇/地图入口的状态；新增门店提示里“显示在地图上”改为只提天气。② 留：town_buildings 表与迁移 016/017 留库休眠，不删数据；/api/town/* 接口留着不动；门店经纬度与天气功能不动（storeGeo 保留，只供天气用）；精灵图文件留在 public/assets/sprites/ 未引用。③ 小镇代码已打包存到 workspace/work/oneira-town-phase3/standalone-town/（小镇与地图代码段、迁移复印件、素材清单、恢复说明），以后可凭包接回。④ V5.3.32 产品利润测算、V5.3.33 工时按月录入、V5.3.34 分摊测算一字不动。
 
