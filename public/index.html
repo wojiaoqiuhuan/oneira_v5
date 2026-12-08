@@ -693,7 +693,7 @@ async function loadAnalytics(){const from=state.analyticsFrom||monthStart(),to=s
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.37</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">请选择门店</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.38</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">请选择门店</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 function navItem(key,label,ico,show=true){return show?`<button class="${state.tab===key?'on':''}" onclick="tab('${key}')">${icon(ico)}${label}</button>`:''}
 window.openAIAnalysis=()=>{const job=state.aiAnalysis||{};modal(`<div class="sectionTitle"><div><h2>AI 经营分析</h2><span class="templateHint">关闭弹窗后仍会在后台运行，完成后可在分析页复制</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="form"><textarea class="input" id="aiPrompt" rows="3" placeholder="例如：重点找出营业额下降、损耗偏高和需要跟进的门店">请分析经营趋势、异常指标、门店差异和下一步行动建议。</textarea>${job.status==='running'?'<div class="aiProgress">分析任务正在后台运行，可关闭此弹窗。</div>':job.status==='done'?'<div class="aiAnswer">'+esc(job.content).replaceAll('\n','<br>')+'</div><button class="btn light small" onclick="copyAIResult()">一键复制分析</button>':job.status==='error'?'<div class="aiError">'+esc(job.error)+'</div>':''}<button class="btn orange" onclick="runAIAnalysis(this)" ${job.status==='running'?'disabled':''}>${job.status==='running'?'后台分析中…':'开始分析'}</button></div>`)};
@@ -1277,8 +1277,9 @@ window.toggleForecastLock=async(field,locked)=>{
 };
 
 /* V5.3.32 · 产品利润测算：现输现算的定价工具——选产品自动带售价、也可全部手动填；不保存、不调写接口、不改任何已有计算；
-   V5.3.34 · 加上分摊费用：人工、房租、其他固定费用按本月销量平摊进每件成本，算全成本毛利与全成本目标售价；预填优先复用损益表 state，没有再调现有只读接口 */
-function pmMath(price,material,packaging,target,alloc){
+   V5.3.34 · 加上分摊费用：人工、房租、其他固定费用按本月销量平摊进每件成本，算全成本毛利与全成本目标售价；预填优先复用损益表 state，没有再调现有只读接口
+   V5.3.38 · 加上纯利：实收单价按平均优惠率折算，再扣增值税、手续费、R48，纯利 = 实收 − 增值税 − 全部成本 − 手续费 − R48；增值税口径与 buildDailyPL 一致（实收 × 税率 ÷（1 + 税率）） */
+function pmMath(price,material,packaging,target,alloc,rates){
   const p=Number(price);
   if(!Number.isFinite(p)||p<=0)return null;
   const m=Math.max(0,Number(material)||0),k=Math.max(0,Number(packaging)||0);
@@ -1293,28 +1294,53 @@ function pmMath(price,material,packaging,target,alloc){
   const fullCost=cost+laborA+rentA+otherA;
   const fullMargin=p-fullCost,fullRate=fullMargin/p*100;
   const fullTargetPrice=(Number.isFinite(t)&&t>0&&t<100)?fullCost/(1-t/100):null;
-  return {cost,margin,rate,targetPrice,laborA,rentA,otherA,fullCost,fullMargin,fullRate,fullTargetPrice};
+  const rt=rates||{};
+  const disc=Math.min(100,Math.max(0,Number(rt.discount)||0));
+  const vatR=Math.max(0,Number(rt.vat)||0);
+  const feeR=Math.max(0,Number(rt.fee)||0);
+  const r48R=Math.max(0,Number(rt.r48)||0);
+  const receivedUnit=p*(1-disc/100);
+  const discountUnit=p-receivedUnit;
+  const vatUnit=receivedUnit*(vatR/100)/(1+vatR/100);
+  const feeUnit=receivedUnit*feeR/100;
+  const r48Unit=(receivedUnit-vatUnit)*r48R/100;
+  const netProfit=receivedUnit-vatUnit-m-k-laborA-rentA-otherA-feeUnit-r48Unit;
+  const netRate=netProfit/p*100;
+  return {cost,margin,rate,targetPrice,laborA,rentA,otherA,fullCost,fullMargin,fullRate,fullTargetPrice,receivedUnit,discountUnit,vatUnit,feeUnit,r48Unit,netProfit,netRate};
 }
 /* V5.3.34 · 分摊费用预填：优先复用损益表页已有的 state（state.pl 或 plRange.monthlyActual，要求同月同店），没有再调现有只读接口；
-   人工 = 当月人力总额（前厅＋后厨＋总部分摊）；房租 = 固定租金＋提成租金；其他 = 其余 10 项固定费用合计；销量 = 当月日报订单量合计。
+   人工 = 当月人力总额（前厅＋后厨＋总部分摊）；房租 = 固定租金＋提成租金；其他 = 其余 10 项固定费用合计；销量 = 当月日报订单量合计；
+   V5.3.38 · 平均优惠率 = 当月日报优惠 ÷ 营业额，用同一份 analytics 数据算，当月无日报（营业额为 0）时返回空，让用户手填。
    取不到（当月没录、接口失败）对应项返回 ''，输入框留空让用户手填。 */
 const PM_OTHER_FIXED=['labor_social','dorm_fee','marketing_fee','utilities_fee','office_fee','supplies_cost','storage_fee','other_fee','transport_fee','depreciation'];
 async function pmPrefillAlloc(sid,month){
   const mFrom=month+'-01';
   const mTo=month+'-'+String(new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate()).padStart(2,'0');
-  let labor=null,costs=null,orders=null;
+  let labor=null,costs=null,orders=null,discountRate=null;
   const pl=(state.pl&&state.pl.month===month&&Number(state.pl.storeId)===Number(sid))?state.pl
     :(state.plRange&&state.plRange.monthlyActual&&state.plRange.monthlyActual.month===month)?state.plRange.monthlyActual:null;
   if(pl){labor=Number(pl.laborTotal||0);costs=pl.costs||{};}
-  if(state.analytics&&state.analyticsFrom===mFrom&&state.analyticsTo===mTo&&String(state.analyticsStore)===String(sid))orders=Number(state.analytics.totals?.orders||0);
+  const discRate=t=>{const rev=Number(t?.revenue||0);return rev>0?Math.round(Number(t?.discounts||0)/rev*1000)/10:null;};
+  if(state.analytics&&state.analyticsFrom===mFrom&&state.analyticsTo===mTo&&String(state.analyticsStore)===String(sid)){orders=Number(state.analytics.totals?.orders||0);discountRate=discRate(state.analytics.totals);}
   const jobs=[];
   if(labor===null||costs===null)jobs.push(api('/daily-wages?storeId='+encodeURIComponent(sid)+'&month='+encodeURIComponent(month)).then(d=>{labor=Number(d.grandTotal||0);}).catch(()=>{}));
   if(costs===null)jobs.push(api('/monthly-costs?storeId='+encodeURIComponent(sid)+'&month='+encodeURIComponent(month)).then(c=>{costs=c.costs||{};}).catch(()=>{}));
-  if(orders===null)jobs.push(api('/analytics?from='+mFrom+'&to='+mTo+'&storeId='+encodeURIComponent(sid)+'&metric=revenue').then(a=>{orders=Number(a.totals?.orders||0);}).catch(()=>{}));
+  if(orders===null)jobs.push(api('/analytics?from='+mFrom+'&to='+mTo+'&storeId='+encodeURIComponent(sid)+'&metric=revenue').then(a=>{orders=Number(a.totals?.orders||0);discountRate=discRate(a.totals);}).catch(()=>{}));
   await Promise.all(jobs);
   const rent=(Number(costs?.rent_fixed||0))+(Number(costs?.rent_commission||0));
   const other=PM_OTHER_FIXED.reduce((s,f)=>s+Number(costs?.[f]||0),0);
-  return {labor:labor===null?'':labor,rent:costs===null?'':rent,other:costs===null?'':other,sales:orders===null?'':orders,month};
+  return {labor:labor===null?'':labor,rent:costs===null?'':rent,other:costs===null?'':other,sales:orders===null?'':orders,discountRate:discountRate===null?'':discountRate,month};
+}
+/* V5.3.38 · 优惠与税费预填：增值税率、手续费率、R48 取当月 pl_forecasts 的 vat_rate、payment_daily_pct、r48_pct；
+   优先复用损益表页已加载的 state.plForecasts（要求同月同店），没有再调现有只读接口 GET /api/pl-forecasts；
+   接口返回的行由服务端 getForecasts 自动按默认值补齐（6%、1.2%、3%），这里的默认值只是兜底，取不到时才用。 */
+async function pmPrefillRates(sid,month){
+  let rows=null;
+  if(state.plForecastMonth===month&&state.plForecasts&&Number(state.plForecasts.storeId)===Number(sid)&&Array.isArray(state.plForecasts.rows))rows=state.plForecasts.rows;
+  if(!rows){try{const d=await api('/pl-forecasts?storeId='+encodeURIComponent(sid)+'&month='+encodeURIComponent(month));rows=Array.isArray(d.rows)?d.rows:[];}catch(e){rows=[];}}
+  const m={};rows.forEach(f=>{if(f&&f.field)m[f.field]=Number(f.value);});
+  const pick=(f,def)=>Number.isFinite(m[f])?m[f]:def;
+  return {vat:pick('vat_rate',6),fee:pick('payment_daily_pct',1.2),r48:pick('r48_pct',3)};
 }
 window.openProductMargin=async()=>{
   if(state.user.role==='store')return toast('仅运营和管理员可测算产品利润');
@@ -1323,11 +1349,12 @@ window.openProductMargin=async()=>{
   let products=[];
   try{if(sid)products=await api('/ordering/products?storeId='+encodeURIComponent(sid));}catch(e){products=[];}
   const month=(state.plFrom||today()).slice(0,7);
-  let alloc={labor:'',rent:'',other:'',sales:'',month};
-  try{if(sid)alloc=await pmPrefillAlloc(sid,month);}catch(e){}
+  let alloc={labor:'',rent:'',other:'',sales:'',discountRate:'',month};
+  let rates={vat:6,fee:1.2,r48:3};
+  try{if(sid){alloc=await pmPrefillAlloc(sid,month);rates=await pmPrefillRates(sid,month);}}catch(e){}
   window.__pmProducts=Array.isArray(products)?products:[];
   const opts=['<option value="">手动输入</option>'].concat(window.__pmProducts.map(p=>`<option value="${p.id}">${esc(p.name)} · ${moneyPL(p.unit_price)}/个</option>`)).join('');
-  modal(`<div class="sectionTitle"><div><h2>产品利润测算</h2><span class="templateHint">${esc(storeName)} · 现输现算，不保存；售价、原料、包材都可手动改</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="form" style="margin-top:12px"><label class="label"><span>产品</span><select class="input" id="pmProduct" onchange="pmPickProduct(this)">${opts}</select></label><label class="label"><span>产品名称</span><input class="input" id="pmName" type="text" placeholder="如：原味提拉米苏"></label><label class="label"><span>售价 / 个（元）</span><input class="input" id="pmPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="pmCalc()"></label><label class="label"><span>原料成本 / 个（元）</span><input class="input" id="pmMaterial" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="pmCalc()"></label><label class="label"><span>包材成本 / 个（元）</span><input class="input" id="pmPackaging" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="pmCalc()"></label><label class="label"><span>目标毛利率 %（可选）</span><input class="input" id="pmTarget" type="number" min="0" max="99.9" step="0.1" inputmode="decimal" placeholder="如 60" oninput="pmCalc()"></label></div><div style="margin-top:14px;font-weight:700">分摊费用 <span class="templateHint">${esc(month)} · 已按当月数据预填，都可手动改</span></div><div class="form" style="margin-top:8px"><label class="label"><span>本月人工总额（元）</span><input class="input" id="pmLabor" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${alloc.labor}" oninput="pmCalc()"></label><label class="label"><span>本月房租（元）</span><input class="input" id="pmRent" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${alloc.rent}" oninput="pmCalc()"></label><label class="label"><span>本月其他固定费用（元）</span><input class="input" id="pmOther" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${alloc.other}" oninput="pmCalc()"></label><label class="label"><span>本月销量（单）</span><input class="input" id="pmSales" type="number" min="0" step="1" inputmode="decimal" placeholder="0" value="${alloc.sales}" oninput="pmCalc()"></label></div><div class="heroNote">分摊按本月订单量平摊，每件产品分摊相同金额；如按件数算，把实际件数填进销量。</div><div id="pmResult" style="margin-top:12px"></div><div class="heroNote">只做定价测算，不保存、不改任何数据：全成本 = 原料＋包材＋人工、房租、其他固定费用按本月销量平摊。</div>`);
+  modal(`<div class="sectionTitle"><div><h2>产品利润测算</h2><span class="templateHint">${esc(storeName)} · 现输现算，不保存；售价、原料、包材都可手动改</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="form" style="margin-top:12px"><label class="label"><span>产品</span><select class="input" id="pmProduct" onchange="pmPickProduct(this)">${opts}</select></label><label class="label"><span>产品名称</span><input class="input" id="pmName" type="text" placeholder="如：原味提拉米苏"></label><label class="label"><span>售价 / 个（元）</span><input class="input" id="pmPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="pmCalc()"></label><label class="label"><span>原料成本 / 个（元）</span><input class="input" id="pmMaterial" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="pmCalc()"></label><label class="label"><span>包材成本 / 个（元）</span><input class="input" id="pmPackaging" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="pmCalc()"></label><label class="label"><span>目标毛利率 %（可选）</span><input class="input" id="pmTarget" type="number" min="0" max="99.9" step="0.1" inputmode="decimal" placeholder="如 60" oninput="pmCalc()"></label></div><div style="margin-top:14px;font-weight:700">分摊费用 <span class="templateHint">${esc(month)} · 已按当月数据预填，都可手动改</span></div><div class="form" style="margin-top:8px"><label class="label"><span>本月人工总额（元）</span><input class="input" id="pmLabor" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${alloc.labor}" oninput="pmCalc()"></label><label class="label"><span>本月房租（元）</span><input class="input" id="pmRent" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${alloc.rent}" oninput="pmCalc()"></label><label class="label"><span>本月其他固定费用（元）</span><input class="input" id="pmOther" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${alloc.other}" oninput="pmCalc()"></label><label class="label"><span>本月销量（单）</span><input class="input" id="pmSales" type="number" min="0" step="1" inputmode="decimal" placeholder="0" value="${alloc.sales}" oninput="pmCalc()"></label></div><div class="heroNote">分摊按本月订单量平摊，每件产品分摊相同金额；如按件数算，把实际件数填进销量。</div><div style="margin-top:14px;font-weight:700">优惠与税费 <span class="templateHint">${esc(month)} · 已按当月数据预填，都可手动改</span></div><div class="form" style="margin-top:8px"><label class="label"><span>平均优惠率 %</span><input class="input" id="pmDiscount" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="如 16.5" value="${alloc.discountRate}" oninput="pmCalc()"></label><label class="label"><span>增值税率 %</span><input class="input" id="pmVat" type="number" min="0" step="0.1" inputmode="decimal" placeholder="6" value="${rates.vat}" oninput="pmCalc()"></label><label class="label"><span>手续费率 %</span><input class="input" id="pmFee" type="number" min="0" step="0.1" inputmode="decimal" placeholder="1.2" value="${rates.fee}" oninput="pmCalc()"></label><label class="label"><span>R48 %</span><input class="input" id="pmR48" type="number" min="0" step="0.1" inputmode="decimal" placeholder="3" value="${rates.r48}" oninput="pmCalc()"></label></div><div class="heroNote">优惠按本店当月平均优惠率算；增值税、手续费、R48 按损益表预判率算，都能改。</div><div id="pmResult" style="margin-top:12px"></div><div class="heroNote">只做定价测算，不保存、不改任何数据：全成本 = 原料＋包材＋人工、房租、其他固定费用按本月销量平摊；纯利 = 实收 − 增值税 − 全部成本 − 手续费 − R48。</div>`);
   pmCalc();
 };
 window.pmPickProduct=sel=>{
@@ -1343,7 +1370,7 @@ window.pmPickProduct=sel=>{
 window.pmCalc=()=>{
   const box=$('#pmResult');if(!box)return;
   const val=id=>{const el=$('#'+id);return el?el.value:''};
-  const r=pmMath(val('pmPrice'),val('pmMaterial'),val('pmPackaging'),val('pmTarget'),{labor:val('pmLabor'),rent:val('pmRent'),other:val('pmOther'),sales:val('pmSales')});
+  const r=pmMath(val('pmPrice'),val('pmMaterial'),val('pmPackaging'),val('pmTarget'),{labor:val('pmLabor'),rent:val('pmRent'),other:val('pmOther'),sales:val('pmSales')},{discount:val('pmDiscount'),vat:val('pmVat'),fee:val('pmFee'),r48:val('pmR48')});
   if(!r){box.innerHTML='<div class="muted" style="font-size:13px">先填售价，就能看到单位毛利和毛利率。</div>';return;}
   const neg=r.margin<0;
   let rows=`<tr><td>单位毛利</td><td class="amt"><b class="${neg?'plWarn':''}">${moneyPL(r.margin)}</b>${neg?' <span class="plWarn">低于成本</span>':''}</td></tr><tr><td>毛利率</td><td class="amt"><b>${r.rate.toFixed(1)}%</b></td></tr>`;
@@ -1351,6 +1378,8 @@ window.pmCalc=()=>{
   const fneg=r.fullMargin<0;
   rows+=`<tr><td colspan="2" style="padding-top:10px"><b>分摊后（全成本）</b></td></tr><tr><td>每件分摊人工</td><td class="amt">${moneyPL(r.laborA)}</td></tr><tr><td>每件分摊房租</td><td class="amt">${moneyPL(r.rentA)}</td></tr><tr><td>每件分摊其他固定费用</td><td class="amt">${moneyPL(r.otherA)}</td></tr><tr><td>全部成本 / 个</td><td class="amt"><b>${moneyPL(r.fullCost)}</b></td></tr><tr><td>全成本毛利 / 个</td><td class="amt"><b class="${fneg?'plWarn':''}">${moneyPL(r.fullMargin)}</b>${fneg?' <span class="plWarn">低于成本</span>':''}</td></tr><tr><td>全成本毛利率</td><td class="amt"><b>${r.fullRate.toFixed(1)}%</b></td></tr>`;
   if(r.fullTargetPrice!==null)rows+=`<tr><td>全成本目标售价（毛利率 ${Number(val('pmTarget'))}%）</td><td class="amt"><b>${moneyPL(r.fullTargetPrice)}</b></td></tr>`;
+  const nneg=r.netProfit<0;
+  rows+=`<tr><td colspan="2" style="padding-top:10px"><b>纯利</b></td></tr><tr><td>实收单价</td><td class="amt">${moneyPL(r.receivedUnit)}</td></tr><tr><td>优惠 / 个</td><td class="amt">${moneyPL(r.discountUnit)}</td></tr><tr><td>增值税 / 个</td><td class="amt">${moneyPL(r.vatUnit)}</td></tr><tr><td>手续费 / 个</td><td class="amt">${moneyPL(r.feeUnit)}</td></tr><tr><td>R48 / 个</td><td class="amt">${moneyPL(r.r48Unit)}</td></tr><tr><td><b>纯利 / 个</b></td><td class="amt"><b class="${nneg?'plWarn':''}">${moneyPL(r.netProfit)}</b>${nneg?' <span class="plWarn">低于成本</span>':''} <span class="muted">纯利率 ${r.netRate.toFixed(1)}%</span></td></tr>`;
   box.innerHTML=`<div class="tableWrap plFormTable"><table class="table"><tbody>${rows}</tbody></table></div>`;
 };
 
