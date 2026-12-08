@@ -693,7 +693,7 @@ async function loadAnalytics(){const from=state.analyticsFrom||monthStart(),to=s
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.36</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">请选择门店</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.37</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div></section></main>`;let mode='store';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store"><option value="">请选择门店</option></select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{const select=$('#store');if(select)select.innerHTML='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}).catch(()=>{const select=$('#store');if(select)select.innerHTML='<option value="">门店列表加载失败，请刷新</option>'});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 function navItem(key,label,ico,show=true){return show?`<button class="${state.tab===key?'on':''}" onclick="tab('${key}')">${icon(ico)}${label}</button>`:''}
 window.openAIAnalysis=()=>{const job=state.aiAnalysis||{};modal(`<div class="sectionTitle"><div><h2>AI 经营分析</h2><span class="templateHint">关闭弹窗后仍会在后台运行，完成后可在分析页复制</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="form"><textarea class="input" id="aiPrompt" rows="3" placeholder="例如：重点找出营业额下降、损耗偏高和需要跟进的门店">请分析经营趋势、异常指标、门店差异和下一步行动建议。</textarea>${job.status==='running'?'<div class="aiProgress">分析任务正在后台运行，可关闭此弹窗。</div>':job.status==='done'?'<div class="aiAnswer">'+esc(job.content).replaceAll('\n','<br>')+'</div><button class="btn light small" onclick="copyAIResult()">一键复制分析</button>':job.status==='error'?'<div class="aiError">'+esc(job.error)+'</div>':''}<button class="btn orange" onclick="runAIAnalysis(this)" ${job.status==='running'?'disabled':''}>${job.status==='running'?'后台分析中…':'开始分析'}</button></div>`)};
@@ -1862,22 +1862,40 @@ window.saveLaborHours=async button=>{
   }catch(e){toast(e.message)}finally{restore()}
 };
 /* V5.3.33 · 按月录入：每人一个月一个总数，保存时按规则拆到每天再调现有批量接口；
-   拆分规则（纯函数 splitMonthHours）：总数 H、应出勤天数 D（超过当月天数时按当月天数算），
-   第 1..D-1 天每天 base（H/D 向下取 0.5），第 D 天补余数，D 天之后为 0；H=0 表示清空该人本月。 */
-function splitMonthHours(total,workdays,daysInMonth){
+   V5.3.37 · 拆分规则改了（旧规则把 D 天堆在 1–D 号、D+1 号之后全写 0，月末几天人力为 0 是错的）：
+   纯函数 splitMonthHours：总数 H、应出勤天数 D（超过当月天数时按当月天数算），
+   把 D 个出勤日均匀铺满整个月——休息日 R=当月天数-D，均匀分布在月中；offset 是该员工在列表中的序号，
+   休息日按序号轮换错开，保证门店每天都有人；前 D-1 个出勤日每天 base（H/D 向下取 0.5），
+   第 D 个出勤日补余数；返回 {days: 当月每天的小时数（休息日为 0）, remainder: 最后一个出勤日的小时数}；
+   H=0 表示清空该人本月（全返回 0）。月度工资总额只取决于每天工时的集合，与顺序无关，所以新旧规则总额一致。 */
+function splitMonthHours(total,workdays,daysInMonth,offset){
   const H=Number(total)||0;
-  const D=Math.max(0,Math.min(Number(workdays)||0,Number(daysInMonth)||0));
+  const M=Number(daysInMonth)||0;
+  const D=Math.max(0,Math.min(Number(workdays)||0,M));
   if(D<=0||H<0)return null;
   const base=Math.floor((H/D)/0.5)*0.5;
+  const remainder=Math.round((H-base*(D-1))*100)/100;
+  const R=M-D;
+  const rest=new Set();
+  for(let k=0;k<R;k++){
+    let d=Math.round((k+0.5)*M/R);
+    d=((d-1+(Number(offset)||0))%M)+1;
+    rest.add(d);
+  }
   const days=[];
-  for(let d=1;d<=D;d++)days.push(d<D?base:Math.round((H-base*(D-1))*100)/100);
-  return days;
+  let seen=0;
+  for(let d=1;d<=M;d++){
+    if(rest.has(d)){days.push(0);continue}
+    seen++;
+    days.push(seen<D?base:remainder);
+  }
+  return {days,remainder};
 }
-function laborMonthWage(s,total,daysInMonth){
-  const days=splitMonthHours(total,s.workdays_per_month,daysInMonth);
-  if(!days)return null;
+function laborMonthWage(s,total,daysInMonth,offset){
+  const sp=splitMonthHours(total,s.workdays_per_month,daysInMonth,offset);
+  if(!sp)return null;
   let sum=0;
-  for(const h of days){const w=calcWageFront(s,h);if(w===null)return null;sum+=w}
+  for(const h of sp.days){const w=calcWageFront(s,h);if(w===null)return null;sum+=w}
   return Math.round(sum*100)/100;
 }
 async function loadLaborMonthHours(month){
@@ -1898,18 +1916,20 @@ function laborMonthHtml(){
   const totals=state.laborMonthTotals||{};
   if(state.laborStaff===null)return `<section class="card"><div class="empty"></div></section>`;
   const groups=[['front','前厅'],['kitchen','后厨'],['hq','总部']];
+  let mi=0;
   const groupHtml=groups.map(([g,label])=>{
     const list=staff.filter(x=>x.group===g);
     if(!list.length)return '';
     const rows=list.map(s=>{
+      const off=mi++;
       const D=Math.max(0,Math.min(Number(s.workdays_per_month)||0,daysInMonth));
       const total=Number(totals[s.id]||0);
-      const wage=isStore?null:laborMonthWage(s,total,daysInMonth);
-      return `<div style="display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)"><div style="flex:1 1 150px;min-width:140px"><b>${esc(s.name)}</b> <span class="muted" style="font-size:12px">${esc(s.position||'—')} · ${laborTypeName(s.employment_type)} · 应出勤 ${s.workdays_per_month||'—'} 天</span></div><div style="flex:0 0 150px;min-width:140px"><span class="muted" style="font-size:12px">本月总工时（小时）</span><input class="input laborMonthHours" type="number" min="0" max="${24*D}" step="0.5" data-staff-id="${s.id}" value="${total||''}" oninput="previewLaborMonthWage(this)"></div>${isStore?'':`<span style="flex:0 0 auto;font-weight:700;white-space:nowrap" data-month-wage-for="${s.id}">${wage===null?'—':moneyPL(wage)}</span>`}</div>`;
+      const wage=isStore?null:laborMonthWage(s,total,daysInMonth,off);
+      return `<div style="display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)"><div style="flex:1 1 150px;min-width:140px"><b>${esc(s.name)}</b> <span class="muted" style="font-size:12px">${esc(s.position||'—')} · ${laborTypeName(s.employment_type)} · 应出勤 ${s.workdays_per_month||'—'} 天</span></div><div style="flex:0 0 150px;min-width:140px"><span class="muted" style="font-size:12px">本月总工时（小时）</span><input class="input laborMonthHours" type="number" min="0" max="${24*D}" step="0.5" data-staff-id="${s.id}" data-offset="${off}" value="${total||''}" oninput="previewLaborMonthWage(this)"></div>${isStore?'':`<span style="flex:0 0 auto;font-weight:700;white-space:nowrap" data-month-wage-for="${s.id}">${wage===null?'—':moneyPL(wage)}</span>`}</div>`;
     }).join('');
     return `<h3 style="margin:16px 0 4px">${label} · ${list.length} 人</h3>${rows}`;
   }).join('');
-  return `<section class="card"><div class="sectionTitle"><div><h2>按月录入 · ${esc(month)}</h2><span class="muted">每人一个月一个总数</span></div><div class="headActions"><button class="btn orange small" onclick="saveLaborMonthHours(this)">保存本月工时</button></div></div><div class="heroNote">按月填总数，保存后按每天 8 小时先排满、剩余算加班分到各天；会覆盖这个人本月已填的每天明细，要保留某天实际数的，填完再去按天改那一天。兼职按小时算，拆分不影响结果。</div>${groupHtml||'<div class="empty">暂无启用员工</div>'}<div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end"><button class="btn orange" onclick="saveLaborMonthHours(this)">保存本月工时</button></div></section>`;
+  return `<section class="card"><div class="sectionTitle"><div><h2>按月录入 · ${esc(month)}</h2><span class="muted">每人一个月一个总数</span></div><div class="headActions"><button class="btn light small" onclick="fillLaborMonthStandard(this)">一键按标准填满</button><button class="btn light small" onclick="resplitLaborMonth(this)">按新规则重新拆分本月</button><button class="btn orange small" onclick="saveLaborMonthHours(this)">保存本月工时</button></div></div><div class="heroNote">按月填总数，保存后按应出勤天数均匀拆到整个月，休息日错开、每人休息日不同，月度工资总额不变；会覆盖这个人本月已填的每天明细，要保留某天实际数的，填完再去按天改那一天。兼职按小时算，拆分不影响结果。</div>${groupHtml||'<div class="empty">暂无启用员工</div>'}<div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end"><button class="btn orange" onclick="saveLaborMonthHours(this)">保存本月工时</button></div></section>`;
 }
 window.previewLaborMonthWage=input=>{
   const id=Number(input.dataset.staffId);
@@ -1919,8 +1939,66 @@ window.previewLaborMonthWage=input=>{
   const month=state.laborMonth||fmtDateLocal(new Date()).slice(0,7);
   const parts=month.split('-').map(Number);
   const daysInMonth=new Date(parts[0],parts[1],0).getDate();
-  const w=laborMonthWage(s,Number(input.value||0),daysInMonth);
+  const w=laborMonthWage(s,Number(input.value||0),daysInMonth,Number(input.dataset.offset)||0);
   cell.textContent=w===null?'—':moneyPL(w);
+};
+/* V5.3.37 · 一键按标准填满：只填输入框、不保存；标准=每人应出勤天数×8 小时；只填空的，已有数字的不动；没有应出勤天数的跳过；兼职也一样填，填完可改。 */
+window.fillLaborMonthStandard=button=>{
+  const month=state.laborMonth||fmtDateLocal(new Date()).slice(0,7);
+  const parts=month.split('-').map(Number);
+  const daysInMonth=new Date(parts[0],parts[1],0).getDate();
+  let filled=0;
+  for(const el of document.querySelectorAll('.laborMonthHours')){
+    if(String(el.value||'').trim()!=='')continue;
+    const id=Number(el.dataset.staffId);
+    const s=(state.laborStaff||[]).find(x=>Number(x.id)===id);
+    if(!s)continue;
+    const D=Math.max(0,Math.min(Number(s.workdays_per_month)||0,daysInMonth));
+    if(D<=0)continue;
+    el.value=D*8;
+    previewLaborMonthWage(el);
+    filled++;
+  }
+  if(!filled)return toast('没有可填的：都有数字，或没有应出勤天数');
+  toast(`已填满 ${filled} 人（应出勤天数×8 小时），已有数字的不动，改完点保存`);
+};
+/* V5.3.37 · 按新规则重新拆分本月：已按旧规则保存的 11 月、12 月数据不会自己变新规则，保存只提交改过总数的人——
+   这个按钮取当前月已保存的每人总数（state.laborMonthTotals，库里的数），不改任何总数，只按新拆分规则重新拆到每天，
+   走现有批量接口 PUT /work-hours 一次写回；总额为 0 的人按清空处理（与保存逻辑一致：H=0 表示清空该人本月）；
+   只对当前页显示的月份生效，权限与保存一致，不新开权限。 */
+window.resplitLaborMonth=async button=>{
+  const month=state.laborMonth||fmtDateLocal(new Date()).slice(0,7);
+  const parts=month.split('-').map(Number);
+  const daysInMonth=new Date(parts[0],parts[1],0).getDate();
+  const totals=state.laborMonthTotals||{};
+  const items=[];
+  let count=0,skipped=0;
+  for(const el of document.querySelectorAll('.laborMonthHours')){
+    const id=Number(el.dataset.staffId);
+    if(!(id in totals))continue;
+    const s=(state.laborStaff||[]).find(x=>Number(x.id)===id);
+    if(!s)continue;
+    const H=Number(totals[id]||0);
+    if(!Number.isFinite(H)||H<0){toast(`${s.name} 的已保存总工时异常`);return}
+    const D=Math.max(0,Math.min(Number(s.workdays_per_month)||0,daysInMonth));
+    if(D<=0){skipped++;continue}
+    if(H>24*D){toast(`${s.name} 的已保存总工时超过 ${24*D} 小时，无法按新规则拆分`);return}
+    const sp=splitMonthHours(H,D,daysInMonth,Number(el.dataset.offset)||0);
+    if(!sp){toast(`${s.name} 的总工时拆分失败`);return}
+    const last=sp.remainder;
+    if(last<0||last>24){toast(`${s.name} 的总数按规则拆到最后一天会超过 24 小时，无法按新规则拆分`);return}
+    count++;
+    for(let d=1;d<=daysInMonth;d++)items.push({staffId:id,date:`${month}-${String(d).padStart(2,'0')}`,hours:sp.days[d-1]});
+  }
+  if(!count)return toast('本月没有已保存的工时可重新拆分');
+  if(!confirm('按新规则重新拆分本月每天工时？会覆盖本月每天明细，只改每天的分布，不改月度总额。'))return;
+  const restore=busy(button,'重新拆分中…');
+  try{
+    await api('/work-hours',{method:'PUT',body:JSON.stringify({items})});
+    toast(`本月已按新规则重新拆分（${count} 人），月度总额不变`+(skipped?`，${skipped} 人无应出勤天数已跳过`:''));
+    state.plFillStatus=null;
+    await loadLabor();render();
+  }catch(e){toast(e.message)}finally{restore()}
 };
 window.saveLaborMonthHours=async button=>{
   const month=state.laborMonth||fmtDateLocal(new Date()).slice(0,7);
@@ -1939,12 +2017,12 @@ window.saveLaborMonthHours=async button=>{
     const D=Math.max(0,Math.min(Number(s.workdays_per_month)||0,daysInMonth));
     if(D<=0){toast(`${s.name} 没有应出勤天数，先在工资标准里填好再按月录入`);return}
     if(H>24*D){toast(`${s.name} 本月总工时不能超过 ${24*D} 小时`);return}
-    const days=splitMonthHours(H,D,daysInMonth);
-    if(!days){toast(`${s.name} 的总工时拆分失败`);return}
-    const last=days[D-1];
+    const sp=splitMonthHours(H,D,daysInMonth,Number(el.dataset.offset)||0);
+    if(!sp){toast(`${s.name} 的总工时拆分失败`);return}
+    const last=sp.remainder;
     if(last<0||last>24){toast(`${s.name} 的总数按规则拆到最后一天会超过 24 小时，请改小一点再保存`);return}
     changed++;
-    for(let d=1;d<=daysInMonth;d++)items.push({staffId:id,date:`${month}-${String(d).padStart(2,'0')}`,hours:d<=D?days[d-1]:0});
+    for(let d=1;d<=daysInMonth;d++)items.push({staffId:id,date:`${month}-${String(d).padStart(2,'0')}`,hours:sp.days[d-1]});
   }
   if(!changed)return toast('没有改动');
   const restore=busy(button,'保存中…');
