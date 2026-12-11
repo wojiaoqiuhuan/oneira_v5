@@ -21,7 +21,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new SocketServer(server, { cors: { origin: true, credentials: true } });
 app.use(cors({ origin: true, credentials: true }));
-app.use(express.json({ limit: '12mb' }));
+app.use(express.json({ limit: '50mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/api', (req,res,next) => { res.set('Cache-Control','no-store'); next(); });
 
@@ -478,6 +478,88 @@ function buildAllDataWorkbook(d) {
   return wb;
 }
 
+/* V5.3.46 · 数据备份导入导出（纯函数部分）：
+   备份 = 与一键导出 XLSX 同一批 22 张业务表，按父表在先的顺序排列；每行按原始值原样导出
+   （id、时间戳、JSON 列的原始值都保留；导出时只去掉 users.password_hash）。
+   门店 login_code 保留：它是门店登录必需的，备份的用途就是整库恢复，且文件本身已含全部经营数据。
+   导入只认白名单里的表与列，多余键丢弃；JSON 列在入库前 stringify；upsert 按主键 id。 */
+const BACKUP_VERSION = '5.3.46';
+const BACKUP_TABLES = [
+  { table: 'stores', columns: ['id','name','address','city','lat','lng','login_code','manager_name','status','created_at'] },
+  { table: 'users', columns: ['id','name','store_id','role','created_at'] },
+  { table: 'report_fields', columns: ['id','label','key','field_type','unit','required','sort_order','enabled'] },
+  { table: 'daily_reports', columns: ['id','store_id','report_date','submitted_by','submitted_by_name','payload','version','weather_code','weather_temp','weather_desc','created_at','updated_at'] },
+  { table: 'monthly_costs', columns: ['id','store_id','month','material_cost','packaging_cost','labor_social','dorm_fee','rent_commission','rent_fixed','marketing_fee','utilities_fee','office_fee','supplies_cost','storage_fee','payment_fee','other_fee','transport_fee','depreciation','non_operating_income','non_operating_expense','income_tax','vat','created_by','created_at','updated_at'] },
+  { table: 'staff', columns: ['id','store_id','name','group','employment_type','monthly_base','workdays_per_month','position','enabled','created_at','updated_at'] },
+  { table: 'work_hours', columns: ['id','staff_id','work_date','hours','created_at','updated_at'] },
+  { table: 'pl_forecasts', columns: ['id','store_id','month','field','kind','value','locked','source','updated_by','created_at','updated_at'] },
+  { table: 'monthly_goals', columns: ['id','store_id','month','goal_type','goal_value','rule','created_by','version','locked','created_at'] },
+  { table: 'tasks', columns: ['id','store_id','goal_id','title','target_value','unit','task_date','actual_value','status','created_at'] },
+  { table: 'period_reviews', columns: ['id','store_id','author_id','author_role','period_type','period_key','title','content','highlights','blockers','next_actions','manual_metrics','auto_snapshot','created_at','updated_at'] },
+  { table: 'calendar_annotations', columns: ['id','store_id','annotation_date','author_id','author_name','annotation_type','title','content','reminder_at','status','created_at','updated_at'] },
+  { table: 'issues', columns: ['id','store_id','submitter_name','type','content','status','handler_id','handled_at','handling_note','created_at'] },
+  { table: 'ordering_categories', columns: ['id','store_id','category_code','name','sort_order','enabled','created_at','updated_at'] },
+  { table: 'ordering_products', columns: ['id','store_id','category_id','sku','name','unit','unit_price','sort_order','enabled','note','created_at','updated_at'] },
+  { table: 'daily_orders', columns: ['id','store_id','order_date','target_value','status','total_quantity','total_amount','created_by','submitted_by','submitted_by_name','submitted_at','created_at','updated_at'] },
+  { table: 'daily_order_items', columns: ['id','order_id','product_id','sku','product_name','category_name','unit','unit_price','quantity','amount','sort_order'] },
+  { table: 'goal_versions', columns: ['id','goal_id','store_id','month','version','goal_value','rule','snapshot','changed_by','reason','created_at'] },
+  { table: 'operational_exceptions', columns: ['id','exception_key','store_id','exception_date','exception_type','status','note','handled_by','handled_at','created_at','updated_at'] },
+  { table: 'ranking_metrics', columns: ['id','metric_key','label','unit','source_key','aggregation','enabled','sort_order'] },
+  { table: 'ordering_imports', columns: ['id','store_id','source_name','row_count','summary','imported_by','created_at'] },
+  { table: 'audit_logs', columns: ['id','user_id','action','entity','entity_id','detail','created_at'] },
+];
+const BACKUP_TABLE_MAP = new Map(BACKUP_TABLES.map(t => [t.table, t]));
+const BACKUP_JSON_COLUMNS = new Set(['payload','detail','summary','snapshot','manual_metrics','auto_snapshot']);
+const BACKUP_SENSITIVE_COLUMNS = { users: new Set(['password_hash']) };
+/* 备份导出时去掉敏感列（users.password_hash；ai_settings 表不在备份批次内，其 api_key 不会出现在备份里） */
+function sanitizeBackupRow(table, row) {
+  const out = { ...row };
+  for (const c of (BACKUP_SENSITIVE_COLUMNS[table] || [])) delete out[c];
+  return out;
+}
+/* 校验备份文件结构：app 必须是 'oneira'、tables 必须是对象、只认导出过的表名、每张表是数组、每行是对象且带整数 id */
+function validateBackupFile(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: '备份文件不是一个 JSON 对象' };
+  if (data.app !== 'oneira') return { ok: false, error: '不是 ONEIRA 的备份文件（app 字段应为 oneira）' };
+  const tables = data.tables;
+  if (!tables || typeof tables !== 'object' || Array.isArray(tables)) return { ok: false, error: '备份文件缺少 tables 对象' };
+  for (const name of Object.keys(tables)) {
+    if (!BACKUP_TABLE_MAP.has(name)) return { ok: false, error: `未知的表：${name}` };
+    const rows = tables[name];
+    if (!Array.isArray(rows)) return { ok: false, error: `表 ${name} 不是数组` };
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r || typeof r !== 'object' || Array.isArray(r)) return { ok: false, error: `表 ${name} 第 ${i + 1} 行不是对象` };
+      if (!Number.isInteger(r.id)) return { ok: false, error: `表 ${name} 第 ${i + 1} 行缺少整数 id` };
+    }
+  }
+  return { ok: true, tables };
+}
+/* 导入行过滤：只留白名单列，多余键丢弃；JSON 列的对象/数组先 stringify 再入库 */
+function filterBackupRow(table, row) {
+  const spec = BACKUP_TABLE_MAP.get(table);
+  if (!spec) return null;
+  const out = {};
+  for (const col of spec.columns) {
+    if (!(col in row) || row[col] === undefined) continue;
+    const v = row[col];
+    out[col] = (v != null && BACKUP_JSON_COLUMNS.has(col)) ? (typeof v === 'string' ? v : JSON.stringify(v)) : v;
+  }
+  return out;
+}
+/* 生成单行 upsert：INSERT ... ON DUPLICATE KEY UPDATE（主键 id 冲突时更新除 id 外的全部列）；
+   除 id 外无可写列时返回 null（调用方按“已存在”计，不报错） */
+function buildBackupUpsert(table, row) {
+  const clean = filterBackupRow(table, row);
+  if (!clean || !Number.isInteger(clean.id)) return null;
+  const cols = Object.keys(clean);
+  const updateCols = cols.filter(c => c !== 'id');
+  if (!updateCols.length) return null;
+  const qid = c => '`' + String(c).replace(/`/g, '') + '`';
+  const sql = `INSERT INTO ${qid(table)} (${cols.map(qid).join(',')}) VALUES (${cols.map(() => '?').join(',')}) ON DUPLICATE KEY UPDATE ${updateCols.map(c => `${qid(c)}=VALUES(${qid(c)})`).join(',')}`;
+  return { sql, params: cols.map(c => clean[c]) };
+}
+
 const round2 = v => Math.round(Number(v || 0) * 100) / 100;
 // 每日工资：全职 日薪=月基数/应出勤天数，时薪=日薪/8，8小时内按时薪、超出按15元/时；兼职按12.5元/时；工时非法返回 null。
 function calcDailyWage(staff, hours) {
@@ -856,7 +938,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.45-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.46-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -2539,8 +2621,10 @@ app.get('/api/export/pl.csv', async (req, res) => { let identity; try { identity
 app.get('/api/export/monthly-costs-template.xlsx', async (req, res) => { let identity; try { identity = jwt.verify(req.query.token || '', secret()); if (!['ops','admin'].includes(identity.role)) throw new Error('forbidden'); } catch { return res.status(401).json({ error: '登录已失效' }); } const month = validMonth(req.query.month) || currentMonth(); const storeId = Number(req.query.storeId); if (!Number.isInteger(storeId) || storeId <= 0) return res.status(400).json({ error: '请选择门店' }); const row = (await q('SELECT * FROM monthly_costs WHERE store_id=? AND `month`=?', [storeId, month]))[0]; const costs = {}; for (const f of PL_COST_FIELDS) costs[f] = Number(row?.[f] || 0); const buf = XLSX.write(buildCostTemplateWorkbook(costs), { type: 'buffer', bookType: 'xlsx' }); const storeRow = (await q('SELECT name FROM stores WHERE id=?', [storeId]))[0]; const asciiName = `oneira-monthly-costs-${month}.xlsx`; const utf8Name = encodeURIComponent(`oneira-费用模板-${storeRow?.name || ''}-${month}.xlsx`); res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', `attachment; filename="${asciiName}"; filename*=UTF-8''${utf8Name}`); res.send(buf); });
 
 /* V5.3.26 · 管理员一键导出全部数据：一个 .xlsx，每种业务数据一张中文表；登录口令、密码哈希、
-   AI Key 与原始 JSON 不导出；系统表不导出。导出动作记一条审计日志。 */
-app.get('/api/export/all.xlsx', auth(['admin']), async (req, res) => {
+   AI Key 与原始 JSON 不导出；系统表不导出。导出动作记一条审计日志。
+   V5.3.46 · 闪退修：路由改 authQuery（走 location.href + ?token= 原生导航下载，文件不再进页面内存）；
+   大文件跳过 styleXlsxBuffer 的整包解压重压（两份全量内存拷贝），只在 buffer 小于 8MB 时做表头样式与冻结首行。 */
+app.get('/api/export/all.xlsx', authQuery(['admin']), async (req, res) => {
   try {
     const todayStr = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
     const [stores, users, fields, reports, costs, staff, hours, forecasts, goals, tasks, reviews, annotations, issues, categories, products, orders, orderItems, goalVersions, exceptions, ranking, imports, audit] = await Promise.all([
@@ -2568,14 +2652,88 @@ app.get('/api/export/all.xlsx', auth(['admin']), async (req, res) => {
       q(`SELECT a.id, a.user_id, a.action, a.entity, a.entity_id, a.created_at, u.name AS user_name FROM audit_logs a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.created_at DESC LIMIT 5000`),
     ]);
     const wb = buildAllDataWorkbook({ stores, users, fields, reports, costs, staff, hours, forecasts, goals, tasks, reviews, annotations, issues, categories, products, orders, orderItems, goalVersions, exceptions, ranking, imports, audit });
-    const buf = styleXlsxBuffer(XLSX.write(wb, { type:'buffer', bookType:'xlsx' }));
+    const raw = XLSX.write(wb, { type:'buffer', bookType:'xlsx' });
+    const buf = raw.length < 8 * 1024 * 1024 ? styleXlsxBuffer(raw) : raw;
     try { await log(req, 'export', 'all_data', 'all', { sheets: wb.SheetNames.length }); } catch {}
     res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     const asciiName = `oneira-all-${todayStr}.xlsx`;
     const utf8Name = encodeURIComponent(`oneira-全部数据-${todayStr}.xlsx`);
     res.setHeader('Content-Disposition', `attachment; filename="${asciiName}"; filename*=UTF-8''${utf8Name}`);
+    res.setHeader('Content-Length', String(buf.length));
     res.send(buf);
   } catch (e) { console.error('[export-all]', e); res.status(500).json({ error: '导出失败：' + (e.message || '请重试') }); }
+});
+
+/* V5.3.46 · JSON 备份导出：与 XLSX 导出同一批 22 张业务表，原始行值原样输出（id、时间戳、JSON 列
+   的原始值都保留）；流式分块 res.write，不先拼一个巨型字符串；文件名 oneira-备份-YYYY-MM-DD.json。 */
+app.get('/api/backup/export.json', authQuery(['admin']), async (req, res) => {
+  try {
+    const todayStr = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="oneira-backup-${todayStr}.json"; filename*=UTF-8''${encodeURIComponent(`oneira-备份-${todayStr}.json`)}`);
+    res.write(`{"app":"oneira","version":${JSON.stringify(BACKUP_VERSION)},"exported_at":${JSON.stringify(new Date().toISOString())},"tables":{`);
+    let first = true;
+    for (const { table } of BACKUP_TABLES) {
+      const rows = table === 'audit_logs'
+        ? await q('SELECT * FROM `audit_logs` ORDER BY created_at DESC LIMIT 5000')
+        : await q(`SELECT * FROM \`${table}\` ORDER BY id`);
+      if (!first) res.write(',');
+      first = false;
+      res.write(JSON.stringify(table) + ':[');
+      for (let i = 0; i < rows.length; i++) {
+        if (i) res.write(',');
+        res.write(JSON.stringify(sanitizeBackupRow(table, rows[i])));
+      }
+      res.write(']');
+    }
+    res.write('}}');
+    res.end();
+    try { await log(req, 'export', 'backup', 'all', { tables: BACKUP_TABLES.length }); } catch {}
+  } catch (e) {
+    console.error('[backup-export]', e);
+    if (!res.headersSent) res.status(500).json({ error: '备份导出失败：' + (e.message || '请重试') });
+    else { try { res.destroy(); } catch {} }
+  }
+});
+
+/* V5.3.46 · JSON 备份导入：结构校验不过直接 400 并说明原因；一个事务内按父表在先逐表 upsert
+   （INSERT ... ON DUPLICATE KEY UPDATE，按主键 id）；导入前在该事务连接上关外键检查、结束恢复为 1；
+   只写白名单列，多余键丢弃；返回每张表新增/更新的行数并记一条审计日志。 */
+app.post('/api/backup/import', auth(['admin']), verifyActionPassword, async (req, res) => {
+  const v = validateBackupFile(req.body);
+  if (!v.ok) return res.status(400).json({ error: '备份文件无效：' + v.error });
+  const tables = v.tables;
+  try {
+    const counts = await inTransaction(async (tx) => {
+      await tx.exec('SET FOREIGN_KEY_CHECKS=0');
+      const out = {};
+      try {
+        for (const { table } of BACKUP_TABLES) {
+          const rows = tables[table] || [];
+          let inserted = 0, updated = 0;
+          for (const row of rows) {
+            const up = buildBackupUpsert(table, row);
+            if (!up) { updated++; continue; }
+            const r = await tx.exec(up.sql, up.params);
+            if (r.affectedRows === 1) inserted++;
+            else updated++;
+          }
+          out[table] = { inserted, updated };
+        }
+      } finally {
+        try { await tx.exec('SET FOREIGN_KEY_CHECKS=1'); } catch {}
+      }
+      return out;
+    });
+    const totalInserted = Object.values(counts).reduce((a, c) => a + c.inserted, 0);
+    const totalUpdated = Object.values(counts).reduce((a, c) => a + c.updated, 0);
+    try { await log(req, 'import', 'backup', 'all', { tables: counts, version: req.body.version || '' }); } catch {}
+    changed();
+    res.json({ ok: true, tables: counts, totalInserted, totalUpdated });
+  } catch (e) {
+    console.error('[backup-import]', e);
+    res.status(400).json({ error: '导入失败：' + (e.message || '请检查备份文件') });
+  }
 });
 
 io.on('connection', socket => socket.emit('ready', { ok: true }));
