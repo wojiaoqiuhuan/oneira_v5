@@ -670,6 +670,140 @@ html,body{background:#f2f2f5}
   .plFormTable .hideM{display:none}
 }
 </style>
+
+<style id="oneira-v5350">
+/* V5.3.50 · 平板横屏模式：横屏且宽度≥700px 整站按宽屏排，不再走手机窄列/底栏。
+   只做排版，不动业务逻辑；手机竖屏与平板竖屏保持原样。 */
+@media (orientation:landscape) and (min-width:700px){
+  .shell{display:grid;grid-template-columns:176px minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:18px;max-width:1440px;padding:10px 18px 36px}
+  .top{grid-column:1/-1;grid-row:1;position:sticky;top:0;z-index:5}
+  .sidebar{display:block;grid-column:1;grid-row:2;align-self:start;position:sticky;top:76px;padding:12px 0}
+  .sidebar .nav{display:grid;gap:4px}
+  .content{display:block;grid-column:2;grid-row:2;min-width:0}
+  .mobileNav,.mobileDrawer{display:none!important}
+  .pageHead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:22px 2px 16px}
+  .pageHead h1{font-size:30px}
+  .pageHead p{margin-top:0}
+  .headActions{margin-top:0;justify-content:flex-end}
+  .headActions .btn{flex:none}
+  .filters{display:flex;flex-wrap:wrap}
+  .filters .input{width:auto;min-width:132px}
+  .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .grid3{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .split{grid-template-columns:minmax(0,1.25fr) minmax(220px,.75fr);gap:12px}
+  .analyticsStats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .reportGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .reportGrid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .plSummary{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .card{padding:15px}
+  .tableWrap{overflow-x:auto;max-width:100%}
+  .table{width:100%;min-width:0}
+  /* 登录页横屏构图：左品牌区、右表单，铺满屏幕 */
+  .login{min-height:100dvh;width:100%;padding:18px}
+  .loginbox{width:min(920px,100%);min-height:min(540px,calc(100dvh - 36px));display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);padding:0;overflow:hidden}
+  .loginBrand{display:flex;flex-direction:column;justify-content:center;padding:38px;color:#fff;background:radial-gradient(circle at 18% 12%,rgba(255,255,255,.28),transparent 34%),linear-gradient(145deg,#4a1670 0%,#68278A 52%,#8b3fa8 100%)}
+  .loginBrand .logoMark{color:#fff}
+  .loginBrand .logoIcon{background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+  .loginBrand .eyebrow{color:rgba(255,255,255,.72)}
+  .loginBrand h1{color:#fff;font-size:38px}
+  .loginBrand h1 span{color:#ffd7ef!important}
+  .loginForm{display:flex;flex-direction:column;justify-content:center;padding:36px 38px;min-width:0}
+  .loginForm .tabs{margin-top:0}
+  /* 测算横屏：三列瀑布流均衡列高，答案全宽吸顶，弹窗高度贴合内容 */
+  .modal:has(.modalbox.pmGlass){padding:10px}
+  .modalbox.pmGlass{width:min(980px,calc(100vw - 20px));max-height:calc(100dvh - 20px);padding:14px 16px}
+  .modalbox.pmGlass .sectionTitle{margin-bottom:4px}
+  .modalbox.pmGlass .sectionTitle .eyebrow{display:none}
+  .modalbox.pmGlass .pmQuestion{font-size:19px}
+  .modalbox.pmGlass .pmAnswer{position:sticky;top:-14px;z-index:4;width:100%;margin-top:8px;padding:9px 14px}
+  .modalbox.pmGlass .pmAnswerTitle{font-size:21px}
+  .modalbox.pmGlass .pmAnswerSub{margin-top:2px;font-size:12.5px}
+  .modalbox.pmGlass .pmPanelBreak{margin-top:8px;padding:9px 13px}
+  .modalbox.pmGlass .pmGrid{display:block;columns:3;column-gap:12px;margin-top:10px}
+  .modalbox.pmGlass .pmGrid>.pmGlassPanel{break-inside:avoid;-webkit-column-break-inside:avoid;margin:0 0 10px;padding:11px 12px}
+  .modalbox.pmGlass .form{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px}
+  .modalbox.pmGlass .form .pmSpan3{grid-column:1/-1}
+  .modalbox.pmGlass .form .pmSpan2{grid-column:span 1}
+  .modalbox.pmGlass .label{gap:2px;min-width:0}
+  .modalbox.pmGlass .label>span{font-size:11px;line-height:1.25}
+  .modalbox.pmGlass .input{padding:5px 9px;font-size:14px;min-width:0}
+  .modalbox.pmGlass .pmBreakRow{padding:3px 2px;font-size:12.5px}
+  .modalbox.pmGlass .pmBreakRow .pmBreakNote{font-size:11px}
+  .modalbox.pmGlass .templateHint{font-size:11px}
+  .modalbox.pmGlass .pmHideWide,.modalbox.pmGlass>.heroNote{display:none}
+  .modalbox.pmGlass .pmChips{margin-top:7px}
+  .modalbox.pmGlass .pmChips button{padding:4px 10px;min-height:29px;font-size:12px}
+}
+@media (orientation:landscape) and (min-width:900px){
+  .shell{grid-template-columns:204px minmax(0,1fr);column-gap:22px;padding-left:22px;padding-right:22px}
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .analyticsStats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .modalbox.pmGlass{width:min(1040px,calc(100vw - 24px))}
+}
+@media (orientation:landscape) and (min-width:1200px){
+  .analyticsStats{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (orientation:landscape) and (min-width:1100px){
+  .shell{grid-template-columns:220px minmax(0,1fr);column-gap:26px;padding-left:26px;padding-right:26px}
+  .modalbox.pmGlass{width:min(1080px,calc(100vw - 28px))}
+}
+@media (orientation:landscape) and (min-width:700px) and (max-width:899px){
+  .topright .chip:first-child{display:none}
+  .brandline small{display:none}
+  .pageHead h1{font-size:27px}
+  .stat{gap:8px}.statIcon{width:32px;height:32px}.stat b{font-size:19px}
+  .loginbox{min-height:calc(100dvh - 24px)}
+  .loginBrand{padding:28px}.loginBrand h1{font-size:31px}
+  .loginForm{padding:26px 28px}
+  .modalbox.pmGlass{width:min(780px,calc(100vw - 16px));padding:11px 12px}
+  .modalbox.pmGlass .pmQuestion{font-size:17px}
+  .modalbox.pmGlass .pmAnswer{top:-11px;margin-top:6px;padding:7px 12px}
+  .modalbox.pmGlass .pmAnswerTitle{font-size:19px}
+  .modalbox.pmGlass .pmPanelBreak{margin-top:6px;padding:7px 11px}
+  .modalbox.pmGlass .pmGrid{column-gap:9px;margin-top:8px}
+  .modalbox.pmGlass .pmGrid>.pmGlassPanel{margin-bottom:8px;padding:9px 10px}
+  .modalbox.pmGlass .input{padding:4px 8px;font-size:13px}
+  .modalbox.pmGlass .pmBreakRow{padding:2px;font-size:11.5px}
+  .modalbox.pmGlass .pmBreakRow .pmBreakNote{font-size:10.5px}
+}
+
+.modalbox.pmGlass .pmQChip{display:inline-block;background:#68278A;color:#fff;font-weight:750;padding:3px 10px;border-radius:999px;font-size:12.5px;margin-left:6px;vertical-align:1px}
+@media (orientation:landscape) and (min-width:700px){
+ .modalbox.pmGlass{padding-top:14px}
+ .modalbox.pmGlass .pmAnswer{padding:12px 16px}
+ .modalbox.pmGlass .pmBreakPanel summary{padding:8px 14px}
+}
+@media (orientation:landscape) and (min-width:700px) and (max-width:899px){
+ .modalbox.pmGlass .pmQuestion{font-size:17px}
+ .modalbox.pmGlass .pmAnswer{padding:9px 12px;margin-top:8px}
+ .modalbox.pmGlass .pmAnswerTitle{font-size:19px}
+ .modalbox.pmGlass .pmAnswerSub{font-size:11.5px;margin-top:3px}
+ .modalbox.pmGlass .pmQChip{font-size:11px;padding:2px 8px}
+ .modalbox.pmGlass .pmBreakPanel{margin-top:7px}
+ .modalbox.pmGlass .pmBreakPanel summary{padding:6px 12px;font-size:13px}
+ .modalbox.pmGlass .pmGrid{margin-top:7px}
+ .modalbox.pmGlass .pmGlassPanel{padding:9px 10px;margin-bottom:7px}
+ .modalbox.pmGlass .pmGlassPanel h3{font-size:13.5px;margin-bottom:6px}
+ .modalbox.pmGlass .pmForm{gap:6px}
+ .modalbox.pmGlass .pmForm label{font-size:10.5px}
+ .modalbox.pmGlass .pmForm input,.modalbox.pmGlass .pmForm select{height:29px;padding:5px 8px;font-size:13px;margin-top:2px}
+ .modalbox.pmGlass .pmChips{margin-top:6px}
+ .modalbox.pmGlass .pmChips button{min-height:27px;padding:3px 10px;font-size:12px}
+ .modalbox.pmGlass .pmBreakRow{padding:4px 1px;font-size:12px}
+ .modalbox.pmGlass .pmBreakRow .pmBreakNote{display:none}
+ .modalbox.pmGlass .templateHint{font-size:10.5px}
+}
+
+@media (orientation:landscape) and (min-width:700px) and (max-width:899px){
+ .modalbox.pmGlass .pmPanelFixed>div .templateHint,.modalbox.pmGlass .pmPanelOrder>div .templateHint{display:none}
+ .modalbox.pmGlass .pmForm{gap:5px}
+ .modalbox.pmGlass .pmForm input,.modalbox.pmGlass .pmForm select{height:27px}
+ .modalbox.pmGlass .pmGlassPanel{margin-bottom:6px;padding:8px 10px}
+ .modalbox.pmGlass .pmBreakRow{padding:3px 1px}
+ .modalbox.pmGlass #pmOrderResult{margin-top:6px!important}
+ .modalbox.pmGlass .pmChips button{min-height:25px}
+}
+</style>
 </head>
 <body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord">ONEIRA<small>梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
 
@@ -874,7 +1008,7 @@ async function loadAnalytics(){const from=state.analyticsFrom||monthStart(),to=s
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.49</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw();refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.50</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw();refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 function navItem(key,label,ico,show=true){return show?`<button class="${state.tab===key?'on':''}" onclick="tab('${key}')">${icon(ico)}${label}</button>`:''}
 window.openAIAnalysis=()=>{const job=state.aiAnalysis||{};modal(`<div class="sectionTitle"><div><h2>AI 经营分析</h2><span class="templateHint">关闭弹窗后仍会在后台运行，完成后可在分析页复制</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="form pmForm3"><textarea class="input" id="aiPrompt" rows="3" placeholder="例如：重点找出营业额下降、损耗偏高和需要跟进的门店">请分析经营趋势、异常指标、门店差异和下一步行动建议。</textarea>${job.status==='running'?'<div class="aiProgress">分析任务正在后台运行，可关闭此弹窗。</div>':job.status==='done'?'<div class="aiAnswer">'+esc(job.content).replaceAll('\n','<br>')+'</div><button class="btn light small" onclick="copyAIResult()">一键复制分析</button>':job.status==='error'?'<div class="aiError">'+esc(job.error)+'</div>':''}<button class="btn orange" onclick="runAIAnalysis(this)" ${job.status==='running'?'disabled':''}>${job.status==='running'?'后台分析中…':'开始分析'}</button></div>`)};
@@ -1538,7 +1672,8 @@ async function pmPrefillAlloc(sid,month){
   const other=PM_OTHER_FIXED.reduce((s,f)=>s+Number(costs?.[f]||0),0);
   const avgTicket=(orders!==null&&orders>0&&received!==null)?Math.round(received/orders*100)/100:'';
   const plReceived=pl?Number(pl.received||0):0,plGross=pl?Number(pl.grossProfit):NaN;
-  const otherMargin=(pl&&plReceived>0&&Number.isFinite(plGross))?Math.min(100,Math.max(0,Math.round(plGross/plReceived*1000)/10)):'';
+  const rawOtherMargin=(pl&&plReceived>0&&Number.isFinite(plGross))?plGross/plReceived*100:NaN;
+  const otherMargin=(Number.isFinite(rawOtherMargin)&&rawOtherMargin>=0&&rawOtherMargin<=90)?Math.round(rawOtherMargin*10)/10:'';
   return {labor:labor===null?'':labor,rent:costs===null?'':rent,other:costs===null?'':other,orders:orders===null?'':orders,discountRate:discountRate===null?'':discountRate,avgTicket,otherMargin,month};
 }
 /* V5.3.38 · 优惠与税费预填：增值税率、手续费率、R48 取当月 pl_forecasts 的 vat_rate、payment_daily_pct、r48_pct；
@@ -1570,9 +1705,9 @@ window.openProductMargin=async()=>{
 <div class="pmGrid"><div class="pmGlassPanel pmPanelProduct"><div style="font-weight:700">这个品</div><div class="form pmForm3" style="margin-top:8px"><label class="label pmSpan3"><span>产品</span><select class="input" id="pmProduct" onchange="pmPickProduct(this)">${opts}</select></label><label class="label pmSpan2"><span>产品名称</span><input class="input" id="pmName" type="text" placeholder="如：原味提拉米苏"></label><label class="label"><span>售价 / 个（元）</span><input class="input" id="pmPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="pmCalc()"></label><label class="label"><span>原料成本 / 个（元）</span><input class="input" id="pmMaterial" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="pmCalc()"></label><label class="label"><span>包材成本 / 个（元）</span><input class="input" id="pmPackaging" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="pmCalc()"></label></div></div>
 <div class="pmGlassPanel pmPanelQty"><div style="font-weight:700">这个品这个月卖多少个</div><div class="form pmForm3" style="margin-top:8px"><label class="label pmSpan3"><span>数量（个）</span><input class="input" id="pmQty" type="number" min="1" step="1" inputmode="numeric" placeholder="如 1000" value="1000" oninput="pmCalc()"></label></div><div class="pmChips" id="pmChips"><button type="button" data-q="100" onclick="pmSetQty(100,this)">100 个</button><button type="button" data-q="500" onclick="pmSetQty(500,this)">500 个</button><button type="button" data-q="1000" class="on" onclick="pmSetQty(1000,this)">1000 个</button><button type="button" data-q="2000" onclick="pmSetQty(2000,this)">2000 个</button></div><div class="templateHint pmHideWide" style="margin-top:8px">点一下就换数量，上面的答案跟着变。</div></div>
 <div class="pmGlassPanel pmPanelFixed"><div style="font-weight:700">店里固定费用怎么摊 <span class="templateHint">${esc(month)} · 已预填，可手动改</span></div><div class="form" style="margin-top:8px"><label class="label"><span>本月人工总额（元）</span><input class="input" id="pmLabor" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${alloc.labor}" oninput="pmCalc()"></label><label class="label"><span>本月房租（元）</span><input class="input" id="pmRent" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${alloc.rent}" oninput="pmCalc()"></label><label class="label"><span>本月其他固定费用（元）</span><input class="input" id="pmOther" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${alloc.other}" oninput="pmCalc()"></label><label class="label pmSpan2"><span>全店这个月一共多少单（订单数）</span><input class="input" id="pmOrders" type="number" min="0" step="1" inputmode="decimal" placeholder="0" value="${alloc.orders}" oninput="pmCalc()"></label><label class="label"><span>平均每单件数</span><input class="input" id="pmPerOrder" type="number" min="0" step="0.1" inputmode="decimal" placeholder="2.5" value="2.5" oninput="pmCalc()"></label></div><div class="templateHint" id="pmTotalItems" style="margin-top:8px"></div><div class="templateHint pmHideWide" style="margin-top:4px">总件数 = 订单数 × 平均每单件数（默认 2.5，可按店改）。</div><div class="heroNote" id="pmMidMonth" style="display:none">这个月还没过完：订单数是到昨天的数，固定费用是整月的，每件摊的会偏高；想看准的，切到上个月（完整月）再算。</div></div>
-<div class="pmGlassPanel pmPanelOrder"><div style="font-weight:700">每单视角 <span class="templateHint">含同单其他产品</span></div><div class="form" style="margin-top:8px"><label class="label"><span>优惠后均单价（元/单）</span><input class="input" id="pmAvgTicket" type="number" min="0" step="0.01" inputmode="decimal" placeholder="如 32.80" value="${alloc.avgTicket}" oninput="pmCalc()"></label><label class="label"><span>其他产品平均直接毛利率 %</span><input class="input" id="pmOtherMargin" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="60" value="${alloc.otherMargin===''||alloc.otherMargin===null||alloc.otherMargin===undefined?60:alloc.otherMargin}" oninput="pmCalc()"></label></div><div id="pmOrderResult" style="margin-top:10px"></div><div class="templateHint pmHideWide" style="margin-top:4px">每单件数自动算；均单价、毛利率预填可改，其他成本按毛利率估算。</div></div>
-<details class="pmGlassPanel pmDetails pmPanelRates"><summary>优惠和税费 <span class="templateHint">按本店当月预填，都能改</span></summary><div class="form" style="margin-top:8px"><label class="label"><span>平均优惠率 %</span><input class="input" id="pmDiscount" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="如 16.5" value="${alloc.discountRate}" oninput="pmCalc()"></label><label class="label"><span>增值税率 %</span><input class="input" id="pmVat" type="number" min="0" step="0.1" inputmode="decimal" placeholder="6" value="${rates.vat}" oninput="pmCalc()"></label><label class="label"><span>手续费率 %</span><input class="input" id="pmFee" type="number" min="0" step="0.1" inputmode="decimal" placeholder="1.2" value="${rates.fee}" oninput="pmCalc()"></label><label class="label"><span>R48 %</span><input class="input" id="pmR48" type="number" min="0" step="0.1" inputmode="decimal" placeholder="3" value="${rates.r48}" oninput="pmCalc()"></label></div></details>
-<details class="pmGlassPanel pmDetails pmPanelDetail" id="pmDetailBox"><summary>看每件明细</summary><div id="pmDetail" style="margin-top:8px"></div></details>
+<details class="pmGlassPanel pmDetails pmPanelRates"><summary>优惠和税费 <span class="templateHint">按本店当月预填，都能改</span></summary><div class="form" style="margin-top:8px"><label class="label"><span>平均优惠率 %</span><input class="input" id="pmDiscount" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="如 16.5" value="${alloc.discountRate}" oninput="pmCalc()"></label><label class="label"><span>增值税率 %</span><input class="input" id="pmVat" type="number" min="0" step="0.1" inputmode="decimal" placeholder="6" value="${rates.vat}" oninput="pmCalc()"></label><label class="label"><span>手续费率 %</span><input class="input" id="pmFee" type="number" min="0" step="0.1" inputmode="decimal" placeholder="1.2" value="${rates.fee}" oninput="pmCalc()"></label><label class="label"><span>R48 %</span><input class="input" id="pmR48" type="number" min="0" step="0.1" inputmode="decimal" placeholder="3" value="${rates.r48}" oninput="pmCalc()"></label></div></details><details class="pmGlassPanel pmDetails pmPanelDetail" id="pmDetailBox"><summary>看每件明细</summary><div id="pmDetail" style="margin-top:8px"></div></details><div class="pmGlassPanel pmPanelOrder"><div style="font-weight:700">每单视角 <span class="templateHint">含同单其他产品</span></div><div class="form" style="margin-top:8px"><label class="label"><span>优惠后均单价（元/单）</span><input class="input" id="pmAvgTicket" type="number" min="0" step="0.01" inputmode="decimal" placeholder="如 32.80" value="${alloc.avgTicket}" oninput="pmCalc()"></label><label class="label"><span>其他产品平均直接毛利率 %</span><input class="input" id="pmOtherMargin" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="60" value="${alloc.otherMargin===''||alloc.otherMargin===null||alloc.otherMargin===undefined?60:alloc.otherMargin}" oninput="pmCalc()"></label></div><div id="pmOrderResult" style="margin-top:10px"></div><div class="templateHint pmHideWide" style="margin-top:4px">每单件数自动算；均单价、毛利率预填可改，其他成本按毛利率估算。</div></div>
+
+
 </div><div class="heroNote">只做定价测算，不保存、不改任何数据：全成本 = 原料＋包材＋人工、房租、其他固定费用按全店月总件数（订单数 × 平均每单件数）平摊；纯利 = 实收 − 增值税 − 全部成本 − 手续费 − R48；每单视角按平均每单卖几个这个品（月销量 ÷ 订单数）拆均单价，同单其他产品按平均直接毛利率估算成本，看整单纯利。</div>`);
   $('#modalbox')?.classList.add('pmGlass');
   pmMidMonthShow(month);
@@ -1684,14 +1819,15 @@ window.pmCalc=()=>{
   const r=pmMath(val('pmPrice'),val('pmMaterial'),val('pmPackaging'),'',{labor:val('pmLabor'),rent:val('pmRent'),other:val('pmOther'),sales:sales},{discount:val('pmDiscount'),vat:val('pmVat'),fee:val('pmFee'),r48:val('pmR48')},qty);
   document.querySelectorAll('#pmChips button').forEach(b=>b.classList.toggle('on',Number(b.dataset.q)===qty));
   window.__pmLast=null;
-  if(!r){ans.innerHTML='<div class="pmAnswerTitle" style="font-size:20px">先填售价，就能看到这个品卖多少个能挣多少钱。</div>';brk.innerHTML='';if(det)det.innerHTML='';return;}
+  const qPart=(orders>0&&qty>0)?' <span class="pmQChip">平均每单卖这个品 '+(qty/orders).toFixed(2)+' 个（月卖 '+pmFmtInt(qty)+' 个 ÷ '+pmFmtInt(orders)+' 单，自动算）</span>':'';
+  if(!r){ans.innerHTML='<div class="pmAnswerTitle" style="font-size:20px">先填售价，就能看到这个品卖多少个能挣多少钱。</div>'+(qPart?'<div class="pmAnswerSub">'+qPart+'</div>':'');brk.innerHTML='';if(det)det.innerHTML='';return;}
   if(det)det.innerHTML=pmDetailHtml(r);
   if(!qty||qty<=0){ans.innerHTML='<div class="pmAnswerTitle" style="font-size:20px">再填一下这个品这个月卖多少个，就能看到一共挣多少。</div><div class="pmAnswerSub">每件'+(r.netProfit<0?'亏 ':'挣 ')+moneyPL(Math.abs(r.netProfit))+' · 纯利率 '+r.netRate.toFixed(1)+'%</div>';brk.innerHTML='';return;}
   const total=qty*r.netProfit,recv=qty*r.receivedUnit,mat=qty*r.cost,alloc=qty*(r.laborA+r.rentA+r.otherA),tax=qty*(r.vatUnit+r.feeUnit+r.r48Unit);
   window.__pmLast={qty,total,recv,mat,alloc,tax,netPerUnit:r.netProfit};
   const neg=total<0;
   const namePart=name?'「'+esc(name)+'」':'';
-  ans.innerHTML='<div class="pmAnswerTitle'+(neg?' neg':'')+'">'+namePart+'这个月卖 '+pmFmtInt(qty)+' 个，一共'+(neg?'亏 ':'挣 ')+moneyPL(Math.abs(total))+'</div><div class="pmAnswerSub">每件'+(r.netProfit<0?'亏 ':'挣 ')+moneyPL(Math.abs(r.netProfit))+' · 纯利率 '+r.netRate.toFixed(1)+'%</div>';
+  ans.innerHTML='<div class="pmAnswerTitle'+(neg?' neg':'')+'">'+namePart+'这个月卖 '+pmFmtInt(qty)+' 个，一共'+(neg?'亏 ':'挣 ')+moneyPL(Math.abs(total))+'</div><div class="pmAnswerSub">每件'+(r.netProfit<0?'亏 ':'挣 ')+moneyPL(Math.abs(r.netProfit))+' · 纯利率 '+r.netRate.toFixed(1)+'%'+qPart+'</div>';
   const allocNote=sales>0?moneyPL(r.fixedTotal)+' ÷ 全店 '+pmFmtInt(Math.round(sales))+' 件 × '+pmFmtInt(qty)+' 个':'订单数或平均每单件数未填，暂没分摊固定费用';
   brk.innerHTML='<div class="pmBreakRow"><span>实收合计</span><span class="pmBreakNote">'+pmFmtInt(qty)+' 个 × '+moneyPL(r.receivedUnit)+'/个</span><b>'+moneyPL(recv)+'</b></div>'
     +'<div class="pmBreakRow"><span>原料包材</span><span class="pmBreakNote">'+pmFmtInt(qty)+' 个 × '+moneyPL(r.cost)+'/个</span><b>− '+moneyPL(mat)+'</b></div>'
