@@ -483,7 +483,7 @@ function buildAllDataWorkbook(d) {
    （id、时间戳、JSON 列的原始值都保留；导出时只去掉 users.password_hash）。
    门店 login_code 保留：它是门店登录必需的，备份的用途就是整库恢复，且文件本身已含全部经营数据。
    导入只认白名单里的表与列，多余键丢弃；JSON 列在入库前 stringify；upsert 按主键 id。 */
-const BACKUP_VERSION = '5.3.46';
+const BACKUP_VERSION = '5.3.47';
 const BACKUP_TABLES = [
   { table: 'stores', columns: ['id','name','address','city','lat','lng','login_code','manager_name','status','created_at'] },
   { table: 'users', columns: ['id','name','store_id','role','created_at'] },
@@ -938,7 +938,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.46-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.47-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
