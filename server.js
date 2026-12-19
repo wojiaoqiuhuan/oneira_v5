@@ -497,7 +497,7 @@ function buildAllDataWorkbook(d) {
    （id、时间戳、JSON 列的原始值都保留；导出时只去掉 users.password_hash）。
    门店 login_code 保留：它是门店登录必需的，备份的用途就是整库恢复，且文件本身已含全部经营数据。
    导入只认白名单里的表与列，多余键丢弃；JSON 列在入库前 stringify；upsert 按主键 id。 */
-const BACKUP_VERSION = '5.3.57';
+const BACKUP_VERSION = '5.3.58';
 const BACKUP_TABLES = [
   { table: 'stores', columns: ['id','name','address','city','lat','lng','login_code','manager_name','status','created_at'] },
   { table: 'users', columns: ['id','name','store_id','role','created_at'] },
@@ -957,7 +957,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.57-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.58-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -1853,7 +1853,8 @@ app.get('/api/ordering/bootstrap', auth(['store','ops','admin']), async (req,res
   const orderRows = await q('SELECT * FROM daily_orders WHERE store_id=? AND order_date=? LIMIT 1',[store.id,date]);
   const order = orderRows[0] || null;
   const items = order ? await q('SELECT * FROM daily_order_items WHERE order_id=? ORDER BY category_name,sort_order,id',[order.id]) : [];
-  res.json({store,categories,products,target:tasks[0]||null,order,items});
+  const disabledCount=Number((await q('SELECT COUNT(*) AS count FROM ordering_products WHERE store_id=? AND enabled=0',[store.id]))[0]?.count||0);
+  res.json({store,categories,products,disabledCount,target:tasks[0]||null,order,items});
 });
 /* V5.3.23 · 智能报货建议（纯函数）：天气系数规则——雨天 ×0.90，雨雪 ×0.85，雾 ×0.95，晴好周末 ×1.05，其余 ×1.00；幅度克制，规则写死在这里 */
 const SUGGEST_RAIN_CODES = new Set([51, 53, 55, 61, 63, 65, 66, 67, 80, 81, 82, 95]);
@@ -1907,7 +1908,9 @@ app.get('/api/ordering/suggestions', auth(['store','ops','admin']), async (req,r
 });
 /* V5.3.53 · 排产报货参考数据（客如云导出导入，非实时直连）：
    sales_reference 存每店每品每天销量与最晚销售时间；导入时同步 ordering_categories/ordering_products
-   （分类顺序、类内销量顺序、参考单价），店长填报货仍走 daily_orders。导入不碰已填的报货。 */
+   （分类顺序、类内销量顺序、参考单价），店长填报货仍走 daily_orders。导入不碰已填的报货。
+   V5.3.58 · 产品列表以客如云实际售卖为准（用户 2026-12-19）：导入里有的启用/更新，不在导入里的旧产品按店停用（enabled=0 不删，历史报货保留）；文件异常整批不执行，避免坏导入误停。 */
+const REF_EXCLUDED_CATEGORIES = new Set(['定制蛋糕','十款蛋糕']);
 const REF_CATEGORY_ORDER = ['马里奥/吐司/法棍/坚果棒','欧包/贝果','丹麦/碱水','新西点','千层巴斯克','提拉米苏/泡芙','oneira半梦甜叙','3寸蛋糕','便当盒','常温／手作饼干／冷藏','网络菜','周边','其他'];
 const REF_STORE_ALIASES = {
   '沣西吾悦': ['沣西吾悦','西咸吾悦','沣西'],
@@ -1952,13 +1955,19 @@ app.post('/api/ordering/reference/import', auth(['ops','admin']), async (req, re
     if (!Array.isArray(products)) return res.status(400).json({ error: `门店「${jsonName}」的产品列表格式不对` });
     const m = matchRefStore(jsonName, storeRows);
     if (m.error) return res.status(400).json({ error: m.error + '，未导入任何数据。工作台现有门店：' + storeRows.map(s => s.name).join('、') });
-    plan.push({ jsonName, store: m.store, products });
+    if (plan.some(x => Number(x.store.id) === Number(m.store.id))) return res.status(400).json({ error: `门店「${jsonName}」与文件里另一家门店对应到同一家工作台门店，未导入任何数据` });
+    const seenNames = new Set(); const sellable = products.filter(p => { const n = String(p && p.name || '').trim(); if (!n || seenNames.has(n) || REF_EXCLUDED_CATEGORIES.has(String(p.category || '').trim())) return false; seenNames.add(n); return true; });
+    if (!sellable.length) return res.status(400).json({ error: `门店「${jsonName}」在文件里没有可售卖产品，疑似导出不完整，未导入任何数据（也不会停用现有产品）` });
+    plan.push({ jsonName, store: m.store, products: sellable });
   }
   if (!plan.length) return res.status(400).json({ error: '文件里没有门店数据' });
-  let rowCount = 0, productCount = 0, createdProducts = 0, minDate = null, maxDate = null;
+  let rowCount = 0, productCount = 0, createdProducts = 0, updatedProducts = 0, reactivatedProducts = 0, disabledProducts = 0, disabledCategories = 0, minDate = null, maxDate = null;
+  const storeStats = [];
   try {
     await inTransaction(async ({ q: tq, exec }) => {
-      for (const { store, products } of plan) {
+      for (const { jsonName, store, products } of plan) {
+        const stat = { from: jsonName, to: store.name, productCount: 0, created: 0, updated: 0, reactivated: 0, disabled: 0 };
+        const keptIds = [];
         const catIds = {};
         const catsPresent = [...new Set(products.map(p => String(p.category || '其他').trim() || '其他'))].sort((a, b) => refCategoryIndex(a) - refCategoryIndex(b));
         for (const cat of catsPresent) {
@@ -1982,15 +1991,19 @@ app.post('/api/ordering/reference/import', auth(['ops','admin']), async (req, re
           rankInCat[cat] = (rankInCat[cat] || 0) + 1;
           const sortOrder = catIdx * 1000 + rankInCat[cat];
           const price = Number(p.price || 0);
-          const existing = (await tq('SELECT id FROM ordering_products WHERE store_id=? AND name=? ORDER BY enabled DESC,id LIMIT 1', [store.id, name]))[0];
+          const existing = (await tq('SELECT id,enabled FROM ordering_products WHERE store_id=? AND name=? ORDER BY enabled DESC,id LIMIT 1', [store.id, name]))[0];
           if (existing) {
-            await exec('UPDATE ordering_products SET category_id=?,unit_price=IF(? > 0,?,unit_price),sort_order=? WHERE id=?', [catIds[cat], price, price, sortOrder, existing.id]);
+            await exec('UPDATE ordering_products SET category_id=?,unit_price=IF(? > 0,?,unit_price),sort_order=?,enabled=1 WHERE id=?', [catIds[cat], price, price, sortOrder, existing.id]);
+            keptIds.push(Number(existing.id));
+            updatedProducts++; stat.updated++;
+            if (!Number(existing.enabled)) { reactivatedProducts++; stat.reactivated++; }
           } else {
-            await exec('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order,enabled,note) VALUES(?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE category_id=VALUES(category_id),unit_price=VALUES(unit_price),sort_order=VALUES(sort_order)',
+            const ins = await exec('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order,enabled,note) VALUES(?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id),category_id=VALUES(category_id),unit_price=VALUES(unit_price),sort_order=VALUES(sort_order),enabled=1',
               [store.id, catIds[cat], refSku(store.id, name), name, '个', price, sortOrder, 1, '客如云参考数据导入']);
-            createdProducts++;
+            keptIds.push(Number(ins.insertId));
+            createdProducts++; stat.created++;
           }
-          productCount++;
+          productCount++; stat.productCount++;
           for (const [date, d] of Object.entries(p.days || {})) {
             if (!REF_DATE_RE.test(date)) continue;
             const qty = Number(d && d.qty);
@@ -2003,14 +2016,25 @@ app.post('/api/ordering/reference/import', auth(['ops','admin']), async (req, re
             if (!maxDate || date > maxDate) maxDate = date;
           }
         }
+        // 本店不在本次客如云售卖列表里的旧产品停用（不删，历史报货单保留）；分类同理
+        if (keptIds.length) {
+          const dis = await exec('UPDATE ordering_products SET enabled=0 WHERE store_id=? AND enabled=1 AND id NOT IN (' + keptIds.map(() => '?').join(',') + ')', [store.id, ...keptIds]);
+          stat.disabled = Number(dis.affectedRows || 0); disabledProducts += stat.disabled;
+        }
+        const presentCatIds = Object.values(catIds).map(Number);
+        if (presentCatIds.length) {
+          const disCat = await exec('UPDATE ordering_categories SET enabled=0 WHERE store_id=? AND enabled=1 AND id NOT IN (' + presentCatIds.map(() => '?').join(',') + ')', [store.id, ...presentCatIds]);
+          disabledCategories += Number(disCat.affectedRows || 0);
+        }
+        storeStats.push(stat);
       }
       await exec('INSERT INTO sales_reference_imports(source,updated_label,store_count,product_count,row_count,min_date,max_date,imported_by,imported_by_name) VALUES(?,?,?,?,?,?,?,?,?)',
         [String(data.source || '客如云导出'), String(data.updated || ''), plan.length, productCount, rowCount, minDate, maxDate, req.user.id || null, req.user.name || '']);
     });
   } catch (e) { console.error('reference import failed', e); return res.status(400).json({ error: '参考数据导入失败，未导入任何数据：' + (e.message || '') }); }
-  try { await log(req, 'import', 'sales_reference', 'all', { stores: plan.map(x => x.store.name), productCount, rowCount, minDate, maxDate }); } catch (e) { console.error('reference import audit failed', e); }
+  try { await log(req, 'import', 'sales_reference', 'all', { stores: plan.map(x => x.store.name), productCount, createdProducts, updatedProducts, reactivatedProducts, disabledProducts, disabledCategories, rowCount, minDate, maxDate }); } catch (e) { console.error('reference import audit failed', e); }
   changed();
-  res.json({ ok: true, stores: plan.map(x => ({ from: x.jsonName, to: x.store.name })), productCount, createdProducts, rowCount, minDate, maxDate, updated: data.updated || null });
+  res.json({ ok: true, stores: storeStats, productCount, createdProducts, updatedProducts, reactivatedProducts, disabledProducts, disabledCategories, rowCount, minDate, maxDate, updated: data.updated || null });
 });
 function refMonthShift(iso, months) {
   const d = new Date(iso + 'T00:00:00'); const day = d.getDate();
