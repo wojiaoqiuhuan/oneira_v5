@@ -497,7 +497,7 @@ function buildAllDataWorkbook(d) {
    （id、时间戳、JSON 列的原始值都保留；导出时只去掉 users.password_hash）。
    门店 login_code 保留：它是门店登录必需的，备份的用途就是整库恢复，且文件本身已含全部经营数据。
    导入只认白名单里的表与列，多余键丢弃；JSON 列在入库前 stringify；upsert 按主键 id。 */
-const BACKUP_VERSION = '5.3.63';
+const BACKUP_VERSION = '5.3.64';
 const BACKUP_TABLES = [
   { table: 'stores', columns: ['id','name','address','city','lat','lng','login_code','manager_name','status','created_at'] },
   { table: 'users', columns: ['id','name','store_id','role','created_at'] },
@@ -520,7 +520,7 @@ const BACKUP_TABLES = [
   { table: 'operational_exceptions', columns: ['id','exception_key','store_id','exception_date','exception_type','status','note','handled_by','handled_at','created_at','updated_at'] },
   { table: 'ranking_metrics', columns: ['id','metric_key','label','unit','source_key','aggregation','enabled','sort_order'] },
   { table: 'ordering_imports', columns: ['id','store_id','source_name','row_count','summary','imported_by','created_at'] },
-  { table: 'sales_reference', columns: ['id','store_id','product_name','category','unit_price','sale_date','qty','latest_time','created_at','updated_at'] },
+  { table: 'sales_reference', columns: ['id','store_id','product_name','category','unit_price','sale_date','qty','tasting_qty','loss_qty','latest_time','created_at','updated_at'] },
   { table: 'sales_reference_imports', columns: ['id','source','updated_label','store_count','product_count','row_count','min_date','max_date','imported_by','imported_by_name','created_at'] },
   { table: 'audit_logs', columns: ['id','user_id','action','entity','entity_id','detail','created_at'] },
 ];
@@ -939,6 +939,9 @@ async function migrateAndSeed() {
   /* V5.3.53 · 迁移 018：排产报货参考销量表 sales_reference（客如云导出导入） */
   const [[salesRefMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['018_sales_reference']);
   if (!salesRefMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/018_sales_reference.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['018_sales_reference']); }
+  /* V5.3.64 · 迁移 019：sales_reference 加 tasting_qty/loss_qty（试吃/报损量，NULL=未导入） */
+  const [[salesRefTlMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['019_sales_reference_tasting_loss']);
+  if (!salesRefTlMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/019_sales_reference_tasting_loss.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['019_sales_reference_tasting_loss']); }
   await seedTownBuildings();
   await seedOrderingCatalog();
 }
@@ -957,7 +960,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.63-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.64-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -2008,9 +2011,12 @@ app.post('/api/ordering/reference/import', auth(['ops','admin']), async (req, re
             if (!REF_DATE_RE.test(date)) continue;
             const qty = Number(d && d.qty);
             if (!Number.isFinite(qty) || qty < 0) continue;
+            /* V5.3.64 · 试吃/报损：新格式每品每天可带 tasting/loss；旧格式无字段存 NULL（未导入，与真 0 区分） */
+            const tlVal = v => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) || Number(v) < 0) ? null : Number(v);
+            const tasting = tlVal(d && d.tasting), loss = tlVal(d && d.loss);
             const latest = d && /^\d{2}:\d{2}$/.test(String(d.latest || '')) ? String(d.latest) : null;
-            await exec('INSERT INTO sales_reference(store_id,product_name,category,unit_price,sale_date,qty,latest_time) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE category=VALUES(category),unit_price=VALUES(unit_price),qty=VALUES(qty),latest_time=VALUES(latest_time)',
-              [store.id, name, cat, price, date, qty, latest]);
+            await exec('INSERT INTO sales_reference(store_id,product_name,category,unit_price,sale_date,qty,tasting_qty,loss_qty,latest_time) VALUES(?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE category=VALUES(category),unit_price=VALUES(unit_price),qty=VALUES(qty),tasting_qty=VALUES(tasting_qty),loss_qty=VALUES(loss_qty),latest_time=VALUES(latest_time)',
+              [store.id, name, cat, price, date, qty, tasting, loss, latest]);
             rowCount++;
             if (!minDate || date < minDate) minDate = date;
             if (!maxDate || date > maxDate) maxDate = date;
@@ -2052,8 +2058,8 @@ app.get('/api/ordering/reference/board', auth(['store','ops','admin']), async (r
   const products = await q(`SELECT p.id,p.sku,p.name,p.unit,p.unit_price,p.sort_order,COALESCE(c.name,'其他') AS category_name,COALESCE(c.sort_order,9999) AS category_sort
     FROM ordering_products p LEFT JOIN ordering_categories c ON c.id=p.category_id
     WHERE p.store_id=? AND p.enabled=1 ORDER BY COALESCE(c.sort_order,9999),p.sort_order,p.id`, [store.id]);
-  const refRows = await q('SELECT product_name,sale_date,qty,latest_time FROM sales_reference WHERE store_id=? AND sale_date IN (' + refDates.map(() => '?').join(',') + ')', [store.id, ...refDates]);
-  const refMap = new Map(refRows.map(r => [r.product_name + '|' + String(r.sale_date).slice(0, 10), { qty: Number(r.qty), latest: r.latest_time ? String(r.latest_time).slice(0, 5) : null }]));
+  const refRows = await q('SELECT product_name,sale_date,qty,tasting_qty,loss_qty,latest_time FROM sales_reference WHERE store_id=? AND sale_date IN (' + refDates.map(() => '?').join(',') + ')', [store.id, ...refDates]);
+  const refMap = new Map(refRows.map(r => [r.product_name + '|' + String(r.sale_date).slice(0, 10), { qty: Number(r.qty), tasting: r.tasting_qty === null || r.tasting_qty === undefined ? null : Number(r.tasting_qty), loss: r.loss_qty === null || r.loss_qty === undefined ? null : Number(r.loss_qty), latest: r.latest_time ? String(r.latest_time).slice(0, 5) : null }]));
   const orders = await q('SELECT id,order_date,status,target_value,total_quantity,total_amount FROM daily_orders WHERE store_id=? AND order_date IN (' + dates.map(() => '?').join(',') + ')', [store.id, ...dates]);
   const orderByDate = new Map(orders.map(o => [String(o.order_date).slice(0, 10), o]));
   const items = orders.length ? await q('SELECT order_id,product_id,product_name,quantity FROM daily_order_items WHERE order_id IN (' + orders.map(() => '?').join(',') + ')', orders.map(o => o.id)) : [];
@@ -2074,7 +2080,7 @@ app.get('/api/ordering/reference/board', auth(['store','ops','admin']), async (r
       const lm = refMap.get(p.name + '|' + lmDate) || null;
       const tw = refMap.get(p.name + '|' + twDate) || null;
       const lw = refMap.get(p.name + '|' + lwDate) || null;
-      const both = [tw, lw].filter(Boolean).map(x => x.qty);
+      const both = [tw, lw].filter(Boolean).map(x => x.qty + (x.tasting || 0) + (x.loss || 0)); /* V5.3.64 · 最高/最低对小计（销售+试吃+报损）算；试吃报损未导入段小计暂按销售，前端标 * */
       return {
         date: d,
         lastMonth: lm ? { ...lm, date: lmDate } : (lmDate > today ? { future: true, date: lmDate } : null),

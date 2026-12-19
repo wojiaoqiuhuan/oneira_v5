@@ -262,6 +262,38 @@ html,body{overflow-x:clip}
 .refPage.refRotatedPage .refBottomBar{padding:6px 10px}
 .refPage.refRotatedPage .refSummaryMain strong{font-size:15px}
 .refPage.refRotatedPage .refBottomBar .orderActions .btn{min-height:32px;padding:5px 12px}
+/* V5.3.64 · 试吃报损列（完整列每段销售/试吃/报损/小计/最晚，精简列只显小计+小字损合计）
+   + 顶部窄条悬浮（星期栏+汇总+保存/提交/打印合并，删底部大汇总条，表高加大多显品相） */
+.refSegSubtotal{font-weight:750;background:#f6f2ff!important}
+.refLossSmall{display:none;font-size:9px;font-weight:650;color:#c2187a;margin-left:2px}
+.refCompact .refSegSale,.refCompact .refSegTaste,.refCompact .refSegLoss{display:none}
+.refCompact .refLossSmall{display:inline}
+.refSuggest{color:#68278a;font-weight:750;background:#f6f2ff!important}
+.refLossBad{color:#fff;background:#c0392b!important;font-weight:750}
+.refTable{font-size:12.5px}.refTable th,.refTable td{padding:5px}.refNum{min-width:38px}.refTime{min-width:42px}
+.refOrderInput{scroll-margin-top:115px;scroll-margin-bottom:45px}
+.refTopBar{position:sticky;top:62px;z-index:30;margin:0 0 8px;padding:6px 8px;background:rgba(255,255,255,.96);border:1px solid #d9d7e5;border-radius:14px;box-shadow:0 8px 22px rgba(60,40,110,.12);backdrop-filter:blur(16px)}
+.refTopBar .refWeekBar{position:static;margin:0;padding:0;border:0;box-shadow:none;background:transparent;backdrop-filter:none}
+.refTopBar .refDayChip{padding:5px 8px;font-size:12.5px;border-radius:9px}
+.refTopBar .refDayChip small{display:inline;margin-left:4px;font-size:10px}
+.refTopSummary{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;margin-top:5px;padding-top:5px;border-top:1px solid #eee7fb}
+.refTopSummary #refSummary{flex:1 1 420px;min-width:0}
+.refTopSummary .refSummaryMain{gap:2px 14px;align-items:center}
+.refTopSummary .refSummaryMain strong{font-size:15px}
+.refTopSummary .refShare{min-width:170px;max-width:300px}
+.refTopSummary .refShare span{font-size:11px;margin-right:8px}
+.refTopSummary .refShareBar{height:5px;margin:2px 0}
+.refTopSummary .refCompareRow{margin-top:2px;font-size:10.5px;gap:2px 12px}
+.refTopSummary .orderActions{display:flex;gap:6px;margin:0}
+.refTopSummary .orderActions .btn{min-height:32px;padding:5px 12px;font-size:12.5px}
+.refTableWrap{max-height:calc(100dvh - 185px)}
+.refFit .refTable{font-size:10px}.refFit .refTable th,.refFit .refTable td{padding:3px 1px}
+.refFit .refStickyName{width:82px;min-width:82px;max-width:82px}
+.refFit .refStickyPrice{left:82px;width:30px;min-width:30px;max-width:30px}
+@media(max-width:699px){.refTopBar{top:56px;padding:5px 6px}.refTopSummary #refSummary{flex-basis:100%}.refTopSummary .refShare{min-width:150px}.refTopSummary .orderActions{width:100%}.refTopSummary .orderActions .btn{flex:1}.refTableWrap{max-height:calc(100dvh - 235px)}}
+@media(max-width:600px){.refCompact .refTable{font-size:10.5px}.refCompact .refTable th,.refCompact .refTable td{padding:3px 1px}.refCompact .refStickyName{width:68px;min-width:68px;max-width:68px}.refCompact .refStickyPrice{left:68px;width:30px;min-width:30px;max-width:30px}.refCompact .refNum{min-width:26px}.refCompact .refOrderInput{width:40px;padding:5px 2px}.refFit .refStickyName{width:64px;min-width:64px;max-width:64px}.refFit .refStickyPrice{left:64px;width:28px;min-width:28px;max-width:28px}}
+@media(orientation:landscape) and (max-height:540px) and (pointer:coarse){.refTopBar{top:4px}.refTableWrap{max-height:calc(100dvh - 155px)}}
+.refPage.refRotatedPage .refTopBar{top:4px}
 </style>
 <style>
 /* Mobile identity card: keep name, role and store readable without header overflow. */
@@ -1249,10 +1281,29 @@ function refBatchInfo(){
 function refFmtQty(v){return v===null||v===undefined?'—':(Number.isInteger(Number(v))?String(Number(v)):Number(v).toFixed(1))}
 function refFmtDiff(v){if(v===null||v===undefined||!Number.isFinite(v))return '—';const n=Math.round(v*10)/10;return (n>0?'+':'')+refFmtQty(n)}
 function refDiffClass(v){if(v===null||v===undefined||!Number.isFinite(v)||v===0)return '';return v>0?'refUp':'refDown'}
+/* V5.3.64 · 试吃报损：小计=销售+试吃+报损；tasting/loss 为 null=未导入（显「—」不显 0，
+   小计暂按销售并标 *，不装作含损耗）；最高/最低/差异/建议/损耗% 都对小计算 */
+function refSubtotal(r){if(!r||r.future)return null;return Number(r.qty||0)+(r.tasting||0)+(r.loss||0)}
+function refSegPartial(r){return !!r&&!r.future&&(r.tasting===null||r.tasting===undefined||r.loss===null||r.loss===undefined)}
+function refHighLow(day){const vals=[day.twoWeeks,day.lastWeek].map(refSubtotal).filter(v=>v!==null);return{high:vals.length?Math.max(...vals):null,low:vals.length?Math.min(...vals):null}}
+function refLossPct(day){const r=day.lastWeek;if(!r||r.future||refSegPartial(r))return null;const sub=refSubtotal(r);if(!sub)return null;return (Number(r.tasting)+Number(r.loss))/sub*100}
+function refSuggestQty(day,high){if(high===null||high===undefined)return null;const lw=refSubtotal(day.lastWeek);return lw===null?Math.ceil(high):Math.ceil((high+lw)/2)}
 function refCellRef(r){
-  if(!r)return '<td class="refNum refMuted">—</td><td class="refTime refMuted">—</td>';
-  if(r.future)return '<td class="refNum refMuted">未到</td><td class="refTime refMuted">—</td>';
-  return `<td class="refNum">${refFmtQty(r.qty)}</td><td class="refTime">${esc(r.latest||'—')}</td>`;
+  if(!r)return '<td class="refNum refMuted refSegSale">—</td><td class="refNum refMuted refSegTaste">—</td><td class="refNum refMuted refSegLoss">—</td><td class="refNum refMuted refSegSubtotal">—</td><td class="refTime refMuted">—</td>';
+  if(r.future)return '<td class="refNum refMuted refSegSale">—</td><td class="refNum refMuted refSegTaste">—</td><td class="refNum refMuted refSegLoss">—</td><td class="refNum refMuted refSegSubtotal">未到</td><td class="refTime refMuted">—</td>';
+  const partial=refSegPartial(r);const lossSum=partial?null:Number(r.tasting)+Number(r.loss);
+  return `<td class="refNum refSegSale">${refFmtQty(r.qty)}</td><td class="refNum refSegTaste${r.tasting===null||r.tasting===undefined?' refMuted':''}">${refFmtQty(r.tasting)}</td><td class="refNum refSegLoss${r.loss===null||r.loss===undefined?' refMuted':''}">${refFmtQty(r.loss)}</td><td class="refNum refSegSubtotal"${partial?' title="试吃报损未导入，小计暂按销售"':''}>${refFmtQty(refSubtotal(r))}${partial?'<sup>*</sup>':''}<small class="refLossSmall">损${lossSum===null?'—':refFmtQty(lossSum)}</small></td><td class="refTime">${esc(r.latest||'—')}</td>`;
+}
+/* V5.3.64 · 点星期精准对齐：整周看横滚到那天第一列、紧贴冻结品名/单价列右侧
+   （冻结宽按实际渲染量，不写死，列宽/精简完整/一屏看全切换后都准）；按天报切天横滚归零 */
+function refAlignDay(idx,behavior){
+  const wrap=document.querySelector('.refTableWrap');if(!wrap)return;
+  if(idx==='zero'||idx===null||idx===undefined){wrap.scrollTo({left:0,behavior:behavior||'auto'});return}
+  const head=document.querySelector('.refDayHead[data-day-idx="'+idx+'"]');if(!head)return;
+  const name=document.querySelector('.refTable thead .refStickyName');
+  const price=document.querySelector('.refTable thead .refStickyPrice');
+  const frozen=(name?name.offsetWidth:0)+(price?price.offsetWidth:0);
+  wrap.scrollTo({left:Math.max(0,head.offsetLeft-frozen),behavior:behavior||'smooth'});
 }
 function refDayTotals(board,dayIdx){
   let qty=0,amount=0;const groups={'面包':{qty:0,amount:0},'西点':{qty:0,amount:0},'其他':{qty:0,amount:0}};
@@ -1261,9 +1312,10 @@ function refDayTotals(board,dayIdx){
     const d=p.days[dayIdx];const input=document.querySelector(`[data-ref-input="${p.id}|${dayIdx}"]`);
     const q=input?Number(input.value||0):Number(d.orderQty||0);
     qty+=q;amount+=q*p.price;const g=groups[refGroupOf(p.category)];g.qty+=q;g.amount+=q*p.price;
-    for(const k of ['lastMonth','twoWeeks','lastWeek']){if(d[k]&&!d[k].future){refAmt[k]+=Number(d[k].qty||0)*p.price;refHas[k]=true}}
-    if(d.high!==null){refAmt.high+=d.high*p.price;refHas.high=true}
-    if(d.low!==null){refAmt.low+=d.low*p.price;refHas.low=true}
+    for(const k of ['lastMonth','twoWeeks','lastWeek']){const sub=refSubtotal(d[k]);if(sub!==null){refAmt[k]+=sub*p.price;refHas[k]=true}}
+    const hl=refHighLow(d);
+    if(hl.high!==null){refAmt.high+=hl.high*p.price;refHas.high=true}
+    if(hl.low!==null){refAmt.low+=hl.low*p.price;refHas.low=true}
   }
   return{qty,amount,groups,refAmt,refHas};
 }
@@ -1284,15 +1336,16 @@ function refSummaryHtml(){
   <small>按金额占比 · 数量：面包 ${refFmtQty(t.groups['面包'].qty)} / 西点 ${refFmtQty(t.groups['西点'].qty)} / 其他 ${refFmtQty(t.groups['其他'].qty)} 件</small></div></div>
   <div class="refCompareRow">${refCompareHtml('上月同日',t.amount,t.refAmt.lastMonth,t.refHas.lastMonth)}${refCompareHtml('上上周同日',t.amount,t.refAmt.twoWeeks,t.refHas.twoWeeks)}${refCompareHtml('上周同日',t.amount,t.refAmt.lastWeek,t.refHas.lastWeek)}${refCompareHtml('同星期最高',t.amount,t.refAmt.high,t.refHas.high)}${refCompareHtml('同星期最低',t.amount,t.refAmt.low,t.refHas.low)}</div>`;
 }
-window.refSelectDay=idx=>{const board=state.refBoard;if(refViewMode()==='day'){refSyncInputs();state.refDayIdx=idx;if(board)state.orderDate=board.dates[idx];render();return}state.refDayIdx=idx;if(board)state.orderDate=board.dates[idx];const el=$('#refSummary');if(el)el.innerHTML=refSummaryHtml();document.querySelectorAll('.refDayCol').forEach(el2=>el2.classList.toggle('refDayOn',Number(el2.dataset.dayIdx)===idx));document.querySelectorAll('[data-day-chip]').forEach(el2=>el2.classList.toggle('on',Number(el2.dataset.dayChip)===idx));const wrap=document.querySelector('.refTableWrap');const head=document.querySelector('.refDayHead[data-day-idx="'+idx+'"]');if(wrap&&head)wrap.scrollTo({left:Math.max(0,head.offsetLeft-210),behavior:'smooth'})};
+window.refSelectDay=idx=>{const board=state.refBoard;if(refViewMode()==='day'){refSyncInputs();state.refDayIdx=idx;if(board)state.orderDate=board.dates[idx];state.refAlignPending='zero';render();return}state.refDayIdx=idx;if(board)state.orderDate=board.dates[idx];const el=$('#refSummary');if(el)el.innerHTML=refSummaryHtml();document.querySelectorAll('.refDayCol').forEach(el2=>el2.classList.toggle('refDayOn',Number(el2.dataset.dayIdx)===idx));document.querySelectorAll('[data-day-chip]').forEach(el2=>el2.classList.toggle('on',Number(el2.dataset.dayChip)===idx));refAlignDay(idx,'smooth')};
 window.refInputChanged=(productId,dayIdx,value)=>{
   const board=state.refBoard;if(!board)return;
   const p=board.products.find(x=>Number(x.id)===Number(productId));if(!p)return;
   const d=p.days[dayIdx];const q=value===''?null:Number(value);
   const set=(kind,text,cls)=>{const el=document.querySelector(`[data-ref-cell="${kind}|${productId}|${dayIdx}"]`);if(el){el.textContent=text;el.className='refNum '+cls}};
-  const diffHigh=(q===null||d.high===null)?null:q-d.high;
-  const diffLow=(q===null||d.low===null)?null:q-d.low;
-  const diffMonth=(q===null||!d.lastMonth||d.lastMonth.future)?null:q-Number(d.lastMonth.qty||0);
+  const hl=refHighLow(d);const lmSub=refSubtotal(d.lastMonth);
+  const diffHigh=(q===null||hl.high===null)?null:q-hl.high;
+  const diffLow=(q===null||hl.low===null)?null:q-hl.low;
+  const diffMonth=(q===null||lmSub===null)?null:q-lmSub;
   set('diffMonth',refFmtDiff(diffMonth),refDiffClass(diffMonth));
   set('diffHigh',refFmtDiff(diffHigh),refDiffClass(diffHigh));
   set('diffLow',refFmtDiff(diffLow),diffLow!==null&&diffLow<0?'refDownStrong':refDiffClass(diffLow));
@@ -1340,7 +1393,7 @@ function refSyncInputs(){
     if(p)p.days[Number(parts[1])].orderQty=el.value===''?null:Number(el.value);
   });
 }
-window.refSetViewMode=mode=>{refSyncInputs();state.refViewMode=mode;try{localStorage.setItem('oneiraRefViewMode',mode)}catch(e){}render()};
+window.refSetViewMode=mode=>{refSyncInputs();state.refViewMode=mode;try{localStorage.setItem('oneiraRefViewMode',mode)}catch(e){}state.refAlignPending=mode==='week'?(state.refDayIdx??0):'zero';render()};
 /* V5.3.57 · 精简/完整列：竖屏默认精简（藏最晚时间与差异金额），横屏/旋转默认完整，记住手动选择 */
 function refColMode(){
   if(state.refColMode)return state.refColMode;
@@ -1349,7 +1402,7 @@ function refColMode(){
   else state.refColMode=(window.matchMedia('(orientation:portrait) and (max-width:600px)').matches&&!state.refRotated)?'compact':'full';
   return state.refColMode;
 }
-window.refSetColMode=mode=>{refSyncInputs();state.refColMode=mode;try{localStorage.setItem('oneiraRefColMode',mode)}catch(e){}render()};
+window.refSetColMode=mode=>{refSyncInputs();state.refColMode=mode;try{localStorage.setItem('oneiraRefColMode',mode)}catch(e){}state.refAlignPending=refViewMode()==='week'?(state.refDayIdx??0):'zero';render()};
 function refSavedColMode(){try{return localStorage.getItem('oneiraRefColMode')}catch(e){return null}}
 window.refEnterRotate=()=>{
   state.refRotated=true;
@@ -1415,7 +1468,7 @@ function refFitMode(){
   else state.refFit=window.matchMedia('(min-width:700px)').matches;
   return state.refFit;
 }
-window.refToggleFit=()=>{refSyncInputs();state.refFit=!refFitMode();try{localStorage.setItem('oneiraRefFit',state.refFit?'1':'0')}catch(e){}render()};
+window.refToggleFit=()=>{refSyncInputs();state.refFit=!refFitMode();try{localStorage.setItem('oneiraRefFit',state.refFit?'1':'0')}catch(e){}state.refAlignPending='zero';render()};
 window.saveRefBoard=async(status,button)=>{
   const board=state.refBoard;if(!board)return;
   refSyncInputs();
@@ -1443,7 +1496,7 @@ function ordering(c){
   const d=state.ordering||{categories:[],products:[],items:[],target:null};
   const board=state.refBoard;
   const viewMode=refViewMode();
-  const colMode=refColMode();const colsPerDay=colMode==='compact'?10:14;const fitOn=viewMode==='day'&&refFitMode();
+  const colMode=refColMode();const colsPerDay=colMode==='compact'?12:25;/* V5.3.64 · 完整列每天25列（3段×销售/试吃/报损/小计/最晚+最高/最低/损耗%/建议/报货/差异×3/报货金额/差异金额），精简列显12列 */const fitOn=viewMode==='day'&&refFitMode();
   if(board&&(state.refDayIdx===undefined||state.refDayIdx===null||state.refDayIdx>6))state.refDayIdx=0;
   const visibleDays=board?(viewMode==='day'?[state.refDayIdx]:[0,1,2,3,4,5,6]):[];
   const isOps=state.user.role!=='store';
@@ -1456,17 +1509,20 @@ function ordering(c){
   let tableHtml='';
   if(board&&board.products.length){
     const dayHead=visibleDays.map(i=>{const date=board.dates[i];return `<th class="refDayHead refDayCol ${batch.dates.includes(date)?'refBatchDay':''}" data-day-idx="${i}" colspan="${colsPerDay}">${weekNames[i]} ${date.slice(5)}${batch.dates.includes(date)?'<small>待报</small>':''}<small>上月 ${board.products[0].days[i].lastMonth?.date?.slice(5)||''} · 上上周 ${board.products[0].days[i].twoWeeks?.date?.slice(5)||''} · 上周 ${board.products[0].days[i].lastWeek?.date?.slice(5)||''}</small></th>`}).join('');
-    const subHead=visibleDays.map(i=>`<th class="refSub">上月量</th><th class="refSub refTime">最晚</th><th class="refSub">上上周量</th><th class="refSub refTime">最晚</th><th class="refSub">上周量</th><th class="refSub refTime">最晚</th><th class="refSub">最高</th><th class="refSub">最低</th><th class="refSub refOrderHead">报货</th><th class="refSub">差异vs上月</th><th class="refSub">差异vs最高</th><th class="refSub">差异vs最低</th><th class="refSub">报货金额</th><th class="refSub refDiffAmtCol">差异金额</th>`).join('');
+    const segHead=label=>`<th class="refSub refSegSale">${label}销售</th><th class="refSub refSegTaste">试吃</th><th class="refSub refSegLoss">报损</th><th class="refSub refSegSubtotal">${label}小计</th><th class="refSub refTime">最晚</th>`;
+    const subHead=visibleDays.map(i=>`${segHead('上月')}${segHead('上上周')}${segHead('上周')}<th class="refSub">最高</th><th class="refSub">最低</th><th class="refSub">损耗%</th><th class="refSub">建议</th><th class="refSub refOrderHead">报货</th><th class="refSub">差异vs上月</th><th class="refSub">差异vs最高</th><th class="refSub">差异vs最低</th><th class="refSub">报货金额</th><th class="refSub refDiffAmtCol">差异金额</th>`).join('');
     let lastCat=null;const rows=[];
     for(const p of board.products){
       if(p.category!==lastCat){lastCat=p.category;rows.push(`<tr class="refCatRow"><td class="refStickyName" colspan="2">${esc(p.category)}</td><td colspan="${visibleDays.length*colsPerDay}"></td></tr>`)}
       const cells=visibleDays.map(i=>{const day=p.days[i];
         const q=day.orderQty;
-        const diffHigh=(q===null||day.high===null)?null:Number(q)-day.high;
-        const diffLow=(q===null||day.low===null)?null:Number(q)-day.low;
-        const diffMonth=(q===null||!day.lastMonth||day.lastMonth.future)?null:Number(q)-Number(day.lastMonth.qty||0);
+        const hl=refHighLow(day);const lmSub=refSubtotal(day.lastMonth);
+        const diffHigh=(q===null||hl.high===null)?null:Number(q)-hl.high;
+        const diffLow=(q===null||hl.low===null)?null:Number(q)-hl.low;
+        const diffMonth=(q===null||lmSub===null)?null:Number(q)-lmSub;
+        const lossPct=refLossPct(day);const suggest=refSuggestQty(day,hl.high);
         return `${refCellRef(day.lastMonth)}${refCellRef(day.twoWeeks)}${refCellRef(day.lastWeek)}
-        <td class="refNum">${refFmtQty(day.high)}</td><td class="refNum">${refFmtQty(day.low)}</td>
+        <td class="refNum">${refFmtQty(hl.high)}</td><td class="refNum">${refFmtQty(hl.low)}</td><td class="refNum${lossPct!==null&&lossPct>20?' refLossBad':''}">${lossPct===null?'—':lossPct.toFixed(1)+'%'}</td><td class="refNum refSuggest">${suggest===null?'—':refFmtQty(suggest)}</td>
         <td class="refOrderCell"><input class="refOrderInput" type="number" min="0" step="1" inputmode="numeric" data-ref-input="${p.id}|${i}" value="${q===null?'':q}" placeholder="" oninput="refInputChanged(${p.id},${i},this.value)"></td>
         <td class="refNum ${refDiffClass(diffMonth)}" data-ref-cell="diffMonth|${p.id}|${i}">${refFmtDiff(diffMonth)}</td>
         <td class="refNum ${refDiffClass(diffHigh)}" data-ref-cell="diffHigh|${p.id}|${i}">${refFmtDiff(diffHigh)}</td>
@@ -1476,9 +1532,9 @@ function ordering(c){
       }).join('');
       rows.push(`<tr data-ref-row="${esc(p.name)}"><td class="refStickyName" title="${esc(p.name)}">${esc(p.name)}</td><td class="refStickyPrice">${Number(p.price).toFixed(1).replace(/\.0$/,'')}</td>${cells}</tr>`);
     }
-    const footCells=visibleDays.map(i=>`<td colspan="${colMode==='compact'?5:8}" class="refFootLabel">全店合计</td><td class="refNum" data-ref-foot="qty|${i}">0</td><td colspan="3"></td><td class="refNum" data-ref-foot="amount|${i}" colspan="${colMode==='compact'?1:2}">¥0</td>`).join('');
+    const footCells=visibleDays.map(i=>`<td colspan="${colMode==='compact'?7:19}" class="refFootLabel">全店合计</td><td class="refNum" data-ref-foot="qty|${i}">0</td><td colspan="3"></td><td class="refNum" data-ref-foot="amount|${i}" colspan="${colMode==='compact'?1:2}">¥0</td>`).join('');
     tableHtml=`<div class="refTableWrap ${colMode==='compact'?'refCompact':''} ${fitOn?'refFit':''}"><table class="refTable"><thead><tr><th class="refStickyName refHeadName" rowspan="2">品名 / 分类顺序</th><th class="refStickyPrice refHeadPrice" rowspan="2">单价</th>${dayHead}</tr><tr>${subHead}</tr></thead><tbody>${rows.join('')}</tbody><tfoot><tr><td class="refStickyName" colspan="2">全店合计（每天）</td>${footCells}</tr></tfoot></table></div>
-    <p class="refNote">同星期最高/最低取上上周与上周同星期的较大/较小值，上月同期只作参考不进最高最低。差异 = 报货 − 上月同期（或最高/最低），上月无数据显「—」；差异vs最低为负表示报得比最少那次还少，可能断货。数量为销售数量、未扣退菜，未含试吃与耗损。填数后按回车自动跳到下一个产品（上下方向键也能移动）。滚轮下滑品相，Shift+滚轮或按住表格拖拽横滚；按天报可点「一屏看全」不用横滑。整周合计：<b id="refWeekQty">0</b> 件 · <b id="refWeekAmount">¥0</b></p>`;
+    <p class="refNote">每段参考列销售 / 试吃 / 报损 / 小计（小计 = 销售 + 试吃 + 报损，试吃报损来自客如云退菜表桌台「试吃 / 报损」；精简列只显小计，旁边小字「损N」是试吃 + 报损合计）与最晚销售时间。带 * 的小计是试吃报损还没导入、暂按销售算，试吃 / 报损显「—」不是 0，导入含试吃报损的新参考数据后自动变准。同星期最高 / 最低、差异 vs 上月 / 最高 / 最低、顶部汇总条的同期金额对比都对小计算（同期金额 = 小计 × 单价）；最高 / 最低取上上周与上周同星期小计的较大 / 较小值，上月同期只作参考不进最高最低。损耗% = 上周（试吃 + 报损）÷ 上周小计，超过 20% 标红，没数据显「—」。建议量 = 同星期最高小计与上周小计的平均向上取整（没上周就用最高），只是参考，店长可不采纳、按实际填。差异 vs 最低为负表示报得比最少那次还少，可能断货。填数后按回车自动跳到下一个产品（上下方向键也能移动）；点星期自动对齐那天（整周看横滚到那天第一列、贴冻结列右侧，按天报横滚归零）。滚轮下滑品相，Shift+滚轮或按住表格拖拽横滚；按天报可点「一屏看全」不用横滑。整周合计：<b id="refWeekQty">0</b> 件 · <b id="refWeekAmount">¥0</b></p>`;
   }else{
     tableHtml='<section class="card empty">当前门店还没有产品，或参考数据还没导入。运营/管理员先导入参考数据，产品会按分类顺序自动建好。</section>';
   }
@@ -1502,14 +1558,15 @@ function ordering(c){
     ${stores}
     <input class="input refSearch" placeholder="搜索品名" oninput="refSearchChanged(this.value)">
   </div><p class="refMeta">${metaText}</p></section>
-  ${dayChips}
+  <div class="refTopBar">${dayChips}<div class="refTopSummary"><div id="refSummary">${refSummaryHtml()}</div>
+  <div class="orderActions"><button class="btn light small" onclick="saveRefBoard('draft',this)">保存草稿</button><button class="btn orange small" onclick="saveRefBoard('submitted',this)">提交报货</button><button class="btn blue small" onclick="printOrder()">打印</button></div></div></div>
   ${tableHtml}
-  <div class="refBottomBar"><div id="refSummary">${refSummaryHtml()}</div>
-  <div class="orderActions"><button class="btn light small" onclick="saveRefBoard('draft',this)">保存草稿</button><button class="btn orange small" onclick="saveRefBoard('submitted',this)">提交报货</button><button class="btn blue small" onclick="printOrder()">打印</button></div></div>
   ${orderHistorySection()}
   <input id="refImportInput" type="file" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none" onchange="handleRefImportUpload(this)">
   <input id="orderWeeklyInput" type="file" accept=".xlsx,.xls" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none" onchange="handleWeeklyOrderUpload(this)"></div>`;
   refUpdateFoot();
+  if(board&&board.products.length&&!state.refAlignedOnce){state.refAlignedOnce=true;if(state.refAlignPending===undefined)state.refAlignPending=viewMode==='week'?state.refDayIdx:'zero'}
+  if(state.refAlignPending!==undefined){const pending=state.refAlignPending;state.refAlignPending=undefined;requestAnimationFrame(()=>refAlignDay(pending,'auto'))}
   loadOrderHistoryArchive(state.orderDate.slice(0,7));
 }
 
@@ -1523,7 +1580,7 @@ async function loadAnalytics(){const from=state.analyticsFrom||monthStart(),to=s
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.63</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw();refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.64</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw();refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 /* V5.3.58 · 图标窄条名称提示改 fixed 独立元素：原 ::after 提示在侧栏层叠上下文内，被内容区卡片（动画 transform 建层）盖住，平板悬停看不到。
    现在提示元素挂在 body 上、position:fixed 按图标 getBoundingClientRect 定位、z-index 9999，不受父容器 overflow/层叠裁剪。
