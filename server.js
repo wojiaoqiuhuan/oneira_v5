@@ -497,7 +497,7 @@ function buildAllDataWorkbook(d) {
    （id、时间戳、JSON 列的原始值都保留；导出时只去掉 users.password_hash）。
    门店 login_code 保留：它是门店登录必需的，备份的用途就是整库恢复，且文件本身已含全部经营数据。
    导入只认白名单里的表与列，多余键丢弃；JSON 列在入库前 stringify；upsert 按主键 id。 */
-const BACKUP_VERSION = '5.3.74';
+const BACKUP_VERSION = '5.3.76';
 const BACKUP_TABLES = [
   { table: 'stores', columns: ['id','name','address','city','lat','lng','login_code','manager_name','status','created_at'] },
   { table: 'users', columns: ['id','name','store_id','role','created_at'] },
@@ -963,7 +963,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.74-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.76-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -1966,14 +1966,8 @@ function refSku(storeId, name) {
    再与本店堂食名匹配；匹配不上的保留单独行、按提示表/关键词推断大类（占比随推断大类算），
    并在导入结果列未匹配名单供确认。疑似同款（价格/规格差异大）不硬合并，见 REF_NETWORK_SUSPECTS。
    营销项（先领一单超优惠等）剔除。别名/提示/疑似表在此维护，脚本 export_keruyun_json.py 同步。 */
-const REF_NETWORK_ALIASES = { '丹麦国王塔': '黄油蛋挞', '德士丹麦肠': '德式丹麦肠', '开心果马里奥': '开心果核桃马里奥', '梦龙巧克力提拉米苏': '梦龙巧克力' }; // 后两条用户 2026-12-19 确认同款（外卖价不同，单价取堂食价）
-const REF_NETWORK_SUSPECTS = {
-  '酸奶菠萝吐司': '酸奶波罗蜜/菠萝蜜吐司?', '树莓蛋挞': '开心果树莓蛋挞?',
-  '树莓开心果蛋挞': '开心果树莓蛋挞?', '丹麦巧克力碱水结': '巧克力碱水结?',
-  '丹麦辣条碱水结': '辣条碱水结?', '奥利奥草莓慕斯蛋糕': '奥利奥草莓慕斯?', '德式丹麦肠': '德式香肠?',
-  '乳酪大满贯': '坚果乳酪大满贯?', '蔓越莓坚果': '蔓越莓杂粮?', '香肠芝士碱水球': '香肠碱水球?',
-  '肉松芝士圈': '芝士肉松圈?', '草莓黑森林': '黑森林蛋糕?', '丹麦菠萝包': '菠萝包?',
-};
+const REF_NETWORK_ALIASES = { '丹麦国王塔': '黄油蛋挞', '德士丹麦肠': '德式香肠', '开心果马里奥': '开心果核桃马里奥', '梦龙巧克力提拉米苏': '梦龙巧克力', '丹麦巧克力碱水结': '巧克力碱水结', '奥利奥草莓慕斯蛋糕': '奥利奥草莓慕斯', '树莓开心果蛋挞': '开心果树莓蛋挞', '香肠芝士碱水球': '香肠碱水球', '肉松芝士圈': '芝士肉松圈', '丹麦辣条碱水结': '辣条碱水结', '乳酪大满贯': '坚果乳酪大满贯', '德式丹麦肠': '德式香肠', '酸奶菠萝吐司': '酸奶菠萝蜜吐司', '酸奶波罗蜜吐司': '酸奶菠萝蜜吐司', '蔓越莓坚果': '蔓越莓杂粮', '树莓蛋挞': '开心果树莓蛋挞' }; // 用户 2026-12-19 确认同款（外卖价不同，单价取堂食价）；草莓黑森林与黑森林蛋糕已确认不是同款，不合并
+const REF_NETWORK_SUSPECTS = { '丹麦菠萝包': '菠萝包?' }; // 草莓黑森林已确认与黑森林蛋糕不同款，不再标疑似
 const REF_KNOWN_CATEGORY = {
   '开心果马里奥': '马里奥/吐司/法棍/坚果棒', '酸奶菠萝吐司': '马里奥/吐司/法棍/坚果棒',
   '树莓蛋挞': '丹麦/碱水', '树莓开心果蛋挞': '丹麦/碱水', '墨西哥辣椒圈培根贝果': '欧包/贝果',
