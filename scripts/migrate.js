@@ -12,10 +12,10 @@ async function ensureMigrationTable(conn) {
 }
 
 async function seed(conn) {
-  const [[store]] = await conn.query('SELECT id FROM stores WHERE name=? LIMIT 1', ['咸阳店']);
+  const [[store]] = await conn.query('SELECT id FROM stores WHERE name=? LIMIT 1', ['咸阳财富中心']);
   let storeId = store?.id;
   if (!storeId) {
-    const [r] = await conn.query('INSERT INTO stores(name,address,login_code,manager_name) VALUES(?,?,?,?)', ['咸阳店', '咸阳市', 'BAKE2024', '李店长']);
+    const [r] = await conn.query('INSERT INTO stores(name,address,login_code,manager_name) VALUES(?,?,?,?)', ['咸阳财富中心', '咸阳市', 'BAKE2024', '李店长']);
     storeId = r.insertId;
   }
   const [[manager]] = await conn.query("SELECT id FROM users WHERE name=? AND role='store' LIMIT 1", ['李店长']);

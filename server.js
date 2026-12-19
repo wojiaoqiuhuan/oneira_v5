@@ -497,7 +497,7 @@ function buildAllDataWorkbook(d) {
    （id、时间戳、JSON 列的原始值都保留；导出时只去掉 users.password_hash）。
    门店 login_code 保留：它是门店登录必需的，备份的用途就是整库恢复，且文件本身已含全部经营数据。
    导入只认白名单里的表与列，多余键丢弃；JSON 列在入库前 stringify；upsert 按主键 id。 */
-const BACKUP_VERSION = '5.3.64';
+const BACKUP_VERSION = '5.3.65';
 const BACKUP_TABLES = [
   { table: 'stores', columns: ['id','name','address','city','lat','lng','login_code','manager_name','status','created_at'] },
   { table: 'users', columns: ['id','name','store_id','role','created_at'] },
@@ -885,9 +885,9 @@ async function migrateAndSeed() {
     }
     await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['001_initial']);
   }
-  const stores = await q('SELECT id FROM stores WHERE name=? LIMIT 1', ['咸阳店']);
+  const stores = await q("SELECT id FROM stores WHERE name IN ('咸阳财富中心','咸阳店','咸阳') ORDER BY id LIMIT 1");
   let storeId = stores[0]?.id;
-  if (!storeId) storeId = (await execSql('INSERT INTO stores(name,address,login_code,manager_name) VALUES(?,?,?,?)', ['咸阳店', '咸阳市', 'BAKE2024', '李店长'])).insertId;
+  if (!storeId) storeId = (await execSql('INSERT INTO stores(name,address,login_code,manager_name) VALUES(?,?,?,?)', ['咸阳财富中心', '咸阳市', 'BAKE2024', '李店长'])).insertId;
   if (!(await q("SELECT id FROM users WHERE name=? AND role='store' LIMIT 1", ['李店长'])).length) await execSql("INSERT INTO users(name,store_id,role) VALUES(?,?, 'store')", ['李店长', storeId]);
   const hash = await bcrypt.hash('oneira2026', 10);
   const [[reportNameColumn]] = await pool.query("SELECT COUNT(*) AS count FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='daily_reports' AND column_name='submitted_by_name'");
@@ -942,6 +942,9 @@ async function migrateAndSeed() {
   /* V5.3.64 · 迁移 019：sales_reference 加 tasting_qty/loss_qty（试吃/报损量，NULL=未导入） */
   const [[salesRefTlMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['019_sales_reference_tasting_loss']);
   if (!salesRefTlMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/019_sales_reference_tasting_loss.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['019_sales_reference_tasting_loss']); }
+  /* V5.3.65 · 迁移 020：门店名改成客如云门店名（防导入匹配错；只改 name，业务按 store_id 关联） */
+  const [[storeNameMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['020_store_names_keruyun']);
+  if (!storeNameMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/020_store_names_keruyun.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['020_store_names_keruyun']); }
   await seedTownBuildings();
   await seedOrderingCatalog();
 }
@@ -960,7 +963,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.64-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.65-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -1915,12 +1918,21 @@ app.get('/api/ordering/suggestions', auth(['store','ops','admin']), async (req,r
    V5.3.58 · 产品列表以客如云实际售卖为准（用户 2026-12-19）：导入里有的启用/更新，不在导入里的旧产品按店停用（enabled=0 不删，历史报货保留）；文件异常整批不执行，避免坏导入误停。 */
 const REF_EXCLUDED_CATEGORIES = new Set(['定制蛋糕','十款蛋糕']);
 const REF_CATEGORY_ORDER = ['马里奥/吐司/法棍/坚果棒','欧包/贝果','丹麦/碱水','新西点','千层巴斯克','提拉米苏/泡芙','oneira半梦甜叙','3寸蛋糕','便当盒','常温／手作饼干／冷藏','网络菜','周边','其他'];
+/* V5.3.65 · 门店名已改客如云名；别名保留新旧两套，旧文件（旧店名）导入仍可匹配 */
 const REF_STORE_ALIASES = {
-  '沣西吾悦': ['沣西吾悦','西咸吾悦','沣西'],
+  '沣西吾悦': ['沣西吾悦','沣西吾悦店','西咸吾悦','沣西'],
+  '沣西吾悦店': ['沣西吾悦','沣西吾悦店','西咸吾悦','沣西'],
   '咸阳财富中心': ['咸阳财富中心','财富中心','咸阳店','咸阳'],
-  '华清池': ['华清池','临潼'],
-  '阎良': ['阎良'],
-  '奥莱': ['奥莱'],
+  '咸阳店': ['咸阳财富中心','财富中心','咸阳店','咸阳'],
+  '咸阳': ['咸阳财富中心','财富中心','咸阳店','咸阳'],
+  '华清池': ['华清池','华清池店','临潼'],
+  '华清池店': ['华清池','华清池店','临潼'],
+  '阎良': ['阎良','阎良店'],
+  '阎良店': ['阎良','阎良店'],
+  '奥莱': ['奥莱','奥莱店'],
+  '奥莱店': ['奥莱','奥莱店'],
+  '渭南吾悦': ['渭南吾悦','渭南吾悦店','渭南'],
+  '渭南吾悦店': ['渭南吾悦','渭南吾悦店','渭南'],
 };
 function refCategoryIndex(name) { const i = REF_CATEGORY_ORDER.indexOf(String(name || '').trim()); return i >= 0 ? i : REF_CATEGORY_ORDER.length; }
 function matchRefStore(jsonName, stores) {
@@ -2964,7 +2976,7 @@ io.on('connection', socket => socket.emit('ready', { ok: true }));
 app.use((req, res, next) => { if (req.method !== 'GET' || req.path.startsWith('/api/')) return next(); res.sendFile(path.join(__dirname, 'public', 'index.html')); });
 /* V5.3.3 · 11 月天气补录：启动时一次性、异步执行，只补 weather_code 为空的 2026-11 月日报行；
    补录记当日最高温（temperature_2m_max），与提交时记的“当时”实况温度口径不同；单店 8 秒超时，失败跳过记日志，绝不阻塞启动。
-   门店→坐标读门店表的 lat/lng（迁移 014）；奥莱店无坐标，暂用西安 [34.34,108.94]。 */
+   门店→坐标读门店表的 lat/lng（迁移 014）；奥莱无坐标，暂用西安 [34.34,108.94]。 */
 const WX_DESC={0:'晴',1:'多云',2:'多云',3:'阴',45:'雾',48:'雾',51:'毛毛雨',53:'毛毛雨',55:'毛毛雨',61:'雨',63:'雨',65:'雨',66:'冻雨',67:'冻雨',71:'雪',73:'雪',75:'雪',77:'雪',80:'阵雨',81:'阵雨',82:'阵雨',85:'阵雪',86:'阵雪',95:'雷阵雨'};
 const SERVER_OULEI_GEO={lat:34.34,lng:108.94};
 async function backfillNovemberWeather(){
@@ -2979,7 +2991,7 @@ async function backfillNovemberWeather(){
       const name=st?.name||('门店'+storeId);
       let g=(st&&st.lat&&st.lng)?{lat:Number(st.lat),lng:Number(st.lng)}:null;
       let note='';
-      if(!g&&name.includes('奥莱')){g=SERVER_OULEI_GEO;note='奥莱店无坐标，暂用西安 [34.34,108.94]'}
+      if(!g&&name.includes('奥莱')){g=SERVER_OULEI_GEO;note='奥莱无坐标，暂用西安 [34.34,108.94]'}
       if(!g){console.log('[weather-backfill] 跳过 '+name+'：无坐标映射');continue}
       const ctl=new AbortController();
       const timer=setTimeout(()=>ctl.abort(),8000);
