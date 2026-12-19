@@ -187,6 +187,27 @@ body.refRotated .mobileNav,body.refRotated .top,body.refRotated .sidebar{display
 .refPage.refRotatedPage .refSummaryMain strong{font-size:16px}
 .refPage.refRotatedPage .refCompareRow{margin-top:4px;font-size:11px}
 .refPage.refRotatedPage .refBottomBar .orderActions{margin-top:6px}
+
+/* V5.3.61 · 平板键鼠横滚优化（用户 2026-12-19：平板接键鼠，鼠标划不了横向）：粗滚动条常显 + 拖拽横滚 + 一屏看全 */
+.refTableWrap{scrollbar-width:auto;scrollbar-color:#68278a #efe9fb;cursor:grab}
+.refTableWrap::-webkit-scrollbar{height:12px;width:12px}
+.refTableWrap::-webkit-scrollbar-track{background:#efe9fb;border-radius:8px}
+.refTableWrap::-webkit-scrollbar-thumb{background:#68278a;border-radius:8px;border:2px solid #efe9fb}
+.refTableWrap::-webkit-scrollbar-thumb:hover{background:#8e3fb5}
+.refTableWrap.refDragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
+.refTableWrap .refOrderInput{cursor:text}
+.refFitBtn.on{background:#68278a!important;color:#fff!important;border-color:#68278a!important}
+.refTableWrap.refFit{overflow-x:hidden}
+.refFit .refTable{width:100%;table-layout:fixed;font-size:11px}
+.refFit .refTable th,.refFit .refTable td{padding:3px 2px;overflow:hidden;text-overflow:ellipsis}
+.refFit .refTable thead th{font-size:10px;white-space:normal;word-break:break-all}
+.refFit .refStickyName{width:92px;min-width:92px;max-width:92px}
+.refFit .refStickyPrice{left:92px;width:34px;min-width:34px;max-width:34px}
+.refFit .refNum,.refFit .refTime{min-width:0}
+.refFit .refTime{font-size:10px}
+.refFit .refOrderInput{width:100%;box-sizing:border-box;padding:5px 2px;font-size:13px}
+.refFit .refOrderCell{padding:2px!important}
+@media(max-width:600px){.refFit .refStickyName{width:70px;min-width:70px;max-width:70px}.refFit .refStickyPrice{left:70px;width:30px;min-width:30px;max-width:30px}.refFit .refTable{font-size:10px}}
 .orderConfigGrid{display:grid;grid-template-columns:1fr 1.6fr;gap:12px}.orderConfigList{display:grid;gap:7px;max-height:48vh;overflow:auto}.orderConfigRow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.orderConfigRow small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.orderConfigRow .headActions{justify-content:flex-end}.orderConfigToolbar{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}@media(max-width:760px){.orderSummary{grid-template-columns:repeat(2,minmax(0,1fr))}.orderHero{grid-column:1/-1}.orderRow{grid-template-columns:minmax(0,1fr) 72px 72px}.orderUnit{display:none}.orderAmount{grid-column:3}.orderBottomBar{bottom:76px;align-items:flex-end}.orderBottomBar .orderActions{flex:1}.orderBottomBar .btn{flex:1}.orderConfigGrid{grid-template-columns:1fr}.orderGroupHead{grid-template-columns:auto minmax(0,1fr) auto}.orderGroupHead .groupStats{grid-column:2}.orderGroupHead small{grid-column:2}}
 .orderCompareRow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.7);text-align:left;color:var(--ink);cursor:pointer}@media (hover:hover) and (pointer:fine){.orderCompareRow:hover{border-color:#8e70e8;background:#f4f1ff}}.orderCompareRow small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.orderCalendarMetric{display:flex;justify-content:space-between;align-items:center;gap:5px;margin-top:4px;padding:4px 6px;border-radius:7px;background:#f1edff;color:#5f45b7;font-size:10px}.orderCalendarMetric b{font-size:10px}.orderCalendarMetric span{color:#8066c9;white-space:nowrap}.weekCopyRich{display:grid;grid-template-columns:auto 1fr auto;align-items:center}.weekCopyDate b{font-size:16px}.weekCopyMetrics{text-align:right}.weekCopyMetrics b{display:block;color:#6048bf;font-size:12px}.weekCopyMetrics small{display:block;color:var(--muted);font-size:10px;margin-top:3px}@media(max-width:560px){.weekCopyRich{grid-template-columns:auto 1fr}.weekCopyMetrics{grid-column:2;text-align:left;margin-top:5px}.weekCopyMetrics b{display:inline-block;margin-right:12px}}.weekCopyList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.weekCopyItem{display:flex;align-items:center;gap:9px;padding:12px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.65);cursor:pointer}.weekCopyItem input{accent-color:#7657d9}.weekCopyItem b,.weekCopyItem small{display:block}.weekCopyItem small{color:var(--muted);font-size:11px;margin-top:3px}.orderWeek{margin-top:12px}.orderWeekGrid{display:grid;grid-template-columns:repeat(7,minmax(72px,1fr));gap:8px}.orderWeekDay{padding:11px 9px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.6);min-width:0}.orderWeekDay.current{border-color:#8e70e8;background:#f2efff;box-shadow:0 5px 14px rgba(118,87,217,.12)}.orderWeekDay small,.orderWeekDay span{display:block;color:var(--muted);font-size:10px}.orderWeekDay b{display:block;margin:7px 0 3px;font-size:14px}.orderWeekDay i{display:block;height:5px;border-radius:8px;background:linear-gradient(90deg,#7657d9,#bd9cff);margin-top:8px;max-width:100%}@media(max-width:760px){.orderWeekGrid{overflow-x:auto;grid-template-columns:repeat(7,92px);padding-bottom:4px}.orderWeekDay{min-width:92px}}
 .dynIsland{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;z-index:80;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);padding:9px 15px;border-radius:999px;background:#111;color:#fff;font-size:12px;line-height:1;box-shadow:0 10px 28px rgba(0,0,0,.28);opacity:0;transform:translate(-50%,-10px) scale(.92);pointer-events:none;transition:opacity .2s ease-out,transform .2s ease-out}.dynIsland.show{opacity:1;transform:translate(-50%,0) scale(1)}.dynIsland .dynSpin{flex:none;width:13px;height:13px;border-radius:50%;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;animation:dynSpin .7s linear infinite}@keyframes dynSpin{to{transform:rotate(360deg)}}.dynIsland span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media(max-width:600px){.dynIsland{top:calc(8px + env(safe-area-inset-top,0px));padding:8px 13px}}@media(prefers-reduced-motion:reduce){.dynIsland{transition:none}.dynIsland .dynSpin{animation:none}}.modalbox button,.modalbox input,.modalbox select,.modalbox textarea,.mobileNav button,.btn{min-height:42px}@media(max-width:600px){.modal{padding:10px}.modalbox{max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);border-radius:22px;padding:16px}.toast{bottom:92px}.orderMetric strong{font-size:22px}.orderHero b{font-size:25px}.orderCalendarMetric{min-height:24px}.mobileNav button{min-height:50px;padding:7px 3px}}@media(max-width:600px){.calendar{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.day{min-height:112px;padding:9px;border-radius:15px}.day .num{font-size:16px}.day .goal{font-size:11px;margin-top:8px;line-height:1.5}.barLine{margin-top:10px}.orderCalendarMetric{display:block;line-height:1.45;padding:5px 6px}.orderCalendarMetric b,.orderCalendarMetric span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mobileNav{justify-content:space-between;overflow:hidden}.mobileNav button{flex:1 1 0;width:0;min-width:0;font-size:10px;padding-left:1px;padding-right:1px}}<style>
@@ -1340,6 +1361,51 @@ if(!window.__refKeyHook){window.__refKeyHook=true;document.addEventListener('key
   if(e.key==='Enter'||e.key==='ArrowDown'||(e.key==='Tab'&&!e.shiftKey)){e.preventDefault();refMoveInput(el,1)}
   else if(e.key==='ArrowUp'||(e.key==='Tab'&&e.shiftKey)){e.preventDefault();refMoveInput(el,-1)}
 })}
+
+/* V5.3.61 · 鼠标横滚：滚轮在报货表内转横向（Shift 保持默认横滚、Ctrl 缩放不拦截、无横向溢出时不拦截让页面纵滚）；
+   按住表格空白/表头拖拽横滚（兼纵滚），输入格内拖拽仍是选字；触摸滑动不受影响（只处理 mouse 指针）。
+   一屏看全：按天报压缩列宽字号一天全列一屏显示，平板/桌面默认开，记住手动选择。 */
+function refFitMode(){
+  if(state.refFit!==undefined&&state.refFit!==null)return state.refFit;
+  let saved=null;try{saved=localStorage.getItem('oneiraRefFit')}catch(e){}
+  if(saved==='1'||saved==='0')state.refFit=saved==='1';
+  else state.refFit=window.matchMedia('(min-width:700px)').matches;
+  return state.refFit;
+}
+window.refToggleFit=()=>{refSyncInputs();state.refFit=!refFitMode();try{localStorage.setItem('oneiraRefFit',state.refFit?'1':'0')}catch(e){}render()};
+if(!window.__refWheelHook){window.__refWheelHook=true;document.addEventListener('wheel',e=>{
+  if(e.ctrlKey||e.shiftKey)return;
+  const wrap=e.target&&e.target.closest?e.target.closest('.refTableWrap'):null;
+  if(!wrap||wrap.scrollWidth<=wrap.clientWidth)return;
+  if(Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+  if(!e.deltaY)return;
+  e.preventDefault();
+  wrap.scrollLeft+=e.deltaY*(e.deltaMode===1?16:1);
+},{passive:false})}
+if(!window.__refDragHook){window.__refDragHook=true;
+  let drag=null;
+  document.addEventListener('pointerdown',e=>{
+    if(e.pointerType!=='mouse'||e.button!==0)return;
+    const wrap=e.target&&e.target.closest?e.target.closest('.refTableWrap'):null;
+    if(!wrap)return;
+    if(e.target.closest('input,select,textarea,button,a'))return;
+    const r=wrap.getBoundingClientRect();
+    if(e.clientX-r.left>wrap.clientWidth||e.clientY-r.top>wrap.clientHeight)return; /* 点在滚动条上不拖拽 */
+    drag={wrap,x:e.clientX,y:e.clientY,left:wrap.scrollLeft,top:wrap.scrollTop,moved:false};
+  });
+  document.addEventListener('pointermove',e=>{
+    if(!drag)return;
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if(!drag.moved&&Math.hypot(dx,dy)<4)return;
+    if(!drag.moved){drag.moved=true;drag.wrap.classList.add('refDragging')}
+    e.preventDefault();
+    drag.wrap.scrollLeft=drag.left-dx;
+    drag.wrap.scrollTop=drag.top-dy;
+  });
+  const endDrag=()=>{if(drag&&drag.moved)drag.wrap.classList.remove('refDragging');drag=null};
+  document.addEventListener('pointerup',endDrag);
+  document.addEventListener('pointercancel',endDrag);
+}
 window.saveRefBoard=async(status,button)=>{
   const board=state.refBoard;if(!board)return;
   refSyncInputs();
@@ -1367,7 +1433,7 @@ function ordering(c){
   const d=state.ordering||{categories:[],products:[],items:[],target:null};
   const board=state.refBoard;
   const viewMode=refViewMode();
-  const colMode=refColMode();const colsPerDay=colMode==='compact'?10:14;
+  const colMode=refColMode();const colsPerDay=colMode==='compact'?10:14;const fitOn=viewMode==='day'&&refFitMode();
   if(board&&(state.refDayIdx===undefined||state.refDayIdx===null||state.refDayIdx>6))state.refDayIdx=0;
   const visibleDays=board?(viewMode==='day'?[state.refDayIdx]:[0,1,2,3,4,5,6]):[];
   const isOps=state.user.role!=='store';
@@ -1401,8 +1467,8 @@ function ordering(c){
       rows.push(`<tr data-ref-row="${esc(p.name)}"><td class="refStickyName" title="${esc(p.name)}">${esc(p.name)}</td><td class="refStickyPrice">${Number(p.price).toFixed(1).replace(/\.0$/,'')}</td>${cells}</tr>`);
     }
     const footCells=visibleDays.map(i=>`<td colspan="${colMode==='compact'?5:8}" class="refFootLabel">全店合计</td><td class="refNum" data-ref-foot="qty|${i}">0</td><td colspan="3"></td><td class="refNum" data-ref-foot="amount|${i}" colspan="${colMode==='compact'?1:2}">¥0</td>`).join('');
-    tableHtml=`<div class="refTableWrap ${colMode==='compact'?'refCompact':''}"><table class="refTable"><thead><tr><th class="refStickyName refHeadName" rowspan="2">品名 / 分类顺序</th><th class="refStickyPrice refHeadPrice" rowspan="2">单价</th>${dayHead}</tr><tr>${subHead}</tr></thead><tbody>${rows.join('')}</tbody><tfoot><tr><td class="refStickyName" colspan="2">全店合计（每天）</td>${footCells}</tr></tfoot></table></div>
-    <p class="refNote">同星期最高/最低取上上周与上周同星期的较大/较小值，上月同期只作参考不进最高最低。差异 = 报货 − 上月同期（或最高/最低），上月无数据显「—」；差异vs最低为负表示报得比最少那次还少，可能断货。数量为销售数量、未扣退菜，未含试吃与耗损。填数后按回车自动跳到下一个产品（上下方向键也能移动）。整周合计：<b id="refWeekQty">0</b> 件 · <b id="refWeekAmount">¥0</b></p>`;
+    tableHtml=`<div class="refTableWrap ${colMode==='compact'?'refCompact':''} ${fitOn?'refFit':''}"><table class="refTable"><thead><tr><th class="refStickyName refHeadName" rowspan="2">品名 / 分类顺序</th><th class="refStickyPrice refHeadPrice" rowspan="2">单价</th>${dayHead}</tr><tr>${subHead}</tr></thead><tbody>${rows.join('')}</tbody><tfoot><tr><td class="refStickyName" colspan="2">全店合计（每天）</td>${footCells}</tr></tfoot></table></div>
+    <p class="refNote">同星期最高/最低取上上周与上周同星期的较大/较小值，上月同期只作参考不进最高最低。差异 = 报货 − 上月同期（或最高/最低），上月无数据显「—」；差异vs最低为负表示报得比最少那次还少，可能断货。数量为销售数量、未扣退菜，未含试吃与耗损。填数后按回车自动跳到下一个产品（上下方向键也能移动）。鼠标在表内滚轮横滚、按住表格拖拽也能横滚；按天报可点「一屏看全」不用横滑。整周合计：<b id="refWeekQty">0</b> 件 · <b id="refWeekAmount">¥0</b></p>`;
   }else{
     tableHtml='<section class="card empty">当前门店还没有产品，或参考数据还没导入。运营/管理员先导入参考数据，产品会按分类顺序自动建好。</section>';
   }
@@ -1419,6 +1485,7 @@ function ordering(c){
   <section class="card refToolbar"><div class="refToolbarRow">
     <span class="refModeTabs"><button class="${viewMode==='day'?'on':''}" onclick="refSetViewMode('day')">按天报</button><button class="${viewMode==='week'?'on':''}" onclick="refSetViewMode('week')">整周看</button></span>
     <span class="refColTabs"><button class="${colMode==='compact'?'on':''}" onclick="refSetColMode('compact')">精简列</button><button class="${colMode==='full'?'on':''}" onclick="refSetColMode('full')">完整列</button></span>
+    ${viewMode==='day'?`<button class="btn light small refFitBtn ${fitOn?'on':''}" onclick="refToggleFit()">一屏看全</button>`:''}
     <button class="btn light small" onclick="changeOrderWeek(-1)">‹ 上一周</button>
     <label class="orderDate">目标周 <input class="input" type="date" value="${esc(state.orderDate)}" onchange="changeOrderDate(this.value)"></label>
     <button class="btn light small" onclick="changeOrderWeek(1)">下一周 ›</button>
@@ -1445,7 +1512,7 @@ async function loadAnalytics(){const from=state.analyticsFrom||monthStart(),to=s
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.60</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw();refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.61</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw();refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 /* V5.3.58 · 图标窄条名称提示改 fixed 独立元素：原 ::after 提示在侧栏层叠上下文内，被内容区卡片（动画 transform 建层）盖住，平板悬停看不到。
    现在提示元素挂在 body 上、position:fixed 按图标 getBoundingClientRect 定位、z-index 9999，不受父容器 overflow/层叠裁剪。
