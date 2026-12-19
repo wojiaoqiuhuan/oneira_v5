@@ -497,7 +497,7 @@ function buildAllDataWorkbook(d) {
    （id、时间戳、JSON 列的原始值都保留；导出时只去掉 users.password_hash）。
    门店 login_code 保留：它是门店登录必需的，备份的用途就是整库恢复，且文件本身已含全部经营数据。
    导入只认白名单里的表与列，多余键丢弃；JSON 列在入库前 stringify；upsert 按主键 id。 */
-const BACKUP_VERSION = '5.3.71';
+const BACKUP_VERSION = '5.3.72';
 const BACKUP_TABLES = [
   { table: 'stores', columns: ['id','name','address','city','lat','lng','login_code','manager_name','status','created_at'] },
   { table: 'users', columns: ['id','name','store_id','role','created_at'] },
@@ -963,7 +963,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.71-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.72-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -1960,6 +1960,91 @@ function refSku(storeId, name) {
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
   return 'REF' + h.toString(36).toUpperCase().padStart(6, '0').slice(-6);
 }
+/* V5.3.72 · 网络菜=外卖渠道（用户 2026-12-19）：同店同名跨大类合并成一个报货产品，
+   销售/试吃/报损相加、最晚取最晚；分类取非网络菜的堂食大类（多个堂食大类取销量大者），
+   单价取堂食价（无堂食价取销量大者）。网络菜名常带营销前缀/规格后缀，先归一化+别名表
+   再与本店堂食名匹配；匹配不上的保留单独行、按提示表/关键词推断大类（占比随推断大类算），
+   并在导入结果列未匹配名单供确认。疑似同款（价格/规格差异大）不硬合并，见 REF_NETWORK_SUSPECTS。
+   营销项（先领一单超优惠等）剔除。别名/提示/疑似表在此维护，脚本 export_keruyun_json.py 同步。 */
+const REF_NETWORK_ALIASES = { '丹麦国王塔': '黄油蛋挞', '德士丹麦肠': '德式丹麦肠' };
+const REF_NETWORK_SUSPECTS = {
+  '开心果马里奥': '开心果核桃马里奥?', '酸奶菠萝吐司': '酸奶波罗蜜/菠萝蜜吐司?', '树莓蛋挞': '开心果树莓蛋挞?',
+  '树莓开心果蛋挞': '开心果树莓蛋挞?', '梦龙巧克力提拉米苏': '梦龙巧克力?', '丹麦巧克力碱水结': '巧克力碱水结?',
+  '丹麦辣条碱水结': '辣条碱水结?', '奥利奥草莓慕斯蛋糕': '奥利奥草莓慕斯?', '德式丹麦肠': '德式香肠?',
+  '乳酪大满贯': '坚果乳酪大满贯?', '蔓越莓坚果': '蔓越莓杂粮?', '香肠芝士碱水球': '香肠碱水球?',
+  '肉松芝士圈': '芝士肉松圈?', '草莓黑森林': '黑森林蛋糕?', '丹麦菠萝包': '菠萝包?',
+};
+const REF_KNOWN_CATEGORY = {
+  '开心果马里奥': '马里奥/吐司/法棍/坚果棒', '酸奶菠萝吐司': '马里奥/吐司/法棍/坚果棒',
+  '树莓蛋挞': '丹麦/碱水', '树莓开心果蛋挞': '丹麦/碱水', '墨西哥辣椒圈培根贝果': '欧包/贝果',
+  '香柠酸奶慕斯巴斯克': '千层巴斯克', '德式丹麦肠': '丹麦/碱水', '栗子森林': '3寸蛋糕',
+  '蓝莓假日': '3寸蛋糕', '椰香芋泥芒果': '3寸蛋糕', '巧克力榛子千层': '千层巴斯克', '开心果树莓蛋挞': '丹麦/碱水', '黄油蛋挞': '丹麦/碱水', '脏脏包': '丹麦/碱水',
+};
+function refNormalizeNetworkName(name) {
+  let n = String(name || '').trim().replace(/\s+/g, '').replace(/^【[^】]*】/, '');
+  n = n.replace(/^(爆款|法式)/, '');
+  n = n.replace(/[（(](1个装|新上市|3寸|三寸)[）)]$/, '').replace(/1个$/, '');
+  return n;
+}
+function refInferNetworkCategory(name) {
+  if (REF_KNOWN_CATEGORY[name]) return REF_KNOWN_CATEGORY[name];
+  if (/贝果|碱水球|大满贯|芝士圈|芝士肠|蔓越莓/.test(name)) return '欧包/贝果';
+  if (/碱水|蛋挞|丹麦肠|脏脏包/.test(name)) return '丹麦/碱水';
+  if (/提拉米苏/.test(name)) return '提拉米苏/泡芙';
+  if (/千层|巴斯克/.test(name)) return '千层巴斯克';
+  if (/魔法棒|菠萝包|吐司|马里奥|法棍/.test(name)) return '马里奥/吐司/法棍/坚果棒';
+  if (/慕斯|黑森林|蛋糕/.test(name)) return '新西点';
+  return '其他';
+}
+function mergeRefProducts(products) {
+  const dineNames = new Set(products.filter(p => String(p && p.category || '').trim() !== '网络菜')
+    .map(p => String(p && p.name || '').trim()).filter(Boolean));
+  const byName = new Map(); let mergedCount = 0; const unmatchedNetwork = [];
+  const totalQty = p => Object.values(p.days || {}).reduce((n, d) => n + (Number(d && d.qty) || 0), 0);
+  for (const raw of products) {
+    let name = String(raw && raw.name || '').trim();
+    let cat = String(raw && raw.category || '其他').trim() || '其他';
+    if (!name || REF_EXCLUDED_CATEGORIES.has(cat)) continue;
+    if (/^先领/.test(name.replace(/\s+/g, '')) || /一单超优惠/.test(name)) continue; // 营销项剔除
+    let unmatched = null;
+    if (cat === '网络菜') {
+      const normalized = refNormalizeNetworkName(name);
+      const canonical = REF_NETWORK_ALIASES[normalized] || normalized;
+      if (dineNames.has(name)) { /* 精确同名，下面合并 */ }
+      else if (dineNames.has(canonical)) name = canonical;
+      else {
+        // 未匹配：保留单独行；归一化/别名后的名字已知大类则用规范名，否则保留原名
+        if (REF_KNOWN_CATEGORY[canonical] || REF_NETWORK_ALIASES[normalized]) name = canonical;
+        cat = refInferNetworkCategory(name);
+        unmatched = { name: String(raw.name).trim(), as: name, category: cat, suspect: REF_NETWORK_SUSPECTS[canonical] || REF_NETWORK_SUSPECTS[name] || null };
+      }
+    }
+    const entry = { name, category: cat, price: Number(raw.price || 0), days: raw.days || {}, _qty: totalQty(raw) };
+    const cur = byName.get(name);
+    if (!cur) { byName.set(name, entry); if (unmatched) unmatchedNetwork.push(unmatched); continue; }
+    mergedCount++;
+    if (unmatched && cur.category === '网络菜') unmatchedNetwork.push(unmatched);
+    // 分类/单价：堂食（非网络菜）优先；同为堂食或同为网络菜取销量大者
+    const curDine = cur.category !== '网络菜', newDine = cat !== '网络菜';
+    if ((newDine && !curDine) || (newDine === curDine && entry._qty > cur._qty)) {
+      const keepPrice = entry.price > 0 ? entry.price : cur.price;
+      cur.category = cat; cur.price = keepPrice;
+    } else if (!(cur.price > 0) && entry.price > 0) cur.price = entry.price;
+    cur._qty += entry._qty;
+    for (const [date, d] of Object.entries(entry.days)) {
+      if (!d || typeof d !== 'object') continue;
+      const e = cur.days[date] || (cur.days[date] = { qty: 0, tasting: null, loss: null, latest: null });
+      e.qty = (Number(e.qty) || 0) + (Number(d.qty) || 0);
+      for (const k of ['tasting', 'loss']) {
+        const v = d[k];
+        if (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0) e[k] = (e[k] === null || e[k] === undefined ? 0 : Number(e[k])) + Number(v);
+      }
+      if (d.latest && (!e.latest || String(d.latest) > String(e.latest))) e.latest = d.latest;
+    }
+  }
+  const list = [...byName.values()].map(({ _qty, ...rest }) => rest);
+  return { products: list, mergedCount, unmatchedNetwork };
+}
 const REF_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 app.post('/api/ordering/reference/import', auth(['ops','admin']), async (req, res) => {
   const data = req.body && req.body.stores ? req.body : (req.body && req.body.data);
@@ -1971,17 +2056,17 @@ app.post('/api/ordering/reference/import', auth(['ops','admin']), async (req, re
     const m = matchRefStore(jsonName, storeRows);
     if (m.error) return res.status(400).json({ error: m.error + '，未导入任何数据。工作台现有门店：' + storeRows.map(s => s.name).join('、') });
     if (plan.some(x => Number(x.store.id) === Number(m.store.id))) return res.status(400).json({ error: `门店「${jsonName}」与文件里另一家门店对应到同一家工作台门店，未导入任何数据` });
-    const seenNames = new Set(); const sellable = products.filter(p => { const n = String(p && p.name || '').trim(); if (!n || seenNames.has(n) || REF_EXCLUDED_CATEGORIES.has(String(p.category || '').trim())) return false; seenNames.add(n); return true; });
+    const { products: sellable, mergedCount, unmatchedNetwork } = mergeRefProducts(products);
     if (!sellable.length) return res.status(400).json({ error: `门店「${jsonName}」在文件里没有可售卖产品，疑似导出不完整，未导入任何数据（也不会停用现有产品）` });
-    plan.push({ jsonName, store: m.store, products: sellable });
+    plan.push({ jsonName, store: m.store, products: sellable, mergedCount, unmatchedNetwork });
   }
   if (!plan.length) return res.status(400).json({ error: '文件里没有门店数据' });
-  let rowCount = 0, productCount = 0, createdProducts = 0, updatedProducts = 0, reactivatedProducts = 0, disabledProducts = 0, disabledCategories = 0, minDate = null, maxDate = null;
+  let rowCount = 0, productCount = 0, mergedProducts = 0, createdProducts = 0, updatedProducts = 0, reactivatedProducts = 0, disabledProducts = 0, disabledCategories = 0, minDate = null, maxDate = null;
   const storeStats = [];
   try {
     await inTransaction(async ({ q: tq, exec }) => {
-      for (const { jsonName, store, products } of plan) {
-        const stat = { from: jsonName, to: store.name, productCount: 0, created: 0, updated: 0, reactivated: 0, disabled: 0 };
+      for (const { jsonName, store, products, mergedCount, unmatchedNetwork } of plan) { mergedProducts += mergedCount || 0;
+        const stat = { from: jsonName, to: store.name, productCount: 0, created: 0, updated: 0, reactivated: 0, disabled: 0, merged: mergedCount || 0, unmatchedNetwork: unmatchedNetwork || [] };
         const keptIds = [];
         const catIds = {};
         const catsPresent = [...new Set(products.map(p => String(p.category || '其他').trim() || '其他'))].sort((a, b) => refCategoryIndex(a) - refCategoryIndex(b));
@@ -2050,9 +2135,9 @@ app.post('/api/ordering/reference/import', auth(['ops','admin']), async (req, re
         [String(data.source || '客如云导出'), String(data.updated || ''), plan.length, productCount, rowCount, minDate, maxDate, req.user.id || null, req.user.name || '']);
     });
   } catch (e) { console.error('reference import failed', e); return res.status(400).json({ error: '参考数据导入失败，未导入任何数据：' + (e.message || '') }); }
-  try { await log(req, 'import', 'sales_reference', 'all', { stores: plan.map(x => x.store.name), productCount, createdProducts, updatedProducts, reactivatedProducts, disabledProducts, disabledCategories, rowCount, minDate, maxDate }); } catch (e) { console.error('reference import audit failed', e); }
+  try { await log(req, 'import', 'sales_reference', 'all', { stores: plan.map(x => x.store.name), productCount, mergedProducts, createdProducts, updatedProducts, reactivatedProducts, disabledProducts, disabledCategories, rowCount, minDate, maxDate }); } catch (e) { console.error('reference import audit failed', e); }
   changed();
-  res.json({ ok: true, stores: storeStats, productCount, createdProducts, updatedProducts, reactivatedProducts, disabledProducts, disabledCategories, rowCount, minDate, maxDate, updated: data.updated || null });
+  res.json({ ok: true, stores: storeStats, productCount, mergedProducts, createdProducts, updatedProducts, reactivatedProducts, disabledProducts, disabledCategories, rowCount, minDate, maxDate, updated: data.updated || null });
 });
 function refMonthShift(iso, months) {
   const d = new Date(iso + 'T00:00:00'); const day = d.getDate();
