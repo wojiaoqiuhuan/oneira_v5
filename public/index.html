@@ -73,7 +73,7 @@ html,body{background:var(--bg);color:var(--ink)}body{background:radial-gradient(
 .refCatRow .refStickyName{background:#f6f2ff}
 .refNum{min-width:44px}.refTime{min-width:46px;color:var(--muted);font-size:12px}.refMuted{color:#b7b2c6}
 .refOrderCell{background:#fff8d6!important;padding:3px 4px!important}
-.refOrderInput{width:58px;padding:7px 6px;border:1px solid #e8d98a;border-radius:8px;background:#fffbe8;text-align:right;font-size:14px;font-weight:650}
+.refOrderInput{width:58px;padding:7px 6px;border:1px solid #e8d98a;border-radius:8px;background:#fffbe8;text-align:right;font-size:14px;font-weight:650;scroll-margin-top:140px;scroll-margin-bottom:220px}
 .refOrderInput:focus{outline:2px solid #7657d9;outline-offset:-1px}
 .refUp{color:#1a8f4a;font-weight:650}.refDown{color:#c0392b;font-weight:650}.refDownStrong{color:#fff;background:#c0392b!important;font-weight:750;border-radius:4px}
 .refTable tfoot td{position:sticky;bottom:0;background:#f1ebff;font-weight:700;z-index:2}
@@ -916,7 +916,7 @@ html,body{background:#f2f2f5}
 }
 </style>
 <style id="oneira-v5354">
-/* V5.3.54 · 平板/桌面左侧导航栏可收起：收起后只剩图标窄条，内容区（报货表）变宽；记住上次状态 */
+/* V5.3.55 · 平板/桌面左侧导航栏可收起：收起后只剩图标窄条，内容区（报货表）变宽；记住上次状态 */
 .sideToggle{display:none}
 @media(min-width:700px){
   .sideToggle{display:flex;align-items:center;gap:8px;width:100%;border:1px solid var(--line);background:rgba(255,255,255,.72);color:var(--muted);border-radius:12px;padding:9px 12px;margin:0 0 10px;font-size:12px;font-weight:650;cursor:pointer;min-height:40px}
@@ -1240,6 +1240,36 @@ window.refGoLandscape=async()=>{
 };
 function refUnlockLandscape(){try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock()}catch(e){}state.refLandscapeLock=false}
 if(!window.__refFsHook){window.__refFsHook=true;document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)refUnlockLandscape()})}
+/* V5.3.55 · 报货格键盘导航（用户 2026-12-19：不能回车到下一个还得一个一个点）：
+   回车/下方向/Tab 跳同一天列下一个产品，Shift+Tab/上方向跳上一个；整周看到列底跳下一天列第一行、列顶跳上一天列最后一行；按天报到末行停住。跳后全选数字直接改；搜索隐藏的行跳过；输入法组字中的回车不触发。 */
+function refVisibleInputs(dayIdx){
+  return [...document.querySelectorAll('.refOrderInput')].filter(el=>Number(el.dataset.refInput.split('|')[1])===dayIdx&&el.offsetParent!==null);
+}
+function refFocusInput(el){
+  if(!el)return false;
+  el.focus();try{el.select()}catch(e){}
+  el.scrollIntoView({block:'nearest',inline:'nearest'});
+  return true;
+}
+function refMoveInput(current,dir){
+  const dayIdx=Number(current.dataset.refInput.split('|')[1]);
+  const col=refVisibleInputs(dayIdx);const pos=col.indexOf(current);
+  if(pos<0)return;
+  if(col[pos+dir]){refFocusInput(col[pos+dir]);return}
+  if(refViewMode()==='week'){
+    for(let d=dayIdx+dir;d>=0&&d<=6;d+=dir){
+      const nextCol=refVisibleInputs(d);
+      if(nextCol.length){refFocusInput(dir>0?nextCol[0]:nextCol[nextCol.length-1]);return}
+    }
+  }
+}
+if(!window.__refKeyHook){window.__refKeyHook=true;document.addEventListener('keydown',e=>{
+  const el=e.target;
+  if(!el||!el.classList||!el.classList.contains('refOrderInput'))return;
+  if(e.isComposing||e.keyCode===229)return;
+  if(e.key==='Enter'||e.key==='ArrowDown'||(e.key==='Tab'&&!e.shiftKey)){e.preventDefault();refMoveInput(el,1)}
+  else if(e.key==='ArrowUp'||(e.key==='Tab'&&e.shiftKey)){e.preventDefault();refMoveInput(el,-1)}
+})}
 window.saveRefBoard=async(status,button)=>{
   const board=state.refBoard;if(!board)return;
   refSyncInputs();
@@ -1299,7 +1329,7 @@ function ordering(c){
     }
     const footCells=visibleDays.map(i=>`<td colspan="8" class="refFootLabel">全店合计</td><td class="refNum" data-ref-foot="qty|${i}">0</td><td colspan="2"></td><td class="refNum" data-ref-foot="amount|${i}" colspan="2">¥0</td>`).join('');
     tableHtml=`<div class="refTableWrap"><table class="refTable"><thead><tr><th class="refStickyName refHeadName" rowspan="2">品名 / 分类顺序</th><th class="refStickyPrice refHeadPrice" rowspan="2">单价</th>${dayHead}</tr><tr>${subHead}</tr></thead><tbody>${rows.join('')}</tbody><tfoot><tr><td class="refStickyName" colspan="2">全店合计（每天）</td>${footCells}</tr></tfoot></table></div>
-    <p class="refNote">同星期最高/最低取上上周与上周同星期的较大/较小值，上月同期只作参考不进最高最低。差异 = 报货 − 最高（或最低），差异vs最低为负表示报得比最少那次还少，可能断货。数量为销售数量、未扣退菜，未含试吃与耗损。整周合计：<b id="refWeekQty">0</b> 件 · <b id="refWeekAmount">¥0</b></p>`;
+    <p class="refNote">同星期最高/最低取上上周与上周同星期的较大/较小值，上月同期只作参考不进最高最低。差异 = 报货 − 最高（或最低），差异vs最低为负表示报得比最少那次还少，可能断货。数量为销售数量、未扣退菜，未含试吃与耗损。填数后按回车自动跳到下一个产品（上下方向键也能移动）。整周合计：<b id="refWeekQty">0</b> 件 · <b id="refWeekAmount">¥0</b></p>`;
   }else{
     tableHtml='<section class="card empty">当前门店还没有产品，或参考数据还没导入。运营/管理员先导入参考数据，产品会按分类顺序自动建好。</section>';
   }
@@ -1341,9 +1371,9 @@ async function loadAnalytics(){const from=state.analyticsFrom||monthStart(),to=s
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.54</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw();refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.55</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw();refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
-/* V5.3.54 · 导航栏收起/展开（平板横屏与桌面），状态存 localStorage */
+/* V5.3.55 · 导航栏收起/展开（平板横屏与桌面），状态存 localStorage */
 function toggleSidebar(){const on=document.body.classList.toggle('sideCollapsed');try{localStorage.setItem('oneiraSideCollapsed',on?'1':'0')}catch(e){}const b=document.querySelector('.sideToggle');if(b)b.setAttribute('aria-expanded',on?'false':'true')}
 function applySidebarState(){try{document.body.classList.toggle('sideCollapsed',localStorage.getItem('oneiraSideCollapsed')==='1')}catch(e){}}
 function navItem(key,label,ico,show=true){return show?`<button class="${state.tab===key?'on':''}" title="${label}" aria-label="${label}" onclick="tab('${key}')">${icon(ico)}<span class="navLabel">${label}</span></button>`:''}
