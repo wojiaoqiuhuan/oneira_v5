@@ -36,7 +36,9 @@ for (const [iconPath, iconB64] of Object.entries(PWA_ICONS)) {
     res.send(iconBuf);
   });
 }
-app.use(express.static(path.join(__dirname, 'public')));
+/* V5.3.86 同步提速：gzip 压缩 JSON/文本响应（index.html 629K→约168K，接口 JSON 同比缩小），静态资源长缓存、index.html 不缓存保新版 */
+app.use((req,res,next)=>{ if(!/\bgzip\b/.test(req.headers['accept-encoding']||'')) return next(); const send=res.send.bind(res); res.send=body=>{ try{ const buf=Buffer.isBuffer(body)?body:Buffer.from(typeof body==='string'?body:JSON.stringify(body??'')); const type=String(res.get('Content-Type')||''); if(buf.length>1024 && /json|text|javascript|html|css|svg/.test(type) && !res.get('Content-Encoding')){ const gz=zlib.gzipSync(buf,{level:6}); res.set({'Content-Encoding':'gzip','Content-Length':gz.length,'Vary':'Accept-Encoding'}); return send(gz); } }catch{} return send(body); }; next(); });
+app.use(express.static(path.join(__dirname, 'public'), { setHeaders:(res,file)=>{ if(file.endsWith('index.html')||file.endsWith('sw.js')) res.set('Cache-Control','no-cache'); else res.set('Cache-Control','public, max-age=604800'); } }));
 app.use('/api', (req,res,next) => { res.set('Cache-Control','no-store'); next(); });
 
 const q = async (sql, params = []) => (await pool.query(sql, params))[0];
@@ -497,7 +499,7 @@ function buildAllDataWorkbook(d) {
    （id、时间戳、JSON 列的原始值都保留；导出时只去掉 users.password_hash）。
    门店 login_code 保留：它是门店登录必需的，备份的用途就是整库恢复，且文件本身已含全部经营数据。
    导入只认白名单里的表与列，多余键丢弃；JSON 列在入库前 stringify；upsert 按主键 id。 */
-const BACKUP_VERSION = '5.3.85';
+const BACKUP_VERSION = '5.3.86';
 const BACKUP_TABLES = [
   { table: 'stores', columns: ['id','name','address','city','lat','lng','login_code','manager_name','status','created_at'] },
   { table: 'users', columns: ['id','name','store_id','role','created_at'] },
@@ -810,7 +812,7 @@ async function log(req, action, entity, entityId, detail = {}) {
   await execSql('INSERT INTO audit_logs(user_id,action,entity,entity_id,detail) VALUES(?,?,?,?,?)', [req.user?.id || null, action, entity, String(entityId ?? ''), JSON.stringify(detail)]);
   await trimAuditLogs();
 }
-function changed() { io.emit('data:changed', { at: new Date().toISOString() }); }
+let changedTimer=0; function changed() { clearTimeout(changedTimer); changedTimer=setTimeout(()=>io.emit('data:changed', { at: new Date().toISOString() }),300); }
 
 /* V5.3.30 · 小镇建筑种子：8 栋真实建筑 + 19 栋装饰建筑（与空间 DYN_DEFAULTS 一致）。
    坐标系改成等距瓦片：库里格子 = 瓦片 ×2（1 格 = 半个瓦片 32×16 像素）。
@@ -963,7 +965,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.85-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.86-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
