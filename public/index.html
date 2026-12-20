@@ -1407,7 +1407,7 @@ body.refWide .mobileNav,body.refWide .top,body.refWide .sidebar,body.refWide .mo
 @media print{.refPage{height:auto;overflow:visible}}
 </style>
 <style id="oneira-v5384">
-/* V5.3.84 · 平板报货页铺满（用户 2026-12-20 平板截图：「平板的可以铺满一点，你看下面还有空余很多」）：
+/* V5.3.85 · 平板报货页铺满（用户 2026-12-20 平板截图：「平板的可以铺满一点，你看下面还有空余很多」）：
    根因是高度预留扣多了（83版平板扣158px，实际顶部栏+边距约92px，底部还留36px内边距）。
    平板/桌面只扣96px、报货页底部内边距收到8px，表格flex占满多露行、汇总贴底；手机不变。 */
 @media(min-width:700px){
@@ -1428,6 +1428,23 @@ body.refWide .mobileNav,body.refWide .top,body.refWide .sidebar,body.refWide .mo
 .refPage .refCompareRow{flex-wrap:wrap;overflow:visible;white-space:normal;row-gap:1px}
 .refPage .refCompareRow>*{white-space:nowrap}
 @media print{.refPage{height:auto}}
+</style>
+<style id="oneira-v5385">
+/* V5.3.85 · 液态玻璃质感（liquid-glass 技能：SVG feDisplacementMap 边缘折射+色散边缘+镜面高光+四层结构）：
+   折射只用在小面积浮层（导航水滴/工具栏/星期栏/底部汇总/顶栏胶囊），整表不用；不支持 url() 折射的浏览器降级毛玻璃，数据可读性优先。 */
+.refPage .refToolbar,.refPage .refWeekBar,.refPage .refTopSummary,.chip{
+  background:linear-gradient(135deg,rgba(255,255,255,.72),rgba(255,255,255,.42) 42%,rgba(244,238,255,.50));
+  border:1px solid rgba(255,255,255,.75);
+  box-shadow:0 10px 28px -10px rgba(60,40,110,.20),0 2px 8px rgba(60,40,110,.07),inset 0 1.5px 1px rgba(255,255,255,.95),inset 0 -1px 1px rgba(255,255,255,.45),inset 1.5px 0 1px -.5px rgba(255,255,255,.55),inset -1.5px 0 1px -.5px rgba(255,255,255,.55);
+  backdrop-filter:blur(10px) saturate(1.6) brightness(1.05);-webkit-backdrop-filter:blur(10px) saturate(1.6) brightness(1.05)}
+html.lqg-on .refPage .refToolbar,html.lqg-on .refPage .refWeekBar,html.lqg-on .refPage .refTopSummary,html.lqg-on .chip{
+  backdrop-filter:url(#lensBar) blur(3px) saturate(1.6) brightness(1.06);-webkit-backdrop-filter:url(#lensBar) blur(3px) saturate(1.6) brightness(1.06)}
+@media(min-width:700px){
+  html.lqg-on #navGlass::before{backdrop-filter:url(#lensDrop) blur(1px) saturate(1.8) brightness(1.12);-webkit-backdrop-filter:url(#lensDrop) blur(1px) saturate(1.8) brightness(1.12)}
+  #navGlass::before{box-shadow:inset 0 2px 3px rgba(255,255,255,1),inset 0 -9px 14px rgba(150,205,255,.26),inset 7px 0 12px rgba(255,255,255,.38),inset -7px 0 12px rgba(160,120,235,.20),inset 0 0 0 1px rgba(255,255,255,.55),0 6px 18px rgba(90,140,200,.20)}
+}
+@media(prefers-reduced-motion:reduce){.refPage .refToolbar,.refPage .refWeekBar,.refPage .refTopSummary{backdrop-filter:blur(8px) saturate(1.4)}}
+@media print{.refPage .refToolbar,.refPage .refWeekBar,.refPage .refTopSummary{backdrop-filter:none;box-shadow:none}}
 </style>
 </head>
 <body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord">ONEIRA<small>梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
@@ -1985,7 +2002,7 @@ function normalizeAnalytics(a){const d={totals:{revenue:0,received:0,discounts:0
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.84</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw();refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.85</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw();refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 /* V5.3.58 · 图标窄条名称提示改 fixed 独立元素：原 ::after 提示在侧栏层叠上下文内，被内容区卡片（动画 transform 建层）盖住，平板悬停看不到。
    现在提示元素挂在 body 上、position:fixed 按图标 getBoundingClientRect 定位、z-index 9999，不受父容器 overflow/层叠裁剪。
@@ -3898,4 +3915,22 @@ window.submitBackupImport=async button=>{
   finally{restore()}
 };
 const socket=io();let syncReloadTimer=0;socket.on('data:changed',()=>{if(!localStorage.token)return;if(document.querySelector('.modal.show')){state.__pendingRemoteSync=true;if(state.orderConfig?.dirty?.size)toast('有新的数据更新，当前修改未保存；关闭弹窗后会同步');return}clearTimeout(syncReloadTimer);syncReloadTimer=setTimeout(()=>load().catch(()=>{}),180)});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});if(localStorage.token)load().catch(e=>{localStorage.removeItem('token');try{login();toast(e.message||'登录已失效，请重新登录')}catch(_){location.reload()}});else login();setTimeout(()=>{if(!window.__splashDone&&document.getElementById('splash')){localStorage.removeItem('token');login()}},8000);
-</script></body></html>
+</script><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<filter id="lensDrop" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feImage id="lensMapDrop" x="-20%" y="-20%" width="140%" height="140%" result="map" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="map" scale="-180" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="lensBar" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feImage id="lensMapBar" x="-20%" y="-20%" width="140%" height="140%" result="map" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="map" scale="-64" xChannelSelector="R" yChannelSelector="G"/></filter>
+</defs></svg>
+<script>/* V5.3.85 液态玻璃折射图：canvas 生成 SDF 位移图（20%中性边距防黑边），Chrome/安卓WebView 启用真折射，其余降级毛玻璃 */
+(function(){try{
+ if(!window.CSS||!CSS.supports||!(CSS.supports('backdrop-filter','url(#x)')||CSS.supports('-webkit-backdrop-filter','url(#x)')))return;
+ var SZ=255,PAD=Math.round(SZ*.2),W=SZ+PAD*2,c=document.createElement('canvas');c.width=c.height=W;
+ var x2=c.getContext('2d');x2.fillStyle='rgb(128,128,128)';x2.fillRect(0,0,W,W);
+ var im=x2.createImageData(SZ,SZ),d=im.data;
+ for(var y=0;y<SZ;y++)for(var x=0;x<SZ;x++){var i=(y*SZ+x)*4,nx=x/(SZ-1)*2-1,ny=y/(SZ-1)*2-1;
+  var t=Math.min(Math.pow(Math.pow(Math.abs(nx),4)+Math.pow(Math.abs(ny),4),.25),1),e=Math.pow(t,5);
+  d[i]=128+nx*e*127;d[i+1]=128+ny*e*127;d[i+2]=128;d[i+3]=255;}
+ x2.putImageData(im,PAD,PAD);var url=c.toDataURL();
+ ['lensMapDrop','lensMapBar'].forEach(function(id){var fi=document.getElementById(id);if(!fi)return;fi.setAttribute('href',url);fi.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href',url);});
+ document.documentElement.classList.add('lqg-on');
+}catch(e){}})();
+</script>
+</body></html>
