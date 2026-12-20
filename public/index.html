@@ -1257,6 +1257,36 @@ body.refLandscape .refExitLandscapeBtn{display:block;position:fixed;right:12px;t
   .calDayNote{margin-top:10px;color:var(--muted);font-size:12px}
 }
 </style>
+
+<style id="oneira-v5379">
+/* V5.3.79 · 伪横屏可划+日历天气角标+水滴全透明（frontend-design/animate/gestures：transform/opacity、ease-out、1:1跟手、reduced-motion） */
+/* 1 伪横屏：头部压缩给表格让高；表格手动拖拽滚动（touch-action:none 由 JS 按旋转方向换算，1:1跟手） */
+.refPage.refRotatedPage .pageHead{display:none}
+.refPage.refRotatedPage .refToolbar{padding:5px 8px;margin-bottom:5px}
+.refPage.refRotatedPage .refMeta{display:none}
+.refPage.refRotatedPage .refTopBar{padding:4px 6px;margin-bottom:5px}
+.refPage.refRotatedPage .refNoteBox{display:none}
+.refPage.refRotatedPage .refTableWrap{flex:1 1 auto;min-height:110px;touch-action:none;cursor:grab}
+.refPage.refRotatedPage .refTableWrap.refDragScroll{cursor:grabbing;user-select:none;-webkit-user-select:none}
+.refPage.refRotatedPage .refExitRotateBtn{pointer-events:auto}
+/* 2 手机日历天气小角标，不挡日期/农历/数据 */
+@media(max-width:600px){
+  .dayWx{width:14px;height:14px;top:3px;right:3px;border-radius:4px;background:transparent!important;opacity:.9}
+  .dayWx .wxIcon{width:11px;height:11px}
+  .calendarEnhanced .day.today .dayWx{color:#fff!important;background:rgba(255,255,255,.20)!important}
+}
+/* 3 水滴全透明水流动：几乎无底色，只留折射边缘/高光/波纹；动效只 transform/opacity，ease-out */
+@media(min-width:700px){
+  #navGlass{--dropSkew:0deg;transition:opacity .15s cubic-bezier(.23,1,.32,1),transform .28s cubic-bezier(.23,1,.32,1),top .12s cubic-bezier(.23,1,.32,1)}
+  #navGlass::before{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.28),rgba(255,255,255,.02) 46%,rgba(190,225,255,.03) 72%,rgba(255,255,255,0));border:1px solid rgba(255,255,255,.92);outline:1px solid rgba(130,185,235,.38);box-shadow:inset 0 2px 3px rgba(255,255,255,.95),inset 0 -9px 14px rgba(150,205,255,.22),inset 7px 0 12px rgba(255,255,255,.30),inset -7px 0 12px rgba(130,185,235,.14),0 4px 14px rgba(90,140,200,.14);backdrop-filter:blur(1px) saturate(1.7) brightness(1.12);-webkit-backdrop-filter:blur(1px) saturate(1.7) brightness(1.12)}
+  #navGlass.show{transform:translate(-50%,-50%) scale(var(--dropX),var(--dropY)) skewY(var(--dropSkew))}
+  #navGlass.dragging{transition:opacity .1s cubic-bezier(.23,1,.32,1),transform .05s linear,top .05s linear}
+  #navGlass .dropRipple{position:absolute;inset:6%;border-radius:50%;border:1.5px solid rgba(170,215,255,.75);opacity:0;pointer-events:none}
+  #navGlass.dragging .dropRipple{animation:dropRipple .55s cubic-bezier(.23,1,.32,1) infinite}
+  @keyframes dropRipple{0%{transform:scale(.55);opacity:.75}100%{transform:scale(1.18);opacity:0}}
+}
+@media(prefers-reduced-motion:reduce){#navGlass,#navGlass .dropRipple{transition:none;animation:none}}
+</style>
 </head>
 <body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord">ONEIRA<small>梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
 
@@ -1575,7 +1605,7 @@ window.refInputChanged=(productId,dayIdx,value)=>{
   set('diffLow',refFmtDiff(diffLow),diffLow!==null&&diffLow<0?'refDownStrong':refDiffClass(diffLow));
   set('amount',q===null?'—':'¥'+Math.round(q*p.price).toLocaleString(),'');
   set('diffAmount',diffHigh===null?'—':(diffHigh>=0?'+¥':'−¥')+Math.abs(Math.round(diffHigh*p.price)).toLocaleString(),'refDiffAmtCol '+refDiffClass(diffHigh));
-  refUpdateFoot();const el=$('#refSummary');if(el)el.innerHTML=refSummaryHtml();
+  refUpdateFoot();initRefRotateScroll();const el=$('#refSummary');if(el)el.innerHTML=refSummaryHtml();
 };
 function refUpdateFoot(){
   const board=state.refBoard;if(!board)return;
@@ -1616,11 +1646,32 @@ function refSyncInputs(){
 function refRotateSize(){const vw=window.innerWidth||document.documentElement.clientWidth,vh=window.innerHeight||document.documentElement.clientHeight;return{vw,vh,w:Math.max(vw,vh),h:Math.min(vw,vh)}}
 function refApplyRotateSize(){const page=document.querySelector('.refPage.refRotatedPage');if(!page)return;const sz=refRotateSize();page.style.width=sz.w+'px';page.style.height=sz.h+'px';page.style.left=sz.h+'px'}
 if(!window.__refRotateHook){window.__refRotateHook=true;let rt;window.addEventListener('resize',()=>{if(!state.refRotated)return;clearTimeout(rt);rt=setTimeout(()=>{if(window.innerWidth>window.innerHeight){refExitRotate()}else refApplyRotateSize()},120)})}
+
+/* V5.3.79 · 伪横屏手动拖拽滚动：CSS rotate(90deg) 后原生触摸滚动方向被转、安卓上划不动像锁死。
+   手指 1:1 跟手（gestures：track 阶段无过渡），屏幕位移按旋转换算：scrollLeft-=dy、scrollTop+=dx；
+   松手带惯性（reduced-motion 时无惯性）；轻点不劫持，输入框/按钮照常点，拖后抑制一次 click。 */
+function initRefRotateScroll(){
+  const wrap=document.querySelector('.refPage.refRotatedPage .refTableWrap');if(!wrap||wrap.__rotScroll)return;wrap.__rotScroll=true;
+  let sx=0,sy=0,lx=0,ly=0,lt=0,vx=0,vy=0,drag=false,down=false,pid=null,mom=0;
+  const reduced=()=>window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  wrap.addEventListener('pointerdown',ev=>{if(!state.refRotated)return;down=true;drag=false;pid=ev.pointerId;sx=lx=ev.clientX;sy=ly=ev.clientY;lt=ev.timeStamp;vx=vy=0;cancelAnimationFrame(mom)});
+  wrap.addEventListener('pointermove',ev=>{if(!down||ev.pointerId!==pid||!state.refRotated)return;
+    if(!drag&&Math.hypot(ev.clientX-sx,ev.clientY-sy)>6){drag=true;wrap.classList.add('refDragScroll');try{wrap.setPointerCapture(pid)}catch(e){}if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}
+    if(drag){const dx=ev.clientX-lx,dy=ev.clientY-ly,dt=Math.max(1,ev.timeStamp-lt);
+      wrap.scrollLeft-=dy;wrap.scrollTop+=dx;vx=dx/dt;vy=dy/dt;ev.preventDefault()}
+    lx=ev.clientX;ly=ev.clientY;lt=ev.timeStamp});
+  const end=ev=>{if(ev.pointerId!==pid)return;down=false;pid=null;wrap.classList.remove('refDragScroll');
+    if(drag){wrap.__rotSuppress=true;setTimeout(()=>wrap.__rotSuppress=false,80);
+      if(!reduced()&&(Math.abs(vx)>.25||Math.abs(vy)>.25)){let px=vx*16,py=vy*16;const step=()=>{wrap.scrollLeft-=py;wrap.scrollTop+=px;px*=.92;py*=.92;if(Math.abs(px)>.4||Math.abs(py)>.4)mom=requestAnimationFrame(step)};mom=requestAnimationFrame(step)}}
+    drag=false};
+  wrap.addEventListener('pointerup',end);wrap.addEventListener('pointercancel',end);
+  wrap.addEventListener('click',ev=>{if(wrap.__rotSuppress){wrap.__rotSuppress=false;ev.preventDefault();ev.stopImmediatePropagation()}},true);
+}
 window.refEnterRotate=()=>{
   state.refRotated=true;
   document.body.classList.add('refRotated');
   const page=document.querySelector('.refPage');
-  if(page){page.classList.add('refRotatedPage');refApplyRotateSize()}
+  if(page){page.classList.add('refRotatedPage');refApplyRotateSize();initRefRotateScroll();const w=page.querySelector('.refTableWrap');if(w)w.scrollTop=0}
   else render();
   toast('这个浏览器不支持锁横屏，已自动旋转显示，把手机横过来即可看全一天');
 };
@@ -1780,7 +1831,7 @@ function normalizeAnalytics(a){const d={totals:{revenue:0,received:0,discounts:0
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.78</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw();refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.79</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});draw();refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 /* V5.3.58 · 图标窄条名称提示改 fixed 独立元素：原 ::after 提示在侧栏层叠上下文内，被内容区卡片（动画 transform 建层）盖住，平板悬停看不到。
    现在提示元素挂在 body 上、position:fixed 按图标 getBoundingClientRect 定位、z-index 9999，不受父容器 overflow/层叠裁剪。
@@ -1797,13 +1848,13 @@ if(!window.__sideTipGlobalHook){window.__sideTipGlobalHook=true;window.addEventL
    （触屏靠拖动松手 tab() 所以还好）。现改为：普通点击不 capture、直接走按钮 onclick 跳转；
    只有位移超 8px 真正拖动时才 capture+抑制 click+松手跳转；长按 300ms 只显示水滴+名字、松手不误跳，
    抑制只吃掉紧随的那一次 click 并立即清除，不卡后续点击。滑动时水滴按速度纵向拉伸、尾部收尖，停下回弹。 */
-function navGlassEl(){let e=document.getElementById('navGlass');if(!e||!document.body.contains(e)){e=document.createElement('div');e.id='navGlass';e.innerHTML='<span class="navGlassLabel"></span>';document.body.appendChild(e)}return e}
+function navGlassEl(){let e=document.getElementById('navGlass');if(!e||!document.body.contains(e)){e=document.createElement('div');e.id='navGlass';e.innerHTML='<i class="dropRipple"></i><span class="navGlassLabel"></span>';document.body.appendChild(e)}return e}
 function initNavGlass(){const nav=document.querySelector('.sidebar .nav');if(!nav||nav.__glassHook)return;nav.__glassHook=true;let startX=0,startY=0,lastY=0,lastT=0,dragging=false,current=null,pressTimer=null,longShown=false,downId=null;
 const nearest=y=>{let best=null,bd=1e9;nav.querySelectorAll('button[data-key]').forEach(b=>{const r=b.getBoundingClientRect(),d=Math.abs(r.top+r.height/2-y);if(d<bd){bd=d;best=b}});return best};
 const place=b=>{if(!b)return;current=b;const e=navGlassEl(),r=b.getBoundingClientRect();e.style.left=(r.left+r.width/2)+'px';e.style.top=(r.top+r.height/2)+'px';e.querySelector('.navGlassLabel').textContent=b.getAttribute('aria-label')||'';e.classList.add('show');hideSideTip()};
-const relax=()=>{const e=document.getElementById('navGlass');if(e){e.classList.remove('dragging');e.style.setProperty('--dropX','1');e.style.setProperty('--dropY','1');e.style.setProperty('--dropTail','62%')}};
+const relax=()=>{const e=document.getElementById('navGlass');if(e){e.classList.remove('dragging');e.style.setProperty('--dropX','1');e.style.setProperty('--dropY','1');e.style.setProperty('--dropTail','62%');e.style.setProperty('--dropSkew','0deg')}};
 const hide=()=>{const e=document.getElementById('navGlass');if(e)e.classList.remove('show');relax()};
-const stretch=(dy,dt)=>{const e=navGlassEl(),v=dt>0?Math.abs(dy)/dt:0,k=Math.min(v/1.6,1);e.classList.add('dragging');e.style.setProperty('--dropY',(1+k*.34).toFixed(3));e.style.setProperty('--dropX',(1-k*.16).toFixed(3));e.style.setProperty('--dropTail',(62-k*26)+'%')};
+const stretch=(dy,dt)=>{const e=navGlassEl(),v=dt>0?dy/dt:0,k=Math.min(Math.abs(v)/1.4,1);e.classList.add('dragging');e.style.setProperty('--dropY',(1+k*.48).toFixed(3));e.style.setProperty('--dropX',(1-k*.20).toFixed(3));e.style.setProperty('--dropTail',(62-k*34)+'%');e.style.setProperty('--dropSkew',(Math.sign(v)*k*7).toFixed(2)+'deg')};
 nav.addEventListener('pointerdown',ev=>{startX=ev.clientX;startY=lastY=ev.clientY;lastT=ev.timeStamp;dragging=false;longShown=false;downId=ev.pointerId;current=nearest(ev.clientY);clearTimeout(pressTimer);pressTimer=setTimeout(()=>{if(!dragging){longShown=true;place(current)}},300)});
 nav.addEventListener('pointermove',ev=>{if(ev.pointerType==='mouse'&&ev.buttons===0){const b=ev.target.closest('button[data-key]');if(b)place(b);else hide();return}if(ev.buttons===0||downId!==ev.pointerId)return;if(!dragging&&Math.hypot(ev.clientX-startX,ev.clientY-startY)>8){dragging=true;clearTimeout(pressTimer);try{nav.setPointerCapture(ev.pointerId)}catch(e){}}if(dragging){place(nearest(ev.clientY));stretch(ev.clientY-lastY,ev.timeStamp-lastT)}lastY=ev.clientY;lastT=ev.timeStamp});
 nav.addEventListener('pointerleave',ev=>{if(ev.pointerType==='mouse'&&ev.buttons===0)hide()});
