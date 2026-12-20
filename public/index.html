@@ -1368,6 +1368,15 @@ body.refWide .mobileNav,body.refWide .top,body.refWide .sidebar,body.refWide .mo
 .refPage.refWidePage{min-height:0}
 .refPage.refWidePage .refFsBtn{display:none!important}
 @media(min-width:700px){.refPage .refTable{font-size:11.5px}.refPage .refStickyName{width:84px;min-width:84px;max-width:84px}.refPage .refStickyPrice{left:84px;width:32px;min-width:32px;max-width:32px}}
+/* 按钮统一：同高同圆角、层级只靠颜色（提交主按钮紫、其余白底描边、全屏浅紫），好按不挤 */
+.refPage .refToolbarRow{gap:6px;padding:2px}
+.refPage .refToolbarRow .btn,.refPage .refToolbarRow label.btn,.refPage .refWeekBtn{height:36px;min-height:36px;padding:0 12px;border-radius:10px;font-size:12.5px;font-weight:650;line-height:1;box-shadow:none}
+.refPage .refToolbarRow select.input,.refPage .refSearch{height:36px;min-height:36px;border-radius:10px;font-size:12.5px}
+.refPage .refFsBtn{background:#efe9fb!important;color:#68278a!important;border:1px solid #d9c8f2!important}
+.refPage .refDayChip{height:36px;min-height:36px;padding:0 10px;border-radius:10px;font-size:12.5px;font-weight:650;display:inline-flex;align-items:center;gap:4px}
+.refPage .refTopSummary .orderActions{display:flex;gap:6px}
+.refPage .refTopSummary .orderActions .btn{height:38px;min-height:38px;padding:0 16px;border-radius:10px;font-size:13px;font-weight:700;box-shadow:none}
+@media(max-width:699px){.refPage .refTopSummary .orderActions{width:100%}.refPage .refTopSummary .orderActions .btn{flex:1;padding:0 6px}}
 @media print{.refPage{display:block;min-height:0}.refPage .refToolbar,.refPage .refWeekBar,.refPage .refTopSummary{display:none!important}}
 </style>
 </head>
