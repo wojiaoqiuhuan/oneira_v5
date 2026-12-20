@@ -1414,6 +1414,19 @@ body.refWide .mobileNav,body.refWide .top,body.refWide .sidebar,body.refWide .mo
   body.refOrdering .shell{padding-bottom:8px}
   .refPage{height:calc(100dvh - 96px)}
 }
+/* 一天全部列一屏看全不用左右滑（用户：「让数据可以一下子看到，不用滑动」）：平板横屏列宽收窄 */
+@media(min-width:700px) and (orientation:landscape){
+  .refPage .refTable{font-size:10.5px}
+  .refPage .refTable th,.refPage .refTable td{padding:2.5px 1px}
+  .refPage .refStickyName{width:72px;min-width:72px;max-width:72px}
+  .refPage .refStickyPrice{left:72px;width:28px;min-width:28px;max-width:28px}
+  .refPage .refNum{min-width:25px}
+  .refPage .refTime{min-width:30px;font-size:9.5px}
+  .refPage .refOrderInput{width:34px}
+}
+/* 底部同比全部一屏可见不横滑不截断（用户：「比如底下的那些同比」） */
+.refPage .refCompareRow{flex-wrap:wrap;overflow:visible;white-space:normal;row-gap:1px}
+.refPage .refCompareRow>*{white-space:nowrap}
 @media print{.refPage{height:auto}}
 </style>
 </head>
