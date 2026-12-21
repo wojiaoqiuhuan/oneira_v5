@@ -1446,6 +1446,25 @@ html.lqg-on .refPage .refToolbar,html.lqg-on .refPage .refWeekBar,html.lqg-on .r
 @media(prefers-reduced-motion:reduce){.refPage .refToolbar,.refPage .refWeekBar,.refPage .refTopSummary{backdrop-filter:blur(8px) saturate(1.4)}}
 @media print{.refPage .refToolbar,.refPage .refWeekBar,.refPage .refTopSummary{backdrop-filter:none;box-shadow:none}}
 </style>
+<style id="oneira-v5389">
+/* V5.3.89 · 报货高亮醒目阅读（用户 2026-12-21：「给报货那做个高亮显示」「醒目阅读那种」）：
+   报货列黄色加强、数字加大加粗强对比；已填格饱和黄底+深色粗字、未填格浅黄虚线边，一眼分清；
+   当前行整行淡紫底+品名加粗防串行，当前报货列轻高亮方便对列。打印不变（下方 print 规则覆盖）。 */
+.refTable thead th.refOrderHead{background:#ffd21f!important;color:#4d3a00!important;font-weight:900;font-size:13px;box-shadow:inset 0 -3px 0 #d9a400}
+.refOrderCell{background:#fff3b0!important;box-shadow:inset 0 0 0 1.5px #eec93a}
+.refOrderInput{background:#fffdf2;border:1.5px dashed #d9b93a;color:#3d2f00;font-size:16px;font-weight:900;letter-spacing:.2px;border-radius:8px}
+.refOrderInput::placeholder{color:#c9b458}
+.refOrderCell.refFilled{background:#ffd21f!important;box-shadow:inset 0 0 0 1.5px #c99300}
+.refOrderInput.refFilled{background:#ffe45c;border:1.5px solid #b97f00;color:#3a2a00;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 1px 3px rgba(160,110,0,.35)}
+.refOrderInput:focus{outline:2.5px solid #68278a;outline-offset:-1px;background:#fff}
+.refTable tbody tr.refRowOn>td{background-image:linear-gradient(rgba(104,39,138,.10),rgba(104,39,138,.10))}
+.refTable tbody tr.refRowOn>td.refStickyName{background-color:#e7dcf7;font-weight:900;color:#3d2a63;box-shadow:inset 3px 0 0 #68278a}
+.refTable tbody tr.refRowOn>td.refStickyPrice{background-color:#e7dcf7;font-weight:800}
+.refTable td.refColOn,.refTable th.refColOn{background-image:linear-gradient(rgba(255,190,0,.16),rgba(255,190,0,.16))}
+.refTable thead th.refColOn{box-shadow:inset 0 -3px 0 #d9a400}
+@media(max-width:699px){.refOrderInput{font-size:15px}}
+@media print{.refOrderCell{background:#fff!important;box-shadow:none}.refOrderInput{font-size:12px}.refTable tbody tr.refRowOn>td,.refTable td.refColOn,.refTable th.refColOn{background-image:none}}
+</style>
 </head>
 <body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord">ONEIRA<small>梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
 
@@ -1752,6 +1771,21 @@ function refSummaryHtml(){
   <div class="refCompareRow">${refCompareHtml('上月同日',t.amount,t.refAmt.lastMonth,t.refHas.lastMonth)}${refCompareHtml('上上周同日',t.amount,t.refAmt.twoWeeks,t.refHas.twoWeeks)}${refCompareHtml('上周同日',t.amount,t.refAmt.lastWeek,t.refHas.lastWeek)}${refCompareHtml('同星期最高',t.amount,t.refAmt.high,t.refHas.high)}${refCompareHtml('同星期最低',t.amount,t.refAmt.low,t.refHas.low)}<span>整周合计 <b id="refWeekQty2">0</b> 件 · <b id="refWeekAmount2">¥0</b></span></div>`;
 }
 window.refSelectDay=idx=>{const board=state.refBoard;state.refDayIdx=idx;if(board)state.orderDate=board.dates[idx];const el=$('#refSummary');if(el)el.innerHTML=refSummaryHtml();document.querySelectorAll('.refDayCol').forEach(el2=>el2.classList.toggle('refDayOn',Number(el2.dataset.dayIdx)===idx));document.querySelectorAll('[data-day-chip]').forEach(el2=>el2.classList.toggle('on',Number(el2.dataset.dayChip)===idx));refAlignDay(idx,'smooth')};
+/* V5.3.89 · 报货高亮：已填/未填切换 + 当前行/列高亮（focusin 委托，只处理报货格） */
+function refMarkFilled(el){if(!el)return;const filled=el.value!=='';el.classList.toggle('refFilled',filled);const td=el.closest('.refOrderCell');if(td)td.classList.toggle('refFilled',filled)}
+function refHighlightCell(el){
+  document.querySelectorAll('.refTable .refRowOn').forEach(x=>x.classList.remove('refRowOn'));
+  document.querySelectorAll('.refTable .refColOn').forEach(x=>x.classList.remove('refColOn'));
+  if(!el)return;
+  const tr=el.closest('tr');if(tr)tr.classList.add('refRowOn');
+  const td=el.closest('td');const table=el.closest('.refTable');
+  if(td&&table){const idx=td.cellIndex;table.querySelectorAll('tr').forEach(r=>{const c=r.cells&&r.cells[idx];if(c)c.classList.add('refColOn')})}
+}
+if(!window.__refHlHook){window.__refHlHook=true;
+  document.addEventListener('focusin',e=>{const el=e.target;if(el&&el.classList&&el.classList.contains('refOrderInput'))refHighlightCell(el)});
+  document.addEventListener('focusout',e=>{const el=e.target;if(el&&el.classList&&el.classList.contains('refOrderInput'))setTimeout(()=>{const a=document.activeElement;if(!a||!a.classList||!a.classList.contains('refOrderInput'))refHighlightCell(null)},0)});
+  document.addEventListener('input',e=>{const el=e.target;if(el&&el.classList&&el.classList.contains('refOrderInput'))refMarkFilled(el)});
+}
 window.refInputChanged=(productId,dayIdx,value)=>{
   const board=state.refBoard;if(!board)return;
   const p=board.products.find(x=>Number(x.id)===Number(productId));if(!p)return;
@@ -1950,7 +1984,7 @@ function ordering(c){
         const lossPct=refLossPct(day);const suggest=refSuggestQty(day,hl.high);
         return `${refCellRef(day.lastMonth,'refSegM',1)}${refCellRef(day.twoWeeks,'refSegT')}${refCellRef(day.lastWeek,'refSegW')}
         <td class="refNum refColSm">${refFmtQty(hl.high)}</td><td class="refNum refColSm">${refFmtQty(hl.low)}</td><td class="refNum refColPct${lossPct!==null&&lossPct>20?' refLossBad':''}">${lossPct===null?'—':lossPct.toFixed(1)+'%'}</td><td class="refNum refSuggest refColSm">${suggest===null?'—':refFmtQty(suggest)}</td>
-        <td class="refOrderCell"><input class="refOrderInput" type="number" min="0" step="1" inputmode="numeric" data-ref-input="${p.id}|${i}" value="${q===null?'':q}" placeholder="" oninput="refInputChanged(${p.id},${i},this.value)"></td>
+        <td class="refOrderCell${q===null?'':' refFilled'}"><input class="refOrderInput${q===null?'':' refFilled'}" type="number" min="0" step="1" inputmode="numeric" data-ref-input="${p.id}|${i}" value="${q===null?'':q}" placeholder="" oninput="refInputChanged(${p.id},${i},this.value)"></td>
         <td class="refNum refColDiff ${refDiffClass(diffMonth)}" data-ref-cell="diffMonth|${p.id}|${i}">${refFmtDiff(diffMonth)}</td>
         <td class="refNum refColDiff ${refDiffClass(diffHigh)}" data-ref-cell="diffHigh|${p.id}|${i}">${refFmtDiff(diffHigh)}</td>
         <td class="refNum refColDiff ${diffLow!==null&&diffLow<0?'refDownStrong':refDiffClass(diffLow)}" data-ref-cell="diffLow|${p.id}|${i}">${refFmtDiff(diffLow)}</td>
@@ -2004,7 +2038,7 @@ function normalizeAnalytics(a){const d={totals:{revenue:0,received:0,discounts:0
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.88</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.89</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 /* V5.3.58 · 图标窄条名称提示改 fixed 独立元素：原 ::after 提示在侧栏层叠上下文内，被内容区卡片（动画 transform 建层）盖住，平板悬停看不到。
    现在提示元素挂在 body 上、position:fixed 按图标 getBoundingClientRect 定位、z-index 9999，不受父容器 overflow/层叠裁剪。
