@@ -499,7 +499,7 @@ function buildAllDataWorkbook(d) {
    （id、时间戳、JSON 列的原始值都保留；导出时只去掉 users.password_hash）。
    门店 login_code 保留：它是门店登录必需的，备份的用途就是整库恢复，且文件本身已含全部经营数据。
    导入只认白名单里的表与列，多余键丢弃；JSON 列在入库前 stringify；upsert 按主键 id。 */
-const BACKUP_VERSION = '5.3.90';
+const BACKUP_VERSION = '5.3.91';
 const BACKUP_TABLES = [
   { table: 'stores', columns: ['id','name','address','city','lat','lng','login_code','manager_name','status','created_at'] },
   { table: 'users', columns: ['id','name','store_id','role','created_at'] },
@@ -965,7 +965,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.90-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.91-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -2646,7 +2646,62 @@ function buildOrdersPdfBuffer(model) {
   });
 }
 
+
+function renderOrderSheetPdf(doc, model) {
+  const { dates, data } = model.sheet;
+  const M=18, W=841.89-M*2, TOP=M, BOTTOM=595.28-M;
+  const DARK='#17191d';
+  const fit=(text,width,size)=>{doc.fontSize(size);let t=String(text??'');if(doc.widthOfString(t)<=width)return t;while(t.length>1&&doc.widthOfString(t+'…')>width)t=t.slice(0,-1);return t+'…';};
+  let y=TOP;
+  doc.fontSize(15).fillColor(DARK).text(model.title,M,y,{width:W,lineBreak:false}); y+=20;
+  if(model.meta){doc.fontSize(8.5).fillColor('#555555').text(fit(model.meta,W,8.5),M,y,{width:W,lineBreak:false});y+=14;}
+  const rows=[]; for(const sec of data.sections) sec.rows.forEach((r,i)=>rows.push({sec,r,first:i===0,span:sec.rows.length}));
+  const summary=orderSheetSummaryRows(dates,data);
+  const catW=46, nameW=132, priceW=40, grandW=76;
+  const dateW=(W-catW-nameW-priceW-grandW)/Math.max(1,dates.length);
+  const qtyW=dateW*0.44, amtW=dateW-qtyW;
+  const headH=30;
+  const avail=BOTTOM-y-headH-13;
+  const rowH=Math.max(5.2,Math.min(20,avail/Math.max(1,rows.length+summary.length)));
+  const fs=rowH>=16?9:rowH>=12?8:rowH>=9?7:6;
+  const cell=(x,yy,w,h,text,opt={})=>{ if(opt.fill)doc.rect(x,yy,w,h).fill(opt.fill); doc.strokeColor('#8a8a8a').lineWidth(0.4).rect(x,yy,w,h).stroke(); if(text!==''&&text!==null&&text!==undefined){doc.fontSize(opt.size||fs).fillColor(opt.color||DARK);doc.text(fit(text,w-4,opt.size||fs),x+2,yy+Math.max(1,(h-(opt.size||fs))/2-1),{width:w-4,align:opt.align||'center',lineBreak:false});} };
+  // header row1
+  let x=M;
+  cell(x,y,catW,headH,'大类',{fill:'#fbe5d6',size:fs+0.5}); x+=catW;
+  cell(x,y,nameW,headH,'系统品项名称',{fill:'#fbe5d6',size:fs+0.5}); x+=nameW;
+  cell(x,y,priceW,headH,'销售单价',{fill:'#fbe5d6',size:fs}); x+=priceW;
+  for(const d of dates){ const dt=new Date(d+'T00:00:00'); cell(x,y,dateW,headH/2,(dt.getMonth()+1)+'月'+dt.getDate()+'日',{fill:'#a9d18e',size:fs+1}); cell(x,y+headH/2,dateW,headH/2,'星期'+weekNamesPdf[dt.getDay()],{fill:'#c6e0b4',size:fs}); x+=dateW; }
+  cell(x,y,grandW,headH/2,'合计',{fill:'#a9d18e',size:fs+1}); cell(x,y+headH/2,grandW,headH/2,'整周',{fill:'#c6e0b4',size:fs});
+  y+=headH;
+  // header row2 qty/amt
+  const subH=Math.min(13,rowH+2);
+  x=M; cell(x,y,catW+nameW+priceW,subH,'',{fill:'#f2f2f2'}); x+=catW+nameW+priceW;
+  for(let i=0;i<dates.length;i++){cell(x,y,qtyW,subH,'数量',{fill:'#e2efda',size:fs});cell(x+qtyW,y,amtW,subH,'金额',{fill:'#e2efda',size:fs});x+=dateW;}
+  cell(x,y,grandW/2,subH,'数量',{fill:'#e2efda',size:fs});cell(x+grandW/2,y,grandW/2,subH,'金额',{fill:'#e2efda',size:fs});
+  y+=subH;
+  const bodyY=y;
+  rows.forEach(({sec,r,first,span},ri)=>{
+    const yy=bodyY+ri*rowH; let xx=M+catW;
+    if(first) cell(M,yy,catW,rowH*span,sec.category,{fill:'#f4b183',size:fs+0.5});
+    cell(xx,yy,nameW,rowH,r.name,{fill:'#9dc3e6',align:'center'}); xx+=nameW;
+    cell(xx,yy,priceW,rowH,fmtAmtSheet(r.price),{fill:'#8ea9db'}); xx+=priceW;
+    dates.forEach((d,i)=>{cell(xx,yy,qtyW,rowH,fmtQtyPdf(r.qty[i]),{size:fs+0.5});cell(xx+qtyW,yy,amtW,rowH,fmtAmtSheet(r.amt[i]));xx+=dateW;});
+    cell(xx,yy,grandW/2,rowH,fmtQtyPdf(r.total),{fill:'#fff2cc'});cell(xx+grandW/2,yy,grandW/2,rowH,fmtAmtSheet(r.amount),{fill:'#fff2cc'});
+  });
+  let sy=bodyY+rows.length*rowH;
+  const fills={sumTotal:'#d9d9d9',sumDiff:'#ffffff',sumEst:'#ffff00',sumPastry:'#c6e0b4',sumShare:'#ffff00'};
+  for(const sr of summary){
+    let xx=M; cell(xx,sy,catW+nameW,rowH,sr.label,{fill:fills[sr.cls],size:fs+0.5}); xx+=catW+nameW;
+    cell(xx,sy,priceW,rowH,sr.label==='总计'?'总计':'',{fill:fills[sr.cls],size:fs}); xx+=priceW;
+    dates.forEach((d,i)=>{cell(xx,sy,qtyW,rowH,sr.cells[i*2],{fill:fills[sr.cls],size:fs+0.5});cell(xx+qtyW,sy,amtW,rowH,sr.cells[i*2+1],{fill:fills[sr.cls]});xx+=dateW;});
+    cell(xx,sy,grandW/2,rowH,sr.grand[0],{fill:fills[sr.cls],size:fs+0.5});cell(xx+grandW/2,sy,grandW/2,rowH,sr.grand[1],{fill:fills[sr.cls]});
+    sy+=rowH;
+  }
+  if(!rows.length) doc.fontSize(10).fillColor('#555555').text('所选日期没有报货明细',M,bodyY+16,{width:W,align:'center'});
+}
+
 function renderOrdersPdf(doc, model) {
+  if (model.sheet) return renderOrderSheetPdf(doc, model);
   // V5.3.88 一页排下：行数多时双栏并排，行高/字号按行数自适应，底部一行总计。
   const M = 24;
   const W = 841.89 - M * 2;
@@ -2745,6 +2800,33 @@ function renderOrdersPdf(doc, model) {
   }
 }
 
+
+// ---- V5.3.91 报货导出按用户截图排版：大类+品名+单价，每日数量/金额，底部总计/差异/预估/西点金额/西点占比 ----
+const ORDER_PASTRY_CATS = ['新西点','千层巴斯克','提拉米苏/泡芙','oneira半梦甜叙','3寸蛋糕','便当盒','常温／手作饼干／冷藏'];
+const fmtAmtSheet = v => { const n = Math.round(Number(v||0)*100)/100; return Number.isInteger(n) ? String(n) : String(n); };
+const fmtPctSheet = v => v===null||v===undefined||!Number.isFinite(v) ? '—' : (Math.round(v*10000)/100).toFixed(2)+'%';
+function orderSheetStats(dates, data) {
+  const pastryAmt = dates.map((d,i)=> data.sections.filter(sec=>ORDER_PASTRY_CATS.includes(sec.category)).reduce((n,sec)=>n+sec.rows.reduce((m,r)=>m+Number(r.amt[i]||0),0),0));
+  const target = dates.map(d=>{ const o=data.orderByDate.get(d); const t=o?Number(o.target_value||0):0; return t>0?t:null; });
+  const diff = dates.map((d,i)=> target[i] ? (data.dateAmt[i]-target[i])/target[i] : null);
+  const share = dates.map((d,i)=> data.dateAmt[i]>0 ? pastryAmt[i]/data.dateAmt[i] : null);
+  const grandPastry = pastryAmt.reduce((a,b)=>a+b,0);
+  const grandTarget = target.every(t=>t!==null) && target.length ? target.reduce((a,b)=>a+b,0) : null;
+  return { pastryAmt, target, diff, share, grandPastry,
+    grandShare: data.grandAmt>0 ? grandPastry/data.grandAmt : null,
+    grandTarget, grandDiff: grandTarget ? (data.grandAmt-grandTarget)/grandTarget : null };
+}
+function orderSheetSummaryRows(dates, data) {
+  const st = orderSheetStats(dates, data);
+  return [
+    { label:'总计', cls:'sumTotal', cells: dates.flatMap((d,i)=>[fmtQtyPdf(data.dateQty[i]), fmtAmtSheet(data.dateAmt[i])]), grand:[fmtQtyPdf(data.grandQty), fmtAmtSheet(data.grandAmt)] },
+    { label:'差异', cls:'sumDiff', cells: dates.flatMap((d,i)=>['', fmtPctSheet(st.diff[i])]), grand:['', fmtPctSheet(st.grandDiff)] },
+    { label:'预估', cls:'sumEst', cells: dates.flatMap((d,i)=>['', st.target[i]===null?'—':fmtAmtSheet(st.target[i])]), grand:['', st.grandTarget===null?'—':fmtAmtSheet(st.grandTarget)] },
+    { label:'西点金额', cls:'sumPastry', cells: dates.flatMap((d,i)=>['', fmtAmtSheet(st.pastryAmt[i])]), grand:['', fmtAmtSheet(st.grandPastry)] },
+    { label:'西点占比', cls:'sumShare', cells: dates.flatMap((d,i)=>['', st.share[i]===null?'—':Math.round(st.share[i]*100)+'%']), grand:['', st.grandShare===null?'—':Math.round(st.grandShare*100)+'%'] }
+  ];
+}
+
 const fmtQtyPdf = v => { const n = Number(v || 0); return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100); };
 const weekNamesPdf = ['日', '一', '二', '三', '四', '五', '六'];
 const dateLabelPdf = d => d.slice(5) + ' 周' + weekNamesPdf[new Date(d + 'T00:00:00').getDay()];
@@ -2774,7 +2856,7 @@ async function fetchMultiDateOrderData(store, dates) {
   const sections = Object.entries(categories)
     .sort(([a], [b]) => (categoryOrder.get(a) ?? 9999) - (categoryOrder.get(b) ?? 9999) || a.localeCompare(b, 'zh-CN'))
     .map(([category, list]) => ({
-      heading: category + '（' + list.length + ' 个产品）',
+      category, heading: category + '（' + list.length + ' 个产品）',
       rows: list.sort((a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999) || String(a.name).localeCompare(String(b.name), 'zh-CN')).map(row => ({
         name: row.name, sku: row.sku, price: row.prices[0] || 0, unit: row.unit,
         qty: dates.map(d => Number(row.qty[d] || 0)),
@@ -2841,6 +2923,7 @@ function multiDatePdfModel(store, dates, data) {
     panelColumns,
     footer: '总计：数量 ' + fmtQtyPdf(data.grandQty) + ' 件 · 金额 ¥' + Number(data.grandAmt || 0).toFixed(2),
     rowHeight: 28,
+    sheet: { dates, data },
     sections
   };
 }
@@ -2848,6 +2931,7 @@ function multiDatePdfModel(store, dates, data) {
 function singleDatePdfModel(store, date, data) {
   const dateWithWeek = date + ' 周' + weekNamesPdf[new Date(date + 'T00:00:00').getDay()];
   const o = data.order;
+  const sheetData = singleDateSheetData(date, data);
   return {
     title: store.name + ' · ' + dateWithWeek + ' 报货单',
     meta: '状态：' + (o.status === 'submitted' ? '已提交' : '草稿') + '　总数量：' + o.total_quantity + '　报货总金额：¥' + Number(o.total_amount || 0).toFixed(2),
@@ -2859,6 +2943,7 @@ function singleDatePdfModel(store, date, data) {
       { label: '金额', width: 130, align: 'right' }
     ],
     rowHeight: 20,
+    sheet: { dates: [date], data: sheetData },
     footer: '总计：数量 ' + fmtQtyPdf(o.total_quantity) + ' 件 · 金额 ¥' + Number(o.total_amount || 0).toFixed(2),
     sections: data.sections.map(s => ({
       heading: s.heading,
@@ -2910,24 +2995,63 @@ function goExport(b,url,label){const r=busyBtn(b,label);if(b&&!r)return;setTimeo
 </script>`;
 }
 
+
+function singleDateSheetData(date, data) {
+  const sections = data.sections.map(sec => ({ category: sec.heading, heading: sec.heading, rows: sec.rows.map(x => ({ name: x.product_name||'', sku: x.sku||'', price: Number(x.unit_price||0), unit: x.unit||'', qty:[Number(x.quantity||0)], amt:[Number(x.amount||0)], total:Number(x.quantity||0), amount:Number(x.amount||0) })) }));
+  const dateQty=[sections.reduce((n,sec)=>n+sec.rows.reduce((m,r)=>m+r.qty[0],0),0)];
+  const dateAmt=[sections.reduce((n,sec)=>n+sec.rows.reduce((m,r)=>m+r.amt[0],0),0)];
+  return { sections, orderByDate: new Map([[date, data.order]]), dateQty, dateAmt, grandQty: dateQty[0], grandAmt: dateAmt[0] };
+}
+function printOrderSheetHtml({ title, subtitle, dates, data, toolbarHtml }) {
+  const rows=[]; for(const sec of data.sections) sec.rows.forEach((r,i)=>rows.push({sec,r,first:i===0,span:sec.rows.length}));
+  const summary=orderSheetSummaryRows(dates,data);
+  const totalRows=rows.length+summary.length+2;
+  const rowH=Math.max(10,Math.min(24,Math.floor((794-120)/Math.max(1,totalRows))));
+  const font=rowH>=18?11:rowH>=14?10:8.5;
+  const head1=`<tr><th class="hCat" rowspan="2">大类</th><th class="hName" rowspan="2">系统品项名称</th><th class="hPrice" rowspan="2">销售单价</th>${dates.map(d=>{const dt=new Date(d+'T00:00:00');return `<th class="hDate" colspan="2">${dt.getMonth()+1}月${dt.getDate()}日<br><small>星期${weekNamesPdf[dt.getDay()]}</small></th>`;}).join('')}<th class="hDate" colspan="2">合计<br><small>整周</small></th></tr>`;
+  const head2=`<tr>${dates.map(()=>'<th class="hSub">数量</th><th class="hSub">金额</th>').join('')}<th class="hSub">数量</th><th class="hSub">金额</th></tr>`;
+  const body=rows.map(({sec,r,first,span})=>`<tr>${first?`<td class="cat" rowspan="${span}">${escPrintHtml(sec.category)}</td>`:''}<td class="name">${escPrintHtml(r.name)}</td><td class="price">${fmtAmtSheet(r.price)}</td>${dates.map((d,i)=>`<td class="qty">${fmtQtyPdf(r.qty[i])}</td><td class="amt">${fmtAmtSheet(r.amt[i])}</td>`).join('')}<td class="qty grand">${fmtQtyPdf(r.total)}</td><td class="amt grand">${fmtAmtSheet(r.amount)}</td></tr>`).join('');
+  const foot=summary.map(sr=>`<tr class="${sr.cls}"><td class="sumLabel" colspan="2">${sr.label}</td><td>${sr.label==='总计'?'总计':''}</td>${sr.cells.map((c,i)=>`<td class="${i%2?'amt':'qty'}">${escPrintHtml(c)}</td>`).join('')}<td class="qty">${escPrintHtml(sr.grand[0])}</td><td class="amt">${escPrintHtml(sr.grand[1])}</td></tr>`).join('');
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=1123"><title>${escPrintHtml(title)}</title><style>
+@page{size:A4 landscape;margin:5mm}*{box-sizing:border-box}body{font-family:Arial,'Microsoft YaHei',sans-serif;margin:0;color:#17191d;background:#eceaf2}
+.print-sheet{width:1123px;height:794px;margin:0 auto;padding:14px 18px;background:#fff;display:flex;flex-direction:column}
+header{border-bottom:2px solid #548235;padding-bottom:5px}h1{font-size:19px;margin:0}header p{margin:2px 0 0;color:#555;font-size:9px}
+table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:6px}
+th,td{border:1px solid #8a8a8a;padding:0 3px;text-align:center;height:${rowH}px;font-size:${font}px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hCat{width:5%;background:#fbe5d6}.hName{width:15%;background:#fbe5d6}.hPrice{width:6%;background:#fbe5d6}
+.hDate{background:#a9d18e;font-size:${font+1}px}.hDate small{font-size:${font-1}px}.hSub{background:#e2efda}
+td.cat{background:#f4b183;font-weight:700;writing-mode:vertical-rl;letter-spacing:2px}
+td.name{background:#9dc3e6;font-weight:600}td.price{background:#8ea9db}
+td.qty{font-weight:800}td.grand{background:#fff2cc}
+tr.sumTotal td{background:#d9d9d9;font-weight:800}tr.sumEst td{background:#ffff00}tr.sumPastry td{background:#c6e0b4}tr.sumShare td{background:#ffff00}
+td.sumLabel{text-align:right;font-weight:700}
+.toolbar{display:flex;gap:8px;margin:10px auto;width:1123px;max-width:100%}
+.btnSpin{display:inline-block;width:13px;height:13px;margin-right:6px;vertical-align:-2px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:btnSpin .7s linear infinite}@keyframes btnSpin{to{transform:rotate(360deg)}}
+.toolbar button{border:1px solid #548235;background:#548235;color:#fff;border-radius:6px;padding:8px 14px;cursor:pointer;font-size:13px}
+.toolbar button:first-child{background:#fff;color:#333;border-color:#999}button:disabled{cursor:wait;opacity:.75}
+@media print{body{background:#fff}.toolbar{display:none!important}.print-sheet{width:100%;height:188mm;margin:0;padding:0}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style><script src="/vendor/html2canvas.min.js"></script>
+<div class="print-sheet"><header><h1>${escPrintHtml(title)}</h1><p>${escPrintHtml(subtitle||'')}</p></header>
+<table><thead>${head1}${head2}</thead><tbody>${body||'<tr><td colspan="99">所选日期没有报货明细</td></tr>'}${foot}</tbody></table></div>
+<div class="toolbar">${toolbarHtml}</div>
+<script>
+function busyBtn(b,label){if(!b||b.disabled)return null;const old=b.innerHTML;b.disabled=true;b.innerHTML='<span class="btnSpin"></span>'+label;return()=>{b.disabled=false;b.innerHTML=old}}
+function doPrint(b){const r=busyBtn(b,"正在打开打印…");if(!r)return;setTimeout(()=>{try{window.print()}catch(e){alert("打印打开失败，请重试")}finally{r()}},60)}
+async function saveAsImage(button){if(!window.html2canvas)return alert("图片导出组件正在加载，请稍后再试");button.disabled=true;button.innerHTML='<span class="btnSpin"></span>正在生成图片…';try{const sheet=document.querySelector(".print-sheet");const w=sheet.offsetWidth||1123,h=sheet.offsetHeight||794;const scale=Math.min(2,Math.sqrt(4000000/(w*h)));const canvas=await html2canvas(sheet,{scale:scale,backgroundColor:"#fff",useCORS:true,logging:false,windowWidth:1123});const blob=await new Promise((resolve,reject)=>canvas.toBlob(x=>x?resolve(x):reject(new Error("image")),"image/jpeg",0.92));const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=window.__imgName||"oneira-order.jpg";document.body.appendChild(a);a.click();a.remove();let link=document.getElementById("openImageLink");if(!link){link=document.createElement("a");link.id="openImageLink";link.target="_blank";link.rel="noopener";link.textContent="在新窗口打开图片（可长按保存）";link.style.cssText="color:#548235;font-size:12px;line-height:32px;margin-left:4px";button.parentNode.appendChild(link)}link.href=url;setTimeout(()=>URL.revokeObjectURL(url),300000)}catch(e){alert("图片生成失败，请重试")}finally{button.disabled=false;button.textContent="保存为 A4 图片"}}
+function goExport(b,url,label){const r=busyBtn(b,label);if(b&&!r)return;setTimeout(()=>r&&r(),4000);window.location.href=url}
+</script>`;
+}
+
 app.get('/api/ordering/print', authQuery(['store','ops','admin']), async (req, res) => {
   const store = await requireOrderStore(req, res, req.query.storeId); if (!store) return;
   const dates = String(req.query.dates || '').split(',').map(x => x.trim()).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x));
   if (!dates.length) return res.status(400).send('请选择打印日期');
   const data = await fetchMultiDateOrderData(store, dates);
-  const headHtml = `<tr><th style="width:34%;text-align:left">产品 / SKU</th><th style="width:7%">单位</th>${dates.map(d => { const o = data.orderByDate.get(d); return `<th>${escPrintHtml(dateLabelPdf(d))}<small>${o ? (o.status === 'submitted' ? '已提交' : '草稿') : '无报货'}</small></th>`; }).join('')}<th style="width:9%">合计</th></tr>`;
-  const entries = [];
-  for (const sec of data.sections) {
-    entries.push(`<tr class="cat"><td colspan="${dates.length + 3}">${escPrintHtml(sec.heading)}</td></tr>`);
-    for (const r of sec.rows) entries.push(`<tr><td class="product">${escPrintHtml(r.name)}<small>${escPrintHtml(r.sku)} · ¥${Number(r.price || 0).toFixed(2)}</small></td><td>${escPrintHtml(r.unit)}</td>${r.qty.map(v => `<td class="qty">${v ? fmtQtyPdf(v) : ''}</td>`).join('')}<td class="qty total">${fmtQtyPdf(r.total)}</td></tr>`);
-  }
-  const summary = dates.map((d, i) => `<span><b>${escPrintHtml(dateLabelPdf(d))}</b> ${fmtQtyPdf(data.dateQty[i])}件 · ¥${Number(data.dateAmt[i] || 0).toFixed(0)}</span>`).join('');
   const qs = `storeId=${store.id}&dates=${encodeURIComponent(dates.join(','))}`;
-  res.type('html').send(printSheetHtml({
+  res.type('html').send(printOrderSheetHtml({
     title: store.name + ' · 多日期后厨出货表',
-    subtitle: '打印日期：' + dates.join('、') + '　产品按分类汇总，一页排下',
-    summary, headHtml, entries,
-    footer: '总计：数量 ' + fmtQtyPdf(data.grandQty) + ' 件 · 金额 ¥' + Number(data.grandAmt || 0).toFixed(2),
+    subtitle: '打印日期：' + dates.join('、') + '　大类/品名/单价 + 每日数量金额，一页排下',
+    dates, data,
     toolbarHtml: `<button onclick="doPrint(this)">打印</button><button onclick="window.__imgName='oneira-orders-${dates[0]}-${dates[dates.length - 1]}.jpg';saveAsImage(this)">保存为 A4 图片</button><button onclick="goExport(this,'/api/ordering/print.pdf?${qs}&token='+encodeURIComponent(localStorage.token||''),'正在导出 PDF…')">导出 PDF</button><button onclick="goExport(this,'/api/ordering/print.xlsx?${qs}&token='+encodeURIComponent(localStorage.token||''),'正在导出 Excel…')">导出 Excel 表格</button>`
   }));
 });
@@ -2943,24 +3067,54 @@ app.get('/api/ordering/print.pdf', authQuery(['store','ops','admin']), async (re
     res.send(buf);
   }catch(e){ console.error('print.pdf failed', e); res.status(500).send('PDF 生成失败：'+(e && e.message ? e.message : '未知错误')); }
 });
-app.get('/api/ordering/print.xlsx', authQuery(['store','ops','admin']), async (req,res)=>{const store=await requireOrderStore(req,res,req.query.storeId);if(!store)return;const dates=String(req.query.dates||'').split(',').map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));if(!dates.length)return res.status(400).send('请选择导出日期');const categoryRows=await q('SELECT name,sort_order FROM ordering_categories WHERE store_id=? AND enabled=1 ORDER BY sort_order,id',[store.id]);const categoryOrder=new Map(categoryRows.map((x,i)=>[String(x.name),Number(x.sort_order??i)]));const orders=await q('SELECT * FROM daily_orders WHERE store_id=? AND order_date IN ('+dates.map(()=>'?').join(',')+') ORDER BY order_date',[store.id,...dates]);const orderByDate=new Map(orders.map(x=>[String(x.order_date).slice(0,10),x]));const ids=orders.map(x=>x.id);const items=ids.length?await q('SELECT * FROM daily_order_items WHERE order_id IN ('+ids.map(()=>'?').join(',')+') ORDER BY category_name,sort_order,id',ids):[];const rowsByKey=new Map();for(const item of items){const date=String(orders.find(o=>Number(o.id)===Number(item.order_id))?.order_date||'').slice(0,10);const key=String(item.category_name||'其他')+'\u0000'+String(item.sku||item.product_name);if(!rowsByKey.has(key))rowsByKey.set(key,{category:item.category_name||'其他',name:item.product_name||'',sku:item.sku||'',unit:item.unit||'',price:Number(item.unit_price||0),qty:{},amt:{},sortOrder:Number(item.sort_order??9999)});const row=rowsByKey.get(key);row.qty[date]=(row.qty[date]||0)+Number(item.quantity||0);row.amt[date]=(row.amt[date]||0)+Number(item.amount||0)}const weekNames=['日','一','二','三','四','五','六'];const labels=dates.map(d=>`${d} 周${weekNames[new Date(d+'T00:00:00').getDay()]}`);const output=[['ONEIRA 梦面包 · '+store.name+' · 多日期报货表'],['导出日期',...labels],[],['分类','产品','SKU','单位','单价',...labels,'合计数量','合计金额']];const grouped={};for(const row of rowsByKey.values())(grouped[row.category]??=[]).push(row);for(const [category,list] of Object.entries(grouped).sort(([a],[b])=>(categoryOrder.get(a)??9999)-(categoryOrder.get(b)??9999)||a.localeCompare(b,'zh-CN'))){for(const row of list.sort((a,b)=>(a.sortOrder??9999)-(b.sortOrder??9999)||a.name.localeCompare(b.name,'zh-CN'))){const total=dates.reduce((n,d)=>n+Number(row.qty[d]||0),0);const amount=dates.reduce((n,d)=>n+Number(row.amt[d]||0),0);output.push([category,row.name,row.sku,row.unit,row.price,...dates.map(d=>row.qty[d]||0),total,Math.round(amount*100)/100])}}const allRows=[...rowsByKey.values()];const dateQty=dates.map(d=>allRows.reduce((n,r)=>n+Number(r.qty[d]||0),0));const grandQty=dateQty.reduce((a,b)=>a+b,0);const grandAmt=allRows.reduce((n,r)=>n+dates.reduce((m,d)=>m+Number(r.amt[d]||0),0),0);output.push(['总计','','','','',...dateQty,grandQty,Math.round(grandAmt*100)/100]);const ws=XLSX.utils.aoa_to_sheet(output);ws['!pageSetup']={orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:1};ws['!printOptions']={horizontalCentered:true};ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:Math.max(5,output[3].length-1)}}];ws['!cols']=[{wch:14},{wch:24},{wch:16},{wch:8},{wch:10},...dates.map(()=>({wch:13})),{wch:12},{wch:12}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'多日期报货');const buffer=XLSX.write(wb,{type:'buffer',bookType:'xlsx'});res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.setHeader('Content-Disposition',`attachment; filename="oneira-orders-${dates[0]}-${dates[dates.length-1]}.xlsx"`);res.send(buffer)});
+app.get('/api/ordering/print.xlsx', authQuery(['store','ops','admin']), async (req,res)=>{
+  const store=await requireOrderStore(req,res,req.query.storeId); if(!store)return;
+  const dates=String(req.query.dates||'').split(',').map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));
+  if(!dates.length)return res.status(400).send('请选择导出日期');
+  const data=await fetchMultiDateOrderData(store,dates);
+  const output=[['ONEIRA 梦面包 · '+store.name+' · 多日期报货表']];
+  output.push(['大类','系统品项名称','销售单价',...dates.flatMap(d=>{const dt=new Date(d+'T00:00:00');return [(dt.getMonth()+1)+'月'+dt.getDate()+'日 星期'+weekNamesPdf[dt.getDay()],''];}),'合计','']);
+  output.push(['','','',...dates.flatMap(()=>['数量','金额']),'数量','金额']);
+  const merges=[{s:{r:0,c:0},e:{r:0,c:2+dates.length*2+1}}];
+  dates.forEach((d,i)=>merges.push({s:{r:1,c:3+i*2},e:{r:1,c:4+i*2}}));
+  merges.push({s:{r:1,c:3+dates.length*2},e:{r:1,c:4+dates.length*2}});
+  let r=3;
+  for(const sec of data.sections){
+    if(sec.rows.length>1) merges.push({s:{r,c:0},e:{r:r+sec.rows.length-1,c:0}});
+    sec.rows.forEach((row,i)=>{
+      output.push([i===0?sec.category:'',row.name,Number(row.price||0),...dates.flatMap((d,di)=>[Number(row.qty[di]||0),Math.round(Number(row.amt[di]||0)*100)/100]),Number(row.total||0),Math.round(Number(row.amount||0)*100)/100]);
+      r++;
+    });
+  }
+  const st=orderSheetStats(dates,data);
+  const num=v=>Math.round(Number(v||0)*100)/100;
+  output.push(['','总计','总计',...dates.flatMap((d,i)=>[data.dateQty[i],num(data.dateAmt[i])]),data.grandQty,num(data.grandAmt)]);
+  output.push(['','差异','',...dates.flatMap((d,i)=>['',fmtPctSheet(st.diff[i])]),'',fmtPctSheet(st.grandDiff)]);
+  output.push(['','预估','',...dates.flatMap((d,i)=>['',st.target[i]===null?'—':num(st.target[i])]),'',st.grandTarget===null?'—':num(st.grandTarget)]);
+  output.push(['','西点金额','',...dates.flatMap((d,i)=>['',num(st.pastryAmt[i])]),'',num(st.grandPastry)]);
+  output.push(['','西点占比','',...dates.flatMap((d,i)=>['',st.share[i]===null?'—':Math.round(st.share[i]*100)+'%']),'',st.grandShare===null?'—':Math.round(st.grandShare*100)+'%']);
+  const ws=XLSX.utils.aoa_to_sheet(output);
+  ws['!pageSetup']={orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:1};
+  ws['!printOptions']={horizontalCentered:true};
+  ws['!merges']=merges;
+  ws['!cols']=[{wch:10},{wch:22},{wch:10},...dates.flatMap(()=>[{wch:8},{wch:10}]),{wch:9},{wch:11}];
+  ws['!rows']=output.map((_,i)=>({hpt:i<3?16:13}));
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'多日期报货');
+  const buffer=XLSX.write(wb,{type:'buffer',bookType:'xlsx'});
+  res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition',`attachment; filename="oneira-orders-${dates[0]}-${dates[dates.length-1]}.xlsx"`);
+  res.send(buffer);
+});
 app.get('/api/ordering/orders/:date/print', authQuery(['store','ops','admin']), async (req, res) => {
   const store = await requireOrderStore(req, res, req.query.storeId); if (!store) return;
   const data = await fetchSingleDateOrderData(store, req.params.date);
   if (!data) return res.status(404).send('报货单不存在');
   const o = data.order;
   const dateWithWeek = req.params.date + ' 周' + weekNamesPdf[new Date(req.params.date + 'T00:00:00').getDay()];
-  const headHtml = `<tr><th style="width:16%;text-align:left">SKU</th><th style="text-align:left">产品</th><th style="width:10%">单位</th><th style="width:14%">数量</th><th style="width:18%">金额</th></tr>`;
-  const entries = [];
-  for (const sec of data.sections) {
-    entries.push(`<tr class="cat"><td colspan="5">${escPrintHtml(sec.heading)}</td></tr>`);
-    for (const x of sec.rows) entries.push(`<tr><td style="text-align:left">${escPrintHtml(x.sku)}</td><td class="product">${escPrintHtml(x.product_name)}</td><td>${escPrintHtml(x.unit)}</td><td class="qty">${fmtQtyPdf(x.quantity)}</td><td style="text-align:right">¥${Number(x.amount || 0).toFixed(2)}</td></tr>`);
-  }
-  res.type('html').send(printSheetHtml({
+  res.type('html').send(printOrderSheetHtml({
     title: store.name + ' · ' + dateWithWeek + ' 报货单',
-    subtitle: '状态：' + (o.status === 'submitted' ? '已提交' : '草稿') + '　一页排下',
-    summary: '', headHtml, entries,
-    footer: '总计：数量 ' + fmtQtyPdf(o.total_quantity) + ' 件 · 金额 ¥' + Number(o.total_amount || 0).toFixed(2),
+    subtitle: '状态：' + (o.status === 'submitted' ? '已提交' : '草稿') + '　大类/品名/单价 + 数量金额，一页排下',
+    dates: [req.params.date], data: singleDateSheetData(req.params.date, data),
     toolbarHtml: `<button onclick="doPrint(this)">打印</button><button onclick="window.__imgName='oneira-order-${req.params.date}.jpg';saveAsImage(this)">保存为 A4 图片</button><button onclick="goExport(this,'/api/ordering/orders/${req.params.date}/print.pdf?storeId=${store.id}&token='+encodeURIComponent(localStorage.token||''),'正在导出 PDF…')">导出 PDF</button><button onclick="goExport(this,'/api/ordering/print.xlsx?storeId=${store.id}&dates=${req.params.date}&token='+encodeURIComponent(localStorage.token||''),'正在导出 Excel…')">导出 Excel 表格</button>`
   }));
 });
@@ -3020,7 +3174,32 @@ app.delete('/api/audit', auth(['admin']), verifyActionPassword, removeAuditLogs)
 // POST aliases are intentional: some embedded mobile webviews/proxies strip DELETE request bodies.
 app.post('/api/audit/bulk-delete', auth(['admin']), verifyActionPassword, removeAuditLogs);
 app.post('/api/audit/cleanup', auth(['admin']), verifyActionPassword, removeAuditLogs);
-app.get('/api/export/ordering.csv', async (req,res)=>{let identity;try{identity=jwt.verify(req.query.token||'',secret());if(!['store','ops','admin'].includes(identity.role))throw new Error('forbidden')}catch{return res.status(401).json({error:'登录已失效'})}const month=String(req.query.month||currentMonth());const sid=identity.role==='store'?Number(identity.storeId):Number(req.query.storeId||0);if(!sid)return res.status(400).json({error:'缺少门店'});const rows=await q('SELECT o.order_date,s.name AS store_name,o.status,i.sku,i.product_name,i.category_name,i.unit,i.quantity,i.unit_price,i.amount FROM daily_orders o JOIN stores s ON s.id=o.store_id JOIN daily_order_items i ON i.order_id=o.id LEFT JOIN ordering_categories c ON c.store_id=o.store_id AND c.name=i.category_name WHERE o.store_id=? AND DATE_FORMAT(o.order_date,\'%Y-%m\')=? ORDER BY o.order_date,COALESCE(c.sort_order,9999),i.sort_order,i.id',[sid,month]);const lines=['日期,门店,状态,分类,SKU,产品,单位,数量,单价,金额'];for(const r of rows)lines.push([r.order_date,r.store_name,r.status==='submitted'?'已提交':'草稿',r.category_name,r.sku,r.product_name,r.unit,r.quantity,r.unit_price,r.amount].map(x=>'\"'+String(x??'').replaceAll('\"','\"\"')+'\"').join(','));res.setHeader('Content-Type','text/csv; charset=utf-8');res.setHeader('Content-Disposition',`attachment; filename=\"oneira-ordering-${month}.csv\"`);res.send('\ufeff'+lines.join('\n'));});
+app.get('/api/export/ordering.csv', async (req,res)=>{
+  let identity; try{identity=jwt.verify(req.query.token||'',secret());if(!['store','ops','admin'].includes(identity.role))throw new Error('forbidden')}catch{return res.status(401).json({error:'登录已失效'})}
+  const month=String(req.query.month||currentMonth());
+  const sid=identity.role==='store'?Number(identity.storeId):Number(req.query.storeId||0);
+  if(!sid)return res.status(400).json({error:'缺少门店'});
+  const store=(await q('SELECT id,name FROM stores WHERE id=?',[sid]))[0];
+  const rows=await q('SELECT o.order_date,o.target_value,i.sku,i.product_name,i.category_name,i.unit,i.quantity,i.unit_price,i.amount,i.sort_order FROM daily_orders o JOIN daily_order_items i ON i.order_id=o.id LEFT JOIN ordering_categories c ON c.store_id=o.store_id AND c.name=i.category_name WHERE o.store_id=? AND DATE_FORMAT(o.order_date,\'%Y-%m\')=? ORDER BY COALESCE(c.sort_order,9999),i.sort_order,i.id',[sid,month]);
+  const dates=[...new Set(rows.map(r=>String(r.order_date).slice(0,10)))].sort();
+  const orderByDate=new Map(); for(const r of rows) if(!orderByDate.has(String(r.order_date).slice(0,10))) orderByDate.set(String(r.order_date).slice(0,10),{target_value:r.target_value});
+  const groups=new Map();
+  for(const r of rows){const d=String(r.order_date).slice(0,10);const key=String(r.category_name||'其他')+'\u0000'+String(r.sku||r.product_name);if(!groups.has(key))groups.set(key,{category:r.category_name||'其他',name:r.product_name||'',price:Number(r.unit_price||0),qty:{},amt:{}});const g=groups.get(key);g.qty[d]=(g.qty[d]||0)+Number(r.quantity||0);g.amt[d]=(g.amt[d]||0)+Number(r.amount||0);}
+  const cats={}; for(const g of groups.values())(cats[g.category]??=[]).push(g);
+  const sections=Object.entries(cats).map(([category,list])=>({category,heading:category,rows:list.map(g=>({name:g.name,price:g.price,qty:dates.map(d=>Number(g.qty[d]||0)),amt:dates.map(d=>Number(g.amt[d]||0)),total:dates.reduce((n,d)=>n+Number(g.qty[d]||0),0),amount:dates.reduce((n,d)=>n+Number(g.amt[d]||0),0)}))}));
+  const dateQty=dates.map((d,i)=>sections.reduce((n,sec)=>n+sec.rows.reduce((m,r)=>m+r.qty[i],0),0));
+  const dateAmt=dates.map((d,i)=>sections.reduce((n,sec)=>n+sec.rows.reduce((m,r)=>m+r.amt[i],0),0));
+  const data={sections,orderByDate,dateQty,dateAmt,grandQty:dateQty.reduce((a,b)=>a+b,0),grandAmt:dateAmt.reduce((a,b)=>a+b,0)};
+  const cell=v=>'"'+String(v??'').replaceAll('"','""')+'"';
+  const lines=[['ONEIRA 梦面包 · '+(store?.name||'')+' · '+month+' 报货表'].map(cell).join(',')];
+  lines.push(['大类','系统品项名称','销售单价',...dates.flatMap(d=>{const dt=new Date(d+'T00:00:00');return [(dt.getMonth()+1)+'月'+dt.getDate()+'日 星期'+weekNamesPdf[dt.getDay()],''];}),'合计',''].map(cell).join(','));
+  lines.push(['','','',...dates.flatMap(()=>['数量','金额']),'数量','金额'].map(cell).join(','));
+  for(const sec of sections) sec.rows.forEach((r,i)=>lines.push([i===0?sec.category:'',r.name,fmtAmtSheet(r.price),...dates.flatMap((d,di)=>[fmtQtyPdf(r.qty[di]),fmtAmtSheet(r.amt[di])]),fmtQtyPdf(r.total),fmtAmtSheet(r.amount)].map(cell).join(',')));
+  for(const sr of orderSheetSummaryRows(dates,data)) lines.push(['',sr.label,sr.label==='总计'?'总计':'',...sr.cells,...sr.grand].map(cell).join(','));
+  res.setHeader('Content-Type','text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition',`attachment; filename="oneira-ordering-${month}.csv"`);
+  res.send('\ufeff'+lines.join('\n'));
+});
 app.get('/api/export/ops-pack.csv', async (req,res) => { let identity; try { identity=jwt.verify(req.query.token||'',secret()); if(!['store','ops','admin'].includes(identity.role)) throw new Error('forbidden'); } catch { return res.status(401).json({error:'登录已失效'}); } const month=String(req.query.month||currentMonth()); const from=String(req.query.from||`${month}-01`),to=String(req.query.to||`${month}-${new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate()}`); const storeClause=identity.role==='store'?' AND r.store_id=?':''; const reportParams=identity.role==='store'?[from,to,identity.storeId]:[from,to]; const issueParams=identity.role==='store'?[from+' 00:00:00',to+' 23:59:59',identity.storeId]:[from+' 00:00:00',to+' 23:59:59']; const reports=await q("SELECT r.report_date,s.name AS store_name,r.payload,COALESCE(r.submitted_by_name,u.name) AS submitter_name FROM daily_reports r JOIN stores s ON s.id=r.store_id LEFT JOIN users u ON u.id=r.submitted_by WHERE r.report_date BETWEEN ? AND ?"+storeClause+" ORDER BY r.report_date,s.id",reportParams); const issues=await q("SELECT i.created_at,s.name AS store_name,i.type,i.status,i.content FROM issues i JOIN stores s ON s.id=i.store_id WHERE i.created_at BETWEEN ? AND ?"+(identity.role==='store'?' AND i.store_id=?':''),issueParams); const lines=['ONEIRA 运营报表包,'+from+' 至 '+to,'','日报汇总','日期,门店,实收金额,试吃率,报损率,提交人']; for(const r of reports){const p=json(r.payload);lines.push([r.report_date,r.store_name,p.received??'',p.trialRatio??'',p.wasteRatio??'',r.submitter_name||''].map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(','))} lines.push('','反馈闭环','创建时间,门店,类型,状态,内容'); for(const i of issues)lines.push([i.created_at,i.store_name,i.type,i.status,i.content].map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(','));res.setHeader('Content-Type','text/csv; charset=utf-8');res.setHeader('Content-Disposition',`attachment; filename="oneira-ops-pack-${from}-${to}.csv"`);res.send('﻿'+lines.join('\n')); });
 app.get('/api/export/reports.csv', async (req, res) => { let identity; try { identity = jwt.verify(req.query.token || '', secret()); if (!['store','ops', 'admin'].includes(identity.role)) throw new Error('forbidden'); } catch { return res.status(401).json({ error: '登录已失效' }); } const month = req.query.month || currentMonth(); const storeClause=identity.role==='store'?' AND r.store_id=?':''; const rows = await q("SELECT r.report_date,s.name AS store_name,r.payload,COALESCE(r.submitted_by_name,u.name) AS submitter_name FROM daily_reports r JOIN stores s ON s.id=r.store_id LEFT JOIN users u ON u.id=r.submitted_by WHERE DATE_FORMAT(r.report_date,'%Y-%m')=?"+storeClause+" ORDER BY r.report_date,s.id", identity.role==='store'?[month,identity.storeId]:[month]); const lines = ['日期,门店,总营业额,优惠折扣,实收金额,平台收入,会员卡消费,会员卡充值,现金,到店微信支付宝云闪付,试吃数量,报损数量,试吃金额,试吃占比,报损金额,报损占比,会员实体卡余量,提交人']; for (const r of rows) { const p = json(r.payload); lines.push([r.report_date, r.store_name, p.totalRevenue ?? p.revenue ?? '', p.discounts ?? '', p.received ?? '', p.platformTotal ?? '', p.memberCardConsumption ?? '', p.memberCardRecharge ?? '', p.cash ?? '', p.onsiteDigital ?? '', p.trialCount ?? '', p.wasteCount ?? '', p.trialAmount ?? '', p.trialRatio ?? '', p.wasteAmount ?? '', p.wasteRatio ?? '', p.physicalCardBalance ?? '', r.submitter_name || ''].map(x => '"' + String(x).replaceAll('"', '""') + '"').join(',')); } res.setHeader('Content-Type', 'text/csv; charset=utf-8'); res.setHeader('Content-Disposition', `attachment; filename="oneira-reports-${month}.csv"`); res.send('\ufeff' + lines.join('\n')); });
 /* V5.3.13 · 导出损益表 CSV：复用 getPLData（与 /api/pl 同一取数逻辑）；店长只能导自己门店 */
