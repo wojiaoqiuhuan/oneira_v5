@@ -1944,6 +1944,35 @@ html,body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
   .analyticsStats{gap:9px}
 }
 </style>
+<style id="oneira-v53102">
+/* V5.3.102 · 退出全屏按钮遮挡修复（用户 2026-12-22 手机全屏截图：「右上角全屏那个按钮挡了看到没」）：
+   此前退出全屏是右上角 absolute/fixed 悬浮，盖住工具栏右侧按钮（历史/说明等）。
+   改为移入报货工具栏内固定占位：工具栏 = 横滑按钮区(flex:1,min-width:0) + 退出全屏(flex:none)，
+   两者不重叠，手机平板都不遮挡；非全屏时按钮隐藏、工具栏照常横滑。 */
+.refToolbarWrap{display:flex;align-items:center;gap:6px}
+.refToolbarWrap>.refToolbarRow{flex:1 1 auto;min-width:0}
+.refToolbarWrap>.refExitWideBtn,.refToolbarWrap>.refExitLandscapeBtn{flex:none;white-space:nowrap}
+.refPage.refWidePage .refToolbar{padding:4px 6px}
+.refPage.refWidePage .refToolbarWrap>.refExitWideBtn{display:inline-flex;align-items:center;position:static;border:0;background:#68278a;color:#fff;font-size:13px;font-weight:800;padding:0 14px;min-height:36px;height:36px;border-radius:999px;cursor:pointer;box-shadow:0 4px 14px rgba(60,30,110,.28)}
+body.refLandscape .refToolbarWrap>.refExitLandscapeBtn{display:inline-flex;align-items:center;position:static;border:0;background:#68278a;color:#fff;font-size:13px;font-weight:800;padding:0 14px;min-height:36px;height:36px;border-radius:999px;cursor:pointer;box-shadow:0 4px 14px rgba(60,30,110,.28)}
+@media print{.refExitWideBtn,.refExitLandscapeBtn{display:none!important}}
+</style>
+<style id="oneira-v53103">
+/* V5.3.103 · 报货表列宽收窄（用户 2026-12-22：「列宽能显示数字和字就行，不用那么宽」）：
+   此前无 colgroup、表头日期 colspan 把额外宽度摊到每列，数字列被撑宽。
+   改 colgroup+table-layout:fixed 定死每列刚好够显示：数字26/小计30/最晚34/最高最低建议28/
+   损耗%38/报货44/差异34/金额46，品名68、单价28（平板品名84、单价32）。 */
+.refTable{table-layout:fixed;width:auto}
+.refTable col.refColName{width:68px}.refTable col.refColPrice{width:28px}
+.refTable col.refColNum{width:26px}.refTable col.refColSub{width:30px}.refTable col.refColTime{width:34px}
+.refTable col.refColSmC{width:28px}.refTable col.refColPctC{width:38px}.refTable col.refColOrderC{width:44px}
+.refTable col.refColDiffC{width:34px}.refTable col.refColAmtC{width:46px}
+.refPage .refTable th,.refPage .refTable td{padding:2.5px 1px}
+.refPage .refOrderCell{width:44px;min-width:44px;max-width:44px}
+.refPage .refOrderInput{width:38px;padding:4px 1px}
+@media(min-width:700px){.refTable col.refColName{width:84px}.refTable col.refColPrice{width:32px}}
+@media print{.refTable{width:100%}}
+</style>
 </head>
 <body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord">ONEIRA<small>梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
 
@@ -2536,15 +2565,16 @@ function ordering(c){
       }).join('');
       rows.push(`<tr data-ref-row="${esc(p.name)}"><td class="refStickyName" title="${esc(p.name)}">${esc(p.name)}</td><td class="refStickyPrice">${Number(p.price).toFixed(1).replace(/\.0$/,'')}</td>${cells}</tr>`);
     }
+    const colGroup=`<colgroup><col class="refColName"><col class="refColPrice">${visibleDays.map(()=>'<col class="refColNum"><col class="refColNum"><col class="refColNum"><col class="refColSub"><col class="refColTime"><col class="refColNum"><col class="refColNum"><col class="refColNum"><col class="refColSub"><col class="refColTime"><col class="refColNum"><col class="refColNum"><col class="refColNum"><col class="refColSub"><col class="refColTime"><col class="refColSmC"><col class="refColSmC"><col class="refColPctC"><col class="refColSmC"><col class="refColOrderC"><col class="refColDiffC"><col class="refColDiffC"><col class="refColDiffC"><col class="refColAmtC"><col class="refColAmtC">').join('')}</colgroup>`;
     const footCells=visibleDays.map(i=>`<td colspan="19" class="refFootLabel">报货合计</td><td class="refNum refFootQty" data-ref-foot="qty|${i}">0件</td><td colspan="3"></td><td class="refNum refColAmt refFootAmt" data-ref-foot="amount|${i}">¥0</td><td class="refNum refColAmt" data-ref-foot="diffAmount|${i}">—</td>`).join('');
-    tableHtml=`<div class="refTableWrap"><table class="refTable"><thead><tr><th class="refStickyName refHeadName" rowspan="2">品名 / 分类顺序</th><th class="refStickyPrice refHeadPrice" rowspan="2">单价</th>${dayHead}</tr><tr>${subHead}</tr></thead><tbody>${rows.join('')}</tbody><tfoot><tr><td class="refStickyName" colspan="2">全店合计（每天）</td>${footCells}</tr></tfoot></table></div>
+    tableHtml=`<div class="refTableWrap"><table class="refTable">${colGroup}<thead><tr><th class="refStickyName refHeadName" rowspan="2">品名 / 分类顺序</th><th class="refStickyPrice refHeadPrice" rowspan="2">单价</th>${dayHead}</tr><tr>${subHead}</tr></thead><tbody>${rows.join('')}</tbody><tfoot><tr><td class="refStickyName" colspan="2">全店合计（每天）</td>${footCells}</tr></tfoot></table></div>
     <details class="refNoteBox"><summary><span>口径说明</span><span class="refNoteToggle"></span><span class="refWeekTotal">整周合计：<b id="refWeekQty">0</b> 件 · <b id="refWeekAmount">¥0</b></span></summary><p class="refNote">小计 = 销售 + 试吃 + 报损（试吃 / 报损来自客如云退菜表桌台「试吃 / 报损」），每段另显最晚销售时间；网络菜是外卖，已并入同名堂食产品一起算（去营销前缀/规格后缀后匹配），匹配不上的保留单独行并推断大类、导入时会列名单确认；表头两行冻结、品名 / 单价列冻结，下滑横滑都不丢。带 * 的小计是试吃报损还没导入、暂按销售算，试吃 / 报损显「—」不是 0，导入含试吃报损的新参考数据后自动变准。最高 / 最低取上上周与上周同星期小计的较大 / 较小值，上月同期只作参考不进最高最低；差异 vs 上月 / 最高 / 最低、顶部同期金额对比都对小计算（同期金额 = 小计 × 单价），差异 vs 最低为负表示报得比最少那次还少、可能断货。损耗% = 上周（试吃 + 报损）÷ 上周小计，超过 20% 标红，没数据显「—」。建议量 = 同星期最高小计与上周小计的平均向上取整（没上周就用最高），只是参考，店长可不采纳、按实际填。操作：黄色格填数，回车跳同一天下一个产品（上下方向键也能移动）；点星期自动对齐那天；滚轮下滑品相，Shift+滚轮或按住表格拖拽横滚。</p></details>`;
   }else{
     tableHtml='<section class="card empty">当前门店还没有产品，或参考数据还没导入。运营/管理员先导入参考数据，产品会按分类顺序自动建好。</section>';
   }
   const weekDates=board?.dates?.length===7?board.dates:orderWeekDates(state.orderDate);const weekRangeLabel=`${weekDates[0].slice(5)}~${weekDates[6].slice(5)} 周一至周日`;const batchInWeek=batch.dates.filter(d=>weekDates.includes(d));
   const dayChips=board?`<div class="refWeekBar" role="navigation" aria-label="星期">${board.dates.map((date,i)=>`<button class="refDayChip ${i===state.refDayIdx?'on':''}" data-day-chip="${i}" onclick="refSelectDay(${i})">${weekNames[i]}<small>${date.slice(5)}</small>${batch.dates.includes(date)?'<i class="refBatchTag">待报</i>':''}${board.orders[i].status==='submitted'?'<i class="refStatusTag refStatusDone">已提交</i>':board.orders[i].status==='draft'?'<i class="refStatusTag">草稿</i>':''}</button>`).join('')}</div>`:'';
-  c.innerHTML=`<div class="refPage ${state.refWide?'refWidePage':''}"><button class="refExitWideBtn" onclick="refExitWide()" aria-label="退出全屏">退出全屏</button><button class="refExitLandscapeBtn" onclick="refExitLandscape()" aria-label="退出全屏">退出全屏</button>  ${missingOrderBanner(state.user.role==='store'?state.user.storeId:state.orderStoreId,true)}<section class="card refToolbar"><div class="refToolbarRow">
+  c.innerHTML=`<div class="refPage ${state.refWide?'refWidePage':''}">${missingOrderBanner(state.user.role==='store'?state.user.storeId:state.orderStoreId,true)}<section class="card refToolbar"><div class="refToolbarWrap"><div class="refToolbarRow">
     <button class="btn light small" onclick="changeOrderWeek(-1)">‹ 上一周</button>
     <span class="orderDate">目标周 <button type="button" class="refWeekBtn" onclick="openWeekPicker()" title="按周选择"><span class="refWeekRange">${weekRangeLabel}</span><span class="refWeekCaret">▾</span></button></span>${batchInWeek.length?`<span class="refBatchTag">${esc(batch.label)}（${esc(batch.deadline)}）</span>`:''}
     <button class="btn light small" onclick="changeOrderWeek(1)">下一周 ›</button>
@@ -2558,7 +2588,7 @@ function ordering(c){
     <button class="btn light small" onclick="exportOrderCsv(this)">导出 CSV</button>
     <button class="btn light small" onclick="loadOrdering().then(render)">刷新</button>
     <button class="btn light small" onclick="refToggleExtra()">历史/说明</button>
-  </div><p class="refMeta">${metaText}</p></section>
+  </div><button class="refExitWideBtn" onclick="refExitWide()" aria-label="退出全屏">退出全屏</button><button class="refExitLandscapeBtn" onclick="refExitLandscape()" aria-label="退出全屏">退出全屏</button></div><p class="refMeta">${metaText}</p></section>
   <div class="refTopBar">${dayChips}<div class="refTopSummary"><div id="refSummary">${refSummaryHtml()}</div>
   <div class="orderActions"><button class="btn light small" onclick="saveRefBoard('draft',this)">保存草稿</button><button class="btn orange small" onclick="saveRefBoard('submitted',this)">提交报货</button><button class="btn blue small" onclick="printOrder()">打印</button></div></div></div>
   ${tableHtml}
@@ -2581,7 +2611,7 @@ function normalizeAnalytics(a){const d={totals:{revenue:0,received:0,discounts:0
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.101</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.103</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 /* V5.3.58 · 图标窄条名称提示改 fixed 独立元素：原 ::after 提示在侧栏层叠上下文内，被内容区卡片（动画 transform 建层）盖住，平板悬停看不到。
    现在提示元素挂在 body 上、position:fixed 按图标 getBoundingClientRect 定位、z-index 9999，不受父容器 overflow/层叠裁剪。
