@@ -1,3 +1,6 @@
+# V5.3.100 — 2026-12-22
+- 卡片文字截断修复+液态玻璃/液态金属玻璃质感升级（用户 2026-12-22 手机截图：「你看下这卡片还是有问题，字显示不全，看看其他卡片有没有类似情况，然后有没有那种高级感的液态玻璃卡片呢，感觉现在这是还是没质感，或者液态金属玻璃那种」+「你在github上直接找」）：根因是手机三列指标卡每卡约110px、图标横排占位后文字只剩约50px，标题 nowrap 省略截断（月实…/已完…/启用…）、说明逐字竖排。全站同类排查后统一修：指标卡（总览/日历/产品中心/经营分析共用 stat 组件）手机改图标上文字下、文字占满卡宽，标题取消截断允许换行、说明正常横排，分析指标手机两列，plMini/cmpSummary/orderImportSummary 小卡同口径。液态玻璃素材直接取 GitHub kubai087/glasswork（MIT 许可证，146星）浅色玻璃参数适配：blur 2px 清透、saturate 180%、brightness 1.06、双 rim light 与内侧厚度高光；卡片改半透明面+银紫玫红液态金属渐变边+镜面斜光，backdrop 只给 hero/指标卡小面积（大面积不挂折射防滚动卡，导航水滴折射不变），背景色场略加强透得出玻璃，打印与 reduced-transparency 实底。版本四处统一 5.3.100。
+
 # V5.3.99 — 2026-12-22
 - 引入 GitHub 高分开源素材优化界面（用户 2026-12-22：「你可以用好的素材直接用都行」「github上肯定有高分好看的素材」）：图标全套换 Lucide（github.com/lucide-icons/lucide，ISC 许可证，Copyright (c) 2026 Lucide Icons and Contributors；其中 calendar/chevron-right/clipboard/clock/download/log-out/search/shopping-bag/target/trash/x 等源自 Feather 项目，MIT 许可证，Copyright (c) 2013-present Cole Bemis），2026-12-22 取自官方仓库 icons/*.svg 只内联路径、未运行仓库脚本；官方 24 网格/2px 描边/圆头，导航、卡片、按钮图标统一规格，新增 croissant/cake-slice/wheat/sparkles 等烘焙语义图标备用。质感细节：body 背景加极淡 SVG feTurbulence 噪点纹理去塑料感（静态一层、滚动不重算）、字体栈 Inter 优先+tabular 数字（不外链字体文件）、statIcon 内侧高光柔影、hero 玫紫光晕渐变。单页结构不变，未引入框架，报货大表与打印版式不动。版本四处统一 5.3.99。
 
