@@ -1636,6 +1636,192 @@ html.lqg-scrolling.lqg-on .refPage .refToolbar,html.lqg-scrolling.lqg-on .refPag
 @media(prefers-reduced-motion:reduce){.missingOrderBanner .moList{animation:none}.missingOrderBanner .moDetails summary,.missingOrderBanner .moDetails summary::after{transition:none}}
 @media print{.missingOrderBanner{display:none!important}}
 </style>
+
+<style id="oneira-v5398">
+/* V5.3.98 · 全站界面质感统一（用户 2026-12-22 总览截图：「总览这里卡片都不一样，不统一，还没质感
+   我需要你把所有界面再优化的流畅有质感懂吗」+「看起来要舒服，不能有bug漏洞」）：
+   frontend-design：克制层级——一套令牌管全站，重点总览、其余页面同口径，说明文字降一档不占屏；
+   liquid-glass lite：静态紫玫微光背景 + 卡片半透明白面/内侧高光，折射与毛玻璃只留浮层（导航/顶栏胶囊/
+   弹窗/提示条），大面积卡片不挂 backdrop-filter，滚动不重算、不卡；
+   emil-design-eng + animation-performance：动效只 transform/opacity/background-color/box-shadow，
+   160–200ms 强 ease-out，按下即 scale 反馈，hover 只在真指针设备，焦点环可见，
+   reduced-motion 去位移、reduced-transparency 改实底。功能逻辑、报货大表、打印版式不动。 */
+:root{
+  --ink:#241d33;--muted:#716a82;--line:rgba(104,39,138,.10);
+  --orange:#68278a;--orange-soft:#f1eaf9;--blue:#68278a;--blue-soft:#f1eaf9;
+  --green:#147a5e;--green-soft:#e2f3ec;--red:#b83a52;--red-soft:#fbe9ee;
+  --radius:20px;
+  --ds-border:rgba(104,39,138,.10);--ds-border-strong:rgba(104,39,138,.18);
+  --ds-card:linear-gradient(180deg,rgba(255,255,255,.97),rgba(255,255,255,.90));
+  --ds-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 1px 2px rgba(46,32,74,.04),0 10px 28px -12px rgba(46,32,74,.14);
+  --ds-shadow-sm:inset 0 1px 0 rgba(255,255,255,.95),0 1px 2px rgba(46,32,74,.04),0 6px 18px -10px rgba(46,32,74,.12);
+  --ds-shadow-hover:inset 0 1px 0 rgba(255,255,255,.95),0 2px 4px rgba(46,32,74,.05),0 16px 36px -14px rgba(46,32,74,.20);
+  --ds-ease:cubic-bezier(.23,1,.32,1);
+  --shadow:var(--ds-shadow);--shadow-sm:var(--ds-shadow-sm);
+}
+html,body{background:radial-gradient(720px 420px at 12% -8%,rgba(168,85,247,.13),transparent 62%),radial-gradient(640px 400px at 96% -4%,rgba(217,70,135,.08),transparent 60%),linear-gradient(180deg,#f7f5fa,#efedf4);color:var(--ink);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:rgba(104,39,138,.18)}
+button:focus-visible,a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid rgba(104,39,138,.55);outline-offset:2px}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:rgba(104,39,138,.20);border:3px solid transparent;border-radius:999px;background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+
+/* —— 卡片：一套圆角/边框/阴影/内边距 —— */
+.card{border-radius:20px;padding:18px;background:var(--ds-card);border:1px solid var(--ds-border);box-shadow:var(--ds-shadow)}
+.modalbox .card{border-radius:16px;padding:14px;box-shadow:none}
+.filters{gap:10px;align-items:center;padding:14px 16px;border-radius:20px;background:var(--ds-card);border:1px solid var(--ds-border);box-shadow:var(--ds-shadow);margin-bottom:12px}
+.content>.grid,.content>.grid3{gap:12px;align-items:stretch}
+.split{gap:12px}
+.sectionTitle{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
+.card .sectionTitle h2,.sectionTitle h2{font-size:16px;font-weight:750;letter-spacing:-.02em;margin:0;display:flex;align-items:center;gap:7px}
+.sectionTitle h2 .icon{width:19px;height:19px;color:#68278a;flex:none}
+.sectionTitle .muted,.sectionTitle span.templateHint{font-size:11.5px;line-height:1.45;color:var(--muted)}
+.modalbox .sectionTitle h2{font-size:19px}
+.empty{padding:26px 18px;border:1px dashed var(--ds-border-strong);border-radius:16px;background:rgba(255,255,255,.55);color:var(--muted);font-size:13px;text-align:center}
+.pill{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:2px 9px;border-radius:999px;background:var(--green-soft);color:var(--green);font-size:11.5px;font-weight:650;line-height:1.3}
+.pill.red{background:var(--red-soft);color:var(--red)}
+.pill.orange{background:#fdeee6;color:#b4531f}
+
+/* —— 总览：hero / 周期 / 快捷 / 指标卡同节奏（12px） —— */
+.pageHead{padding:6px 2px 14px}
+.pageHead h1{font-size:26px;font-weight:760;letter-spacing:-.03em;line-height:1.15;margin:4px 0 0}
+.pageHead p{font-size:13.5px;line-height:1.55;color:var(--muted);margin:6px 0 0}
+.pageHead.homeHero{border-radius:20px;padding:24px 26px;margin:0 0 12px;background:linear-gradient(135deg,rgba(255,255,255,.97),rgba(246,240,255,.92));border:1px solid var(--ds-border);box-shadow:var(--ds-shadow)}
+.pageHead.homeHero h1{font-size:30px}
+.heroNum{margin-top:18px}
+.heroNum small{display:block;font-size:12px;font-weight:650;color:var(--muted);letter-spacing:.02em}
+.heroNum b{display:block;font-size:42px;line-height:1.08;font-weight:780;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin-top:2px}
+.heroNum span{display:block;font-size:12.5px;color:var(--muted);margin-top:6px}
+.pageHead.homeHero .headActions{align-self:center}
+.pageHead.homeHero .btn{min-height:46px;padding:0 20px;border-radius:14px;font-size:14px}
+.missingOrderBanner{margin-bottom:12px}
+.refPage .missingOrderBanner{margin-bottom:6px}
+.overviewFilter{padding:16px 18px;margin:0 0 12px}
+.ovTop{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;width:100%}
+.ovTop b{font-size:15px;font-weight:750;letter-spacing:-.01em}
+.ovTop small{display:block;margin-top:3px;font-size:11.5px;line-height:1.45;color:var(--muted)}
+.overviewFilterControls{margin-top:12px;gap:10px}
+.quickActions{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.quickActions .btn{flex:1 1 150px;min-height:46px;border-radius:14px;font-size:14px}
+.card.stat{display:flex;align-items:flex-start;gap:12px;padding:16px 18px;min-height:104px}
+.card.stat.hasHint{padding-bottom:30px}
+.card.stat>div{min-width:0;flex:1}
+.card.stat label{display:block;font-size:12.5px;font-weight:650;letter-spacing:.01em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.stat b{display:block;font-size:24px;line-height:1.2;font-weight:770;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:3px}
+.card.stat small{display:block;font-size:11.5px;line-height:1.45;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.statIcon{width:40px;height:40px;flex:none;border-radius:13px;display:grid;place-items:center;background:#efe9fb;color:#68278a;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px rgba(104,39,138,.06)}
+.statIcon .icon{width:20px;height:20px;color:inherit}
+.statIcon.blue{background:#e9eafd;color:#4f46c8}
+.statIcon.green{background:#e2f3ec;color:#147a5e}
+.statIcon.red{background:#fbe9ee;color:#b83a52}
+.statIcon.orange{background:#fdeee6;color:#b4531f}
+.grid3 .card.stat{padding:14px 16px;min-height:92px}
+.grid3 .card.stat b{font-size:20px}
+.grid3 .statIcon{width:36px;height:36px;border-radius:12px}
+.healthOverview{margin-top:12px}
+.healthMeter{height:8px;border-radius:999px;background:rgba(104,39,138,.08);overflow:hidden}
+.healthMeter i{border-radius:999px}
+.ranking{display:grid;gap:11px}
+.rankNo{border-radius:9px;background:#efe9fb;color:#68278a;box-shadow:none;font-variant-numeric:tabular-nums}
+.rankRow:first-child .rankNo{background:#68278a;color:#fff}
+
+/* —— 按钮分级：主（紫）/ 次（白玻璃）/ 危险；尺寸两档 —— */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:0 16px;border-radius:12px;border:1px solid transparent;background:#68278a;color:#fff;font-size:13.5px;font-weight:700;line-height:1.2;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 20px -10px rgba(104,39,138,.55);transition:transform 160ms var(--ds-ease),background-color 160ms ease,box-shadow 160ms ease,opacity 160ms ease}
+.btn .icon{width:17px;height:17px;color:inherit;flex:none}
+.btn.orange,.btn.blue,.btn.violet{background:linear-gradient(135deg,#7a339e,#68278a 55%,#8e2f7e);color:#fff;border-color:transparent}
+.btn.light{background:rgba(255,255,255,.88);color:var(--ink);border-color:var(--ds-border-strong);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 4px 14px -10px rgba(46,32,74,.25)}
+.btn.danger{background:#b83a52;color:#fff;border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 20px -12px rgba(184,58,82,.6)}
+.btn.small{min-height:34px;padding:0 12px;border-radius:10px;font-size:12.5px}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+@media(hover:hover) and (pointer:fine){
+  .btn.orange:hover,.btn.blue:hover,.btn.violet:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 12px 26px -12px rgba(104,39,138,.65)}
+  .btn.light:hover{background:#fff;border-color:rgba(104,39,138,.30)}
+  .quickActions .btn:hover{transform:translateY(-1px)}
+  .card.stat.statInteractive:hover{transform:translateY(-2px);box-shadow:var(--ds-shadow-hover)}
+}
+.card.stat.statInteractive{transition:transform 200ms var(--ds-ease),box-shadow 200ms ease;cursor:pointer}
+.card.stat.statInteractive:active{transform:scale(.99)}
+/* 密集区保持紧凑，不被全站按钮尺寸撑大（报货工具栏/表格/测算弹窗/提示条） */
+.refPage .btn,.refPage .refToolbarRow label.btn,.refPage .refWeekBtn{min-height:36px;height:36px;padding:0 12px;border-radius:10px;font-size:12.5px}
+.table .btn,.adminReportTable .btn{min-height:32px;padding:0 10px;border-radius:9px;font-size:12.5px}
+.modalbox.pmGlass .btn,.modalbox.batchModal .btn{min-height:34px;padding:0 12px;border-radius:10px;font-size:12.5px}
+.missingOrderBanner .btn{min-height:30px;padding:0 11px;border-radius:999px;font-size:12.5px}
+.headActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* —— 输入 / 分段选择 / 标签 —— */
+.input{min-height:42px;padding:0 13px;border-radius:12px;border:1px solid var(--ds-border-strong);background:rgba(255,255,255,.92);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.95);transition:border-color 160ms ease,box-shadow 160ms ease,background-color 160ms ease}
+textarea.input{padding:11px 13px;min-height:84px;line-height:1.55}
+.input:focus{border-color:rgba(104,39,138,.55);box-shadow:0 0 0 3px rgba(104,39,138,.14);outline:none}
+.input:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(104,39,138,.20)}
+.refPage .input,.refPage .refSearch{min-height:36px;height:36px;border-radius:10px;font-size:12.5px}
+.modalbox.pmGlass .input{min-height:32px;border-radius:9px}
+.form{gap:12px}
+.label{display:grid;gap:6px;min-width:0}
+.label>span{font-size:12px;font-weight:650;color:var(--muted);line-height:1.35}
+.modalbox.pmGlass .label{gap:2px}
+.periodChips{display:inline-flex;gap:2px;flex-wrap:wrap;padding:4px;border-radius:999px;background:rgba(104,39,138,.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
+.periodChips button{border:0;background:transparent;color:var(--muted);border-radius:999px;min-height:36px;padding:0 14px;font-size:13px;font-weight:650;transition:transform 160ms var(--ds-ease),background-color 160ms ease,color 160ms ease,box-shadow 160ms ease}
+.periodChips button.on{background:#fff;color:#68278a;box-shadow:0 2px 8px rgba(46,32,74,.14),inset 0 1px 0 #fff}
+.periodChips button:active{transform:scale(.97)}
+.tabs{display:flex;gap:2px;padding:4px;border-radius:14px;background:rgba(104,39,138,.07)}
+.tabs button{border:0;background:transparent;color:var(--muted);border-radius:11px;min-height:38px;padding:0 12px;font-weight:650;transition:transform 160ms var(--ds-ease),background-color 160ms ease,color 160ms ease,box-shadow 160ms ease}
+.tabs button.on,.tabs .on{background:#fff;color:#68278a;box-shadow:0 2px 8px rgba(46,32,74,.13)}
+.tabs button:active{transform:scale(.97)}
+.chip{border:1px solid var(--ds-border);box-shadow:var(--ds-shadow-sm);font-weight:600}
+
+/* —— 导航 / 顶栏 / 弹窗 / 表格 / 日历（只换表面，不动布局与动线） —— */
+.brandline .logoIcon,.logoIcon{border-radius:12px;background:linear-gradient(135deg,#7a339e,#68278a);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 18px -10px rgba(104,39,138,.6)}
+.sidebar .nav{border:1px solid var(--ds-border);border-radius:20px;box-shadow:var(--ds-shadow-sm)}
+.nav button{border-radius:14px;transition:transform 160ms var(--ds-ease),background-color 160ms ease,color 160ms ease}
+.modal{background:rgba(36,26,54,.34);-webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2)}
+.modalbox{border-radius:22px;padding:20px;background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(252,250,255,.96));border:1px solid rgba(255,255,255,.65);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 28px 72px -24px rgba(36,26,54,.42)}
+.modalbox.pmGlass,.modalbox.batchModal{border-radius:20px}
+.toast{border-radius:999px;background:rgba(36,29,51,.94);color:#fff;box-shadow:0 16px 40px -14px rgba(36,26,54,.55);font-size:13px;font-weight:600}
+@media(min-width:700px){
+.table th{font-size:11.5px;font-weight:650;letter-spacing:.02em;color:var(--muted);padding:10px 12px}
+.table td{padding:11px 12px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+}
+.table .input{min-height:34px;padding:0 10px;border-radius:9px}
+@media(hover:hover) and (pointer:fine){.table tbody tr{transition:background-color 120ms ease}.table tbody tr:hover{background:rgba(104,39,138,.03)}}
+.day{border-radius:16px;border:1px solid var(--ds-border);background:rgba(255,255,255,.78);box-shadow:none}
+.loginbox{border-radius:24px;border:1px solid var(--ds-border);box-shadow:var(--ds-shadow)}
+
+/* —— 窄屏：同系统收一档，触控高度不缩 —— */
+@media(max-width:699px){
+  .card{border-radius:18px;padding:14px}
+  .pageHead.homeHero{border-radius:18px;padding:18px}
+  .pageHead.homeHero h1{font-size:26px}
+  .heroNum b{font-size:34px}
+  .content>.grid,.content>.grid3,.split{gap:10px}
+  .card.stat{padding:14px;min-height:96px;gap:10px}
+  .card.stat.hasHint{padding-bottom:28px}
+  .card.stat b{font-size:20px}
+  .statIcon{width:36px;height:36px;border-radius:12px}
+  .quickActions .btn{flex:1 1 140px}
+  .overviewFilter{padding:14px}
+  .ovTop{align-items:flex-start}
+  .periodChips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}
+  .periodChips::-webkit-scrollbar{display:none}
+  .periodChips button{flex:none;min-height:38px}
+  .content .input,.loginbox .input,.modalbox:not(.pmGlass) .input{font-size:16px}
+  .refPage .input,.refPage .refSearch{font-size:12.5px}
+  .modalbox{padding:16px;border-radius:20px}
+}
+@media(prefers-reduced-motion:reduce){
+  .btn,.periodChips button,.tabs button,.nav button,.card.stat.statInteractive,.table tbody tr{transition:none!important}
+  .btn:active,.periodChips button:active,.tabs button:active,.card.stat.statInteractive:active,.quickActions .btn:hover,.card.stat.statInteractive:hover{transform:none!important}
+}
+@media(prefers-reduced-transparency:reduce){
+  .card,.pageHead.homeHero,.modalbox,.chip{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .modal{-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media print{
+  html,body{background:#fff}
+  .card,.pageHead.homeHero,.loginbox{box-shadow:none;border-color:#ddd;background:#fff}
+  .btn{box-shadow:none}
+}
+</style>
 </head>
 <body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord">ONEIRA<small>梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
 
@@ -2272,7 +2458,7 @@ function normalizeAnalytics(a){const d={totals:{revenue:0,received:0,discounts:0
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,380)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.97</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.98</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 /* V5.3.58 · 图标窄条名称提示改 fixed 独立元素：原 ::after 提示在侧栏层叠上下文内，被内容区卡片（动画 transform 建层）盖住，平板悬停看不到。
    现在提示元素挂在 body 上、position:fixed 按图标 getBoundingClientRect 定位、z-index 9999，不受父容器 overflow/层叠裁剪。
