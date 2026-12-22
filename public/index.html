@@ -1704,7 +1704,7 @@ function catalog(c){const d=state.ordering||{categories:[],products:[],items:[],
    参考数据来自 /ordering/reference/board（客如云导出导入，非实时）；填报货写 daily_orders。 */
 const REF_BREAD_CATS=['马里奥/吐司/法棍/坚果棒','欧包/贝果','丹麦/碱水'];
 const REF_PASTRY_CATS=['新西点','千层巴斯克','提拉米苏/泡芙','oneira半梦甜叙','3寸蛋糕','便当盒','常温／手作饼干／冷藏'];
-function refGroupOf(cat){if(REF_BREAD_CATS.includes(cat))return '面包';if(REF_PASTRY_CATS.includes(cat))return '西点';return '其他'}
+function refGroupOf(cat){const n=String(cat||'').trim().replace(/\s+/g,'').replace(/／/g,'/').toLowerCase();const norm=a=>a.map(x=>x.replace(/／/g,'/').toLowerCase());if(norm(REF_BREAD_CATS).includes(n))return '面包';if(norm(REF_PASTRY_CATS).includes(n)||/西点|蛋糕|千层|巴斯克|提拉米苏|泡芙|半梦甜叙|便当盒|饼干|慕斯|甜品|切块/.test(n))return '西点';return '其他'}
 function refBatchInfo(){
   const now=new Date();const dow=now.getDay()||7;const monday=orderWeekDates(today())[0];
   const shift=(base,n)=>{const d=new Date(base+'T00:00:00');d.setDate(d.getDate()+n);return fmtDateLocal(d)};

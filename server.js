@@ -2803,10 +2803,19 @@ function renderOrdersPdf(doc, model) {
 
 // ---- V5.3.91 报货导出按用户截图排版：大类+品名+单价，每日数量/金额，底部总计/差异/预估/西点金额/西点占比 ----
 const ORDER_PASTRY_CATS = ['新西点','千层巴斯克','提拉米苏/泡芙','oneira半梦甜叙','3寸蛋糕','便当盒','常温／手作饼干／冷藏'];
+/* V5.3.93 · 西点识别（用户截图：西点金额0/占比0%）：原只精确匹配上面 7 个分类名，
+   旧报货快照分类、周报货表导入的大类（西点/蛋糕甜品等）或全半角斜杠差异都识别不出。
+   改为分类归一化+关键词识别；分类是其他/网络菜/未分类时再按品名识别（面包品名不误算）。 */
+const normalizeOrderCat = c => String(c||'').trim().replace(/\s+/g,'').replace(/／/g,'/').toLowerCase();
+const ORDER_PASTRY_CAT_SET = new Set(ORDER_PASTRY_CATS.map(normalizeOrderCat));
+function isPastryCategory(cat){ const n=normalizeOrderCat(cat); if(!n)return false; if(ORDER_PASTRY_CAT_SET.has(n))return true; return /西点|蛋糕|千层|巴斯克|提拉米苏|泡芙|半梦甜叙|便当盒|饼干|慕斯|甜品|切块/.test(n); }
+function isPastryRow(category,name){ if(isPastryCategory(category))return true; const n=normalizeOrderCat(category); if(n&&n!=='其他'&&n!=='网络菜'&&n!=='未分类')return false; const nm=String(name||''); if(/吐司|贝果|碱水|马里奥|法棍|菠萝包|蛋挞/.test(nm))return false; return /提拉米苏|巴斯克|千层|慕斯|泡芙|糯叽叽|半梦|方砖|便当盒|黑森林|蛋糕|饼干/.test(nm); }
+/* 报货明细分类是下单时快照，旧单可能是旧分类名；产品当前分类是已知大类时以当前分类为准识别/分组 */
+function effectiveOrderCategory(item){ const cur=String(item.current_category||'').trim(); if(cur&&REF_CATEGORY_ORDER.includes(cur))return cur; return String(item.category_name||'其他').trim()||'其他'; }
 const fmtAmtSheet = v => { const n = Math.round(Number(v||0)*100)/100; return Number.isInteger(n) ? String(n) : String(n); };
 const fmtPctSheet = v => v===null||v===undefined||!Number.isFinite(v) ? '—' : (Math.round(v*10000)/100).toFixed(2)+'%';
 function orderSheetStats(dates, data) {
-  const pastryAmt = dates.map((d,i)=> data.sections.filter(sec=>ORDER_PASTRY_CATS.includes(sec.category)).reduce((n,sec)=>n+sec.rows.reduce((m,r)=>m+Number(r.amt[i]||0),0),0));
+  const pastryAmt = dates.map((d,i)=> data.sections.reduce((n,sec)=>n+sec.rows.filter(r=>isPastryRow(sec.category,r.name)).reduce((m,r)=>m+Number(r.amt[i]||0),0),0));
   const target = dates.map(d=>{ const o=data.orderByDate.get(d); const t=o?Number(o.target_value||0):0; return t>0?t:null; });
   const diff = dates.map((d,i)=> target[i] ? (data.dateAmt[i]-target[i])/target[i] : null);
   const share = dates.map((d,i)=> data.dateAmt[i]>0 ? pastryAmt[i]/data.dateAmt[i] : null);
@@ -2820,8 +2829,6 @@ function orderSheetSummaryRows(dates, data) {
   const st = orderSheetStats(dates, data);
   return [
     { label:'总计', cls:'sumTotal', cells: dates.flatMap((d,i)=>[fmtQtyPdf(data.dateQty[i]), fmtAmtSheet(data.dateAmt[i])]), grand:[fmtQtyPdf(data.grandQty), fmtAmtSheet(data.grandAmt)] },
-    { label:'差异', cls:'sumDiff', cells: dates.flatMap((d,i)=>['', fmtPctSheet(st.diff[i])]), grand:['', fmtPctSheet(st.grandDiff)] },
-    { label:'预估', cls:'sumEst', cells: dates.flatMap((d,i)=>['', st.target[i]===null?'—':fmtAmtSheet(st.target[i])]), grand:['', st.grandTarget===null?'—':fmtAmtSheet(st.grandTarget)] },
     { label:'西点金额', cls:'sumPastry', cells: dates.flatMap((d,i)=>['', fmtAmtSheet(st.pastryAmt[i])]), grand:['', fmtAmtSheet(st.grandPastry)] },
     { label:'西点占比', cls:'sumShare', cells: dates.flatMap((d,i)=>['', st.share[i]===null?'—':Math.round(st.share[i]*100)+'%']), grand:['', st.grandShare===null?'—':Math.round(st.grandShare*100)+'%'] }
   ];
@@ -2837,15 +2844,16 @@ async function fetchMultiDateOrderData(store, dates) {
   const orders = await q('SELECT o.*,s.name AS store_name FROM daily_orders o JOIN stores s ON s.id=o.store_id WHERE o.store_id=? AND o.order_date IN (' + dates.map(() => '?').join(',') + ') ORDER BY o.order_date', [store.id, ...dates]);
   const orderByDate = new Map(orders.map(x => [String(x.order_date).slice(0, 10), x]));
   const orderIds = orders.map(x => x.id);
-  const items = orderIds.length ? await q('SELECT * FROM daily_order_items WHERE order_id IN (' + orderIds.map(() => '?').join(',') + ') ORDER BY category_name,sort_order,id', orderIds) : [];
+  const items = orderIds.length ? await q('SELECT i.*,pc.name AS current_category FROM daily_order_items i LEFT JOIN ordering_products p ON p.id=i.product_id LEFT JOIN ordering_categories pc ON pc.id=p.category_id WHERE i.order_id IN (' + orderIds.map(() => '?').join(',') + ') ORDER BY i.category_name,i.sort_order,i.id', orderIds) : [];
   const itemByOrder = new Map();
   for (const item of items) { if (!itemByOrder.has(item.order_id)) itemByOrder.set(item.order_id, []); itemByOrder.get(item.order_id).push(item); }
   const groups = new Map();
   for (const date of dates) {
     const order = orderByDate.get(date);
     for (const item of (order ? itemByOrder.get(order.id) || [] : [])) {
-      const key = String(item.category_name || '其他') + '\u0000' + String(item.sku || item.product_name);
-      if (!groups.has(key)) groups.set(key, { category: item.category_name || '其他', sku: item.sku || '', name: item.product_name || '', unit: item.unit || '', prices: [], qty: {}, amt: {}, sortOrder: Number(item.sort_order ?? 9999) });
+      const effCat = effectiveOrderCategory(item);
+      const key = effCat + '\u0000' + String(item.sku || item.product_name);
+      if (!groups.has(key)) groups.set(key, { category: effCat, sku: item.sku || '', name: item.product_name || '', unit: item.unit || '', prices: [], qty: {}, amt: {}, sortOrder: Number(item.sort_order ?? 9999) });
       const row = groups.get(key);
       row.qty[date] = (row.qty[date] || 0) + Number(item.quantity || 0); row.amt[date] = (row.amt[date] || 0) + Number(item.amount || 0);
       row.prices.push(Number(item.unit_price || 0));
@@ -2873,9 +2881,9 @@ async function fetchMultiDateOrderData(store, dates) {
 async function fetchSingleDateOrderData(store, date) {
   const rows = await q('SELECT o.*,s.name AS store_name FROM daily_orders o JOIN stores s ON s.id=o.store_id WHERE o.store_id=? AND o.order_date=?', [store.id, date]);
   if (!rows.length) return null;
-  const items = await q('SELECT i.* FROM daily_order_items i LEFT JOIN ordering_categories c ON c.store_id=? AND c.name=i.category_name WHERE i.order_id=? ORDER BY COALESCE(c.sort_order,9999),i.sort_order,i.id', [store.id, rows[0].id]);
+  const items = await q('SELECT i.*,pc.name AS current_category FROM daily_order_items i LEFT JOIN ordering_categories c ON c.store_id=? AND c.name=i.category_name LEFT JOIN ordering_products p ON p.id=i.product_id LEFT JOIN ordering_categories pc ON pc.id=p.category_id WHERE i.order_id=? ORDER BY COALESCE(c.sort_order,9999),i.sort_order,i.id', [store.id, rows[0].id]);
   const groups = {};
-  for (const x of items) (groups[x.category_name] ??= []).push(x);
+  for (const x of items) (groups[effectiveOrderCategory(x)] ??= []).push(x);
   return { order: rows[0], sections: Object.entries(groups).map(([cat, list]) => ({ heading: cat, rows: list })) };
 }
 
@@ -3089,8 +3097,6 @@ app.get('/api/ordering/print.xlsx', authQuery(['store','ops','admin']), async (r
   const st=orderSheetStats(dates,data);
   const num=v=>Math.round(Number(v||0)*100)/100;
   output.push(['','总计','总计',...dates.flatMap((d,i)=>[data.dateQty[i],num(data.dateAmt[i])]),data.grandQty,num(data.grandAmt)]);
-  output.push(['','差异','',...dates.flatMap((d,i)=>['',fmtPctSheet(st.diff[i])]),'',fmtPctSheet(st.grandDiff)]);
-  output.push(['','预估','',...dates.flatMap((d,i)=>['',st.target[i]===null?'—':num(st.target[i])]),'',st.grandTarget===null?'—':num(st.grandTarget)]);
   output.push(['','西点金额','',...dates.flatMap((d,i)=>['',num(st.pastryAmt[i])]),'',num(st.grandPastry)]);
   output.push(['','西点占比','',...dates.flatMap((d,i)=>['',st.share[i]===null?'—':Math.round(st.share[i]*100)+'%']),'',st.grandShare===null?'—':Math.round(st.grandShare*100)+'%']);
   const ws=XLSX.utils.aoa_to_sheet(output);
@@ -3180,11 +3186,11 @@ app.get('/api/export/ordering.csv', async (req,res)=>{
   const sid=identity.role==='store'?Number(identity.storeId):Number(req.query.storeId||0);
   if(!sid)return res.status(400).json({error:'缺少门店'});
   const store=(await q('SELECT id,name FROM stores WHERE id=?',[sid]))[0];
-  const rows=await q('SELECT o.order_date,o.target_value,i.sku,i.product_name,i.category_name,i.unit,i.quantity,i.unit_price,i.amount,i.sort_order FROM daily_orders o JOIN daily_order_items i ON i.order_id=o.id LEFT JOIN ordering_categories c ON c.store_id=o.store_id AND c.name=i.category_name WHERE o.store_id=? AND DATE_FORMAT(o.order_date,\'%Y-%m\')=? ORDER BY COALESCE(c.sort_order,9999),i.sort_order,i.id',[sid,month]);
+  const rows=await q('SELECT o.order_date,o.target_value,i.sku,i.product_name,i.category_name,pc.name AS current_category,i.unit,i.quantity,i.unit_price,i.amount,i.sort_order FROM daily_orders o JOIN daily_order_items i ON i.order_id=o.id LEFT JOIN ordering_categories c ON c.store_id=o.store_id AND c.name=i.category_name LEFT JOIN ordering_products p ON p.id=i.product_id LEFT JOIN ordering_categories pc ON pc.id=p.category_id WHERE o.store_id=? AND DATE_FORMAT(o.order_date,\'%Y-%m\')=? ORDER BY COALESCE(c.sort_order,9999),i.sort_order,i.id',[sid,month]);
   const dates=[...new Set(rows.map(r=>String(r.order_date).slice(0,10)))].sort();
   const orderByDate=new Map(); for(const r of rows) if(!orderByDate.has(String(r.order_date).slice(0,10))) orderByDate.set(String(r.order_date).slice(0,10),{target_value:r.target_value});
   const groups=new Map();
-  for(const r of rows){const d=String(r.order_date).slice(0,10);const key=String(r.category_name||'其他')+'\u0000'+String(r.sku||r.product_name);if(!groups.has(key))groups.set(key,{category:r.category_name||'其他',name:r.product_name||'',price:Number(r.unit_price||0),qty:{},amt:{}});const g=groups.get(key);g.qty[d]=(g.qty[d]||0)+Number(r.quantity||0);g.amt[d]=(g.amt[d]||0)+Number(r.amount||0);}
+  for(const r of rows){const d=String(r.order_date).slice(0,10);const effCat=effectiveOrderCategory(r);const key=effCat+'\u0000'+String(r.sku||r.product_name);if(!groups.has(key))groups.set(key,{category:effCat,name:r.product_name||'',price:Number(r.unit_price||0),qty:{},amt:{}});const g=groups.get(key);g.qty[d]=(g.qty[d]||0)+Number(r.quantity||0);g.amt[d]=(g.amt[d]||0)+Number(r.amount||0);}
   const cats={}; for(const g of groups.values())(cats[g.category]??=[]).push(g);
   const sections=Object.entries(cats).map(([category,list])=>({category,heading:category,rows:list.map(g=>({name:g.name,price:g.price,qty:dates.map(d=>Number(g.qty[d]||0)),amt:dates.map(d=>Number(g.amt[d]||0)),total:dates.reduce((n,d)=>n+Number(g.qty[d]||0),0),amount:dates.reduce((n,d)=>n+Number(g.amt[d]||0),0)}))}));
   const dateQty=dates.map((d,i)=>sections.reduce((n,sec)=>n+sec.rows.reduce((m,r)=>m+r.qty[i],0),0));
