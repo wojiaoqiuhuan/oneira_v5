@@ -9,6 +9,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import XLSX from 'xlsx';
 import PDFDocument from 'pdfkit';
+import * as fontkit from 'fontkit'; // pdfkit 的依赖，服务端生成报货图片用，不新增依赖
 import fs from 'fs';
 import zlib from 'zlib';
 
@@ -499,7 +500,7 @@ function buildAllDataWorkbook(d) {
    （id、时间戳、JSON 列的原始值都保留；导出时只去掉 users.password_hash）。
    门店 login_code 保留：它是门店登录必需的，备份的用途就是整库恢复，且文件本身已含全部经营数据。
    导入只认白名单里的表与列，多余键丢弃；JSON 列在入库前 stringify；upsert 按主键 id。 */
-const BACKUP_VERSION = '5.3.105';
+const BACKUP_VERSION = '5.3.106';
 const BACKUP_TABLES = [
   { table: 'stores', columns: ['id','name','address','city','lat','lng','login_code','manager_name','status','created_at'] },
   { table: 'users', columns: ['id','name','store_id','role','created_at'] },
@@ -965,7 +966,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.105-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.106-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -2617,9 +2618,9 @@ app.get('/api/ordering/orders', auth(['store','ops','admin']), async (req,res)=>
 // 本身在手机上撑爆内存），改由服务端用 pdfkit 生成 PDF，手机只下载文件。
 // 字体以 base64 文本存在仓库里（server/fonts/NotoSansSC-Regular.otf.b64）：
 // 推送工具只能传 UTF-8 文本文件，推不了二进制 .otf；首次生成 PDF 时解码一次并缓存。
-// 注意这是子集字体（约 0.88MB，3926 字形）：覆盖 GB2312 一级常用字 3755 + 产品图册
-// 全部产品名用字 + 仓库界面文本用字；今后若新产品名出现子集外的生僻字会显示缺字，
-// 届时用 /tmp/subset-chars.txt 的字符集 + 新产品名重新跑 pyftsubset 生成。
+// 注意这是子集字体（V5.3.106 重生成，约 1.83MB，7558 字形）：覆盖 GB2312 全部
+// 汉字 + 仓库界面文本用字（旧子集缺叽/岚/柚/橄等产品名用字，图片/PDF 会缺字）；
+// 今后若新产品名出现子集外的生僻字，重新跑 fontTools subset 生成。
 const ORDER_PDF_FONT_B64 = path.join(__dirname, 'server', 'fonts', 'NotoSansSC-Regular.otf.b64');
 let _orderPdfFontBuf = null;
 function getOrderPdfFont() {
@@ -2968,118 +2969,321 @@ function singleDatePdfModel(store, date, data) {
 
 // ---- V5.3.88 报货打印/图片一页：双栏排版 + 底部一行总计（数量+金额）----
 const escPrintHtml = x => String(x ?? '').replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-/* V5.3.105 保存图片生成失败修复（用户截图弹「图片生成失败」）：103 版 SVG
-   foreignObject 栅格化在安卓 WebView 里不可靠——foreignObject 内的 XHTML+整段
-   <style> 只要有一处不合 XML 规范（CSS 里的 & < 等）整图就 onerror，安卓
-   WebView 对 foreignObject 的支持本身也不完整。改 canvas 手绘：直接读打印表
-   每个元素的实际位置/背景/边框/文字逐格画到单张画布上，不克隆 DOM、不拼
-   SVG，安卓 WebView 原生支持；画质不降，仍 2 倍 A4（2246x1588）JPEG 0.92，
-   单张画布生成后立即释放，不闪退。 */
-const PRINT_SAVE_IMAGE_JS = `
-async function saveAsImage(button){
-  if(!button||button.disabled)return;
-  button.disabled=true;button.innerHTML='<span class="btnSpin"></span>正在生成图片…';
-  let canvas=null;
-  try{
-    await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));
-    const sheet=document.querySelector(".print-sheet");
-    if(!sheet)throw new Error("找不到打印表");
-    const w=sheet.offsetWidth||1123,h=sheet.offsetHeight||794,scale=2;
-    const origin=sheet.getBoundingClientRect();
-    const fx=origin.width?w/origin.width:1, fy=origin.height?h/origin.height:1;
-    canvas=document.createElement("canvas");canvas.width=w*scale;canvas.height=h*scale;
-    const ctx=canvas.getContext("2d",{alpha:false});
-    if(!ctx)throw new Error("浏览器不支持画布");
-    ctx.scale(scale,scale);
-    ctx.fillStyle="#ffffff";ctx.fillRect(0,0,w,h);
-    const rectOf=el=>{const r=el.getBoundingClientRect();return{x:(r.left-origin.left)*fx,y:(r.top-origin.top)*fy,w:r.width*fx,h:r.height*fy}};
-    const solid=c=>c&&c!=="transparent"&&c!=="rgba(0, 0, 0, 0)";
-    // 先画所有元素的背景与边框（表格格子颜色/边线与打印页一致）
-    sheet.querySelectorAll("*").forEach(el=>{
-      const cs=getComputedStyle(el),r=rectOf(el);
-      if(r.w<=0||r.h<=0)return;
-      if(solid(cs.backgroundColor)){ctx.fillStyle=cs.backgroundColor;ctx.fillRect(r.x,r.y,r.w,r.h)}
-      const sides=[["Top",r.x,r.y,r.w,parseFloat(cs.borderTopWidth)||0,cs.borderTopColor,cs.borderTopStyle],
-        ["Bottom",r.x,r.y+r.h-(parseFloat(cs.borderBottomWidth)||0),r.w,parseFloat(cs.borderBottomWidth)||0,cs.borderBottomColor,cs.borderBottomStyle],
-        ["Left",r.x,r.y,parseFloat(cs.borderLeftWidth)||0,r.h,cs.borderLeftColor,cs.borderLeftStyle],
-        ["Right",r.x+r.w-(parseFloat(cs.borderRightWidth)||0),r.y,parseFloat(cs.borderRightWidth)||0,r.h,cs.borderRightColor,cs.borderRightStyle]];
-      sides.forEach(sd=>{if(sd[4]>0&&sd[3]>0&&sd[6]!=="none"&&solid(sd[5])){ctx.fillStyle=sd[5];ctx.fillRect(sd[1],sd[2],sd[3],sd[4])}});
-    });
-    // 再逐个文字节点按实际位置画字
-    const walker=document.createTreeWalker(sheet,NodeFilter.SHOW_TEXT);
-    let node;
-    while((node=walker.nextNode())){
-      const raw=node.nodeValue||"";
-      if(!raw.trim())continue;
-      const el=node.parentElement;if(!el)continue;
-      const cs=getComputedStyle(el);
-      if(cs.display==="none"||cs.visibility==="hidden")continue;
-      const fontSize=parseFloat(cs.fontSize)||11;
-      ctx.font=(cs.fontStyle||"normal")+" "+(cs.fontWeight||"400")+" "+fontSize+"px "+cs.fontFamily;
-      ctx.fillStyle=cs.color;
-      try{ctx.letterSpacing=cs.letterSpacing==="normal"?"0px":cs.letterSpacing}catch(e){}
-      const pr=rectOf(el);
-      ctx.save();ctx.beginPath();ctx.rect(pr.x,pr.y,pr.w,pr.h);ctx.clip();
-      if(String(cs.writingMode||"").indexOf("vertical")===0){
-        // 大类竖排：逐字竖着排、居中
-        const chars=raw.trim().split("");
-        const ls=parseFloat(cs.letterSpacing)||0, step=fontSize+ls;
-        let cy=pr.y+(pr.h-step*chars.length)/2+step/2;
-        ctx.textAlign="center";ctx.textBaseline="middle";
-        chars.forEach(ch=>{ctx.fillText(ch,pr.x+pr.w/2,cy);cy+=step});
-      }else{
-        const range=document.createRange();range.selectNodeContents(node);
-        const rects=Array.from(range.getClientRects()).filter(r=>r.width>0&&r.height>0);
-        if(!rects.length){ctx.restore();continue}
-        let text=raw;
-        const innerW=el.clientWidth-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0);
-        if(cs.whiteSpace==="nowrap"&&el.scrollWidth>el.clientWidth+1){
-          // 与页面一致的省略号截断
-          while(text.length>1&&ctx.measureText(text+"…").width>innerW)text=text.slice(0,-1);
-          text=text+"…";
+/* V5.3.106 保存图片改服务端生成（用户：「图片还是不能直接闪退」）：前端
+   html2canvas / SVG foreignObject / canvas 手绘三版在安卓 WebView 都闪退或失败，
+   不再让手机生成图片。服务端用已有依赖链里的 fontkit（pdfkit 的依赖，已随
+   pdfkit 安装，不新增依赖）读同一份子集字体字形轮廓，逐格栅格化报货表，
+   纯 JS 编码 JPEG 返回下载，前端只下载文件。画质不降：仍 2 倍 A4
+   2246×1588、JPEG 质量 92、4:4:4 不抽色。 */
+let _orderImageFont = null;
+function getOrderImageFont() {
+  if (!_orderImageFont) _orderImageFont = fontkit.create(getOrderPdfFont());
+  return _orderImageFont;
+}
+const _glyphMaskCache = new Map();
+function glyphMask(glyph, sizePx) {
+  const key = glyph.id + '_' + sizePx;
+  const hit = _glyphMaskCache.get(key);
+  if (hit) return hit;
+  const s = sizePx / 1000;
+  const polys = []; let cur = null, cx = 0, cy = 0;
+  const pt = (x, y) => [x * s, -y * s];
+  for (const c of glyph.path.commands) {
+    const a = c.args;
+    if (c.command === 'moveTo') { cur = [pt(a[0], a[1])]; polys.push(cur); cx = a[0]; cy = a[1]; }
+    else if (c.command === 'lineTo') { if (!cur) { cur = [pt(cx, cy)]; polys.push(cur); } cur.push(pt(a[0], a[1])); cx = a[0]; cy = a[1]; }
+    else if (c.command === 'quadraticCurveTo' || c.command === 'bezierCurveTo') {
+      if (!cur) { cur = [pt(cx, cy)]; polys.push(cur); }
+      const n = 16;
+      for (let i = 1; i <= n; i++) {
+        const t = i / n, u = 1 - t; let x, y;
+        if (c.command === 'quadraticCurveTo') { x = u * u * cx + 2 * u * t * a[0] + t * t * a[2]; y = u * u * cy + 2 * u * t * a[1] + t * t * a[3]; }
+        else { x = u * u * u * cx + 3 * u * u * t * a[0] + 3 * u * t * t * a[2] + t * t * t * a[4]; y = u * u * u * cy + 3 * u * u * t * a[1] + 3 * u * t * t * a[3] + t * t * t * a[5]; }
+        cur.push(pt(x, y));
+      }
+      cx = a[a.length - 2]; cy = a[a.length - 1];
+    }
+    else if (c.command === 'closePath') { cur = null; }
+  }
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const p of polys) for (const [x, y] of p) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  if (!Number.isFinite(minX)) { const m = { w: 0, h: 0, ox: 0, oy: 0, alpha: new Uint8Array(0) }; _glyphMaskCache.set(key, m); return m; }
+  const ox = Math.floor(minX), oy = Math.floor(minY);
+  const w = Math.max(1, Math.ceil(maxX) - ox), h = Math.max(1, Math.ceil(maxY) - oy);
+  const alpha = new Float32Array(w * h);
+  const SS = 4, rows = new Array(h * SS);
+  for (const p of polys) {
+    for (let i = 0; i < p.length; i++) {
+      const [x1, y1] = p[i], [x2, y2] = p[(i + 1) % p.length];
+      if (y1 === y2) continue;
+      const dir = y2 > y1 ? 1 : -1;
+      const lo = Math.min(y1, y2), hi = Math.max(y1, y2);
+      const j0 = Math.max(0, Math.ceil((lo - oy) * SS - 0.5)), j1 = Math.min(h * SS - 1, Math.ceil((hi - oy) * SS - 0.5) - 1);
+      for (let j = j0; j <= j1; j++) {
+        const yc = oy + (j + 0.5) / SS;
+        if (yc < lo || yc >= hi) continue;
+        const x = x1 + (x2 - x1) * (yc - y1) / (y2 - y1) - ox;
+        (rows[j] || (rows[j] = [])).push([x, dir]);
+      }
+    }
+  }
+  for (let j = 0; j < rows.length; j++) {
+    const list = rows[j]; if (!list || list.length < 2) continue;
+    list.sort((a, b) => a[0] - b[0]);
+    const py = Math.floor(j / SS); let wind = 0, start = null;
+    for (const [x, dir] of list) {
+      const before = wind; wind += dir;
+      if (before === 0 && wind !== 0) start = x;
+      else if (before !== 0 && wind === 0 && start !== null) {
+        const xa = Math.max(0, start), xb = Math.min(w, x);
+        for (let px = Math.floor(xa); px < Math.ceil(xb); px++) {
+          const cov = Math.min(xb, px + 1) - Math.max(xa, px);
+          if (cov > 0) alpha[py * w + px] += cov / SS;
         }
-        ctx.textAlign="left";ctx.textBaseline="alphabetic";
-        if(rects.length===1||cs.whiteSpace==="nowrap"){
-          const r=rects[0];
-          const x=(r.left-origin.left)*fx, y=(r.top-origin.top)*fy, hh=r.height*fy;
-          ctx.fillText(text,x,y+hh/2+fontSize*0.35);
-        }else{
-          // 自动换行文字：按可用宽度逐字分行，行位置取浏览器实际行框
-          const lines=[];let line="";
-          for(const ch of text){
-            if(line&&ctx.measureText(line+ch).width>innerW){lines.push(line);line=ch}else line+=ch;
+        start = null;
+      }
+    }
+  }
+  const out = new Uint8Array(w * h);
+  for (let i = 0; i < alpha.length; i++) out[i] = Math.min(255, Math.round(alpha[i] * 255));
+  const m = { w, h, ox, oy, alpha: out };
+  if (_glyphMaskCache.size > 4000) _glyphMaskCache.clear();
+  _glyphMaskCache.set(key, m);
+  return m;
+}
+function buildOrderSheetJpeg({ title, subtitle, dates, data }) {
+  const S = 2, W = 1123 * S, H = 794 * S;
+  const img = new Uint8Array(W * H * 3).fill(255);
+  const font = getOrderImageFont();
+  const rgb = hex => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+  const fillRect = (x, y, w, h, hex) => {
+    const [r, g, b] = rgb(hex);
+    const x0 = Math.max(0, Math.round(x * S)), x1 = Math.min(W, Math.round((x + w) * S));
+    const y0 = Math.max(0, Math.round(y * S)), y1 = Math.min(H, Math.round((y + h) * S));
+    for (let yy = y0; yy < y1; yy++) { let i = (yy * W + x0) * 3; for (let xx = x0; xx < x1; xx++) { img[i] = r; img[i + 1] = g; img[i + 2] = b; i += 3; } }
+  };
+  const textWidth = (text, size) => font.layout(String(text)).advanceWidth * size / 1000;
+  const drawText = (text, x, baseline, size, hex, opt = {}) => {
+    let t = String(text ?? ''); if (!t) return;
+    const sizePx = Math.round(size * S * 2) / 2;
+    if (opt.maxWidth && textWidth(t, size) > opt.maxWidth) {
+      while (t.length > 1 && textWidth(t + '…', size) > opt.maxWidth) t = t.slice(0, -1);
+      t += '…';
+    }
+    const run = font.layout(t);
+    const ls = (opt.letterSpacing || 0) * S;
+    let total = 0; run.positions.forEach((p, i) => { total += p.xAdvance * sizePx / 1000 + (i < run.positions.length - 1 ? ls : 0); });
+    let penX = x * S;
+    if (opt.align === 'center') penX -= total / 2;
+    else if (opt.align === 'right') penX -= total;
+    const [r, g, b] = rgb(hex);
+    run.glyphs.forEach((glyph, i) => {
+      const pos = run.positions[i];
+      const m = glyphMask(glyph, sizePx);
+      const gx = Math.round(penX + (pos.xOffset || 0) * sizePx / 1000) + m.ox;
+      const gy = Math.round(baseline * S - (pos.yOffset || 0) * sizePx / 1000) + m.oy;
+      for (let pass = 0; pass < (opt.bold ? 2 : 1); pass++) {
+        const dx = pass; // 粗体：同字形右移 1px 再画一遍（无粗体字重）
+        for (let yy = 0; yy < m.h; yy++) {
+          const Y = gy + yy; if (Y < 0 || Y >= H) continue;
+          let idx = (Y * W + gx + dx) * 3;
+          for (let xx = 0; xx < m.w; xx++, idx += 3) {
+            const X = gx + dx + xx; if (X < 0 || X >= W) continue;
+            const a = m.alpha[yy * m.w + xx]; if (!a) continue;
+            const ia = 255 - a;
+            img[idx] = (r * a + img[idx] * ia) / 255;
+            img[idx + 1] = (g * a + img[idx + 1] * ia) / 255;
+            img[idx + 2] = (b * a + img[idx + 2] * ia) / 255;
           }
-          if(line)lines.push(line);
-          lines.forEach((ln,i)=>{
-            const r=rects[Math.min(i,rects.length-1)];
-            const x=(r.left-origin.left)*fx, y=(r.top-origin.top)*fy, hh=r.height*fy;
-            ctx.fillText(ln,x,y+hh/2+fontSize*0.35);
-          });
         }
       }
-      ctx.restore();
-      try{ctx.letterSpacing="0px"}catch(e){}
-    }
-    const blob=await new Promise((resolve,reject)=>{
-      if(canvas.toBlob)canvas.toBlob(x=>x?resolve(x):reject(new Error("图片编码失败")),"image/jpeg",0.92);
-      else reject(new Error("浏览器不支持图片导出"));
+      penX += pos.xAdvance * sizePx / 1000 + ls;
     });
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement("a");a.href=url;a.download=window.__imgName||"oneira-order.jpg";
-    document.body.appendChild(a);a.click();a.remove();
-    let link=document.getElementById("openImageLink");
-    if(!link){link=document.createElement("a");link.id="openImageLink";link.target="_blank";link.rel="noopener";
-      link.textContent="在新窗口打开图片（可长按保存）";
-      link.style.cssText="color:#548235;font-size:12px;line-height:32px;margin-left:4px";
-      button.parentNode.appendChild(link)}
-    link.href=url;setTimeout(()=>URL.revokeObjectURL(url),300000);
-  }catch(e){
-    alert("图片生成失败："+(e&&e.message?e.message:e)+"，请重试，或改用导出 PDF");
-  }finally{
-    if(canvas){canvas.width=0;canvas.height=0}
-    button.disabled=false;button.textContent="保存为 A4 图片";
+  };
+  const DARK = '#17191d', BORDER = '#8a8a8a';
+  const cell = (x, y, w, h, text, opt = {}) => {
+    if (opt.fill) fillRect(x, y, w, h, opt.fill);
+    fillRect(x, y, w, 0.7, BORDER); fillRect(x, y + h - 0.7, w, 0.7, BORDER);
+    fillRect(x, y, 0.7, h, BORDER); fillRect(x + w - 0.7, y, 0.7, h, BORDER);
+    if (text === '' || text === null || text === undefined) return;
+    const size = opt.size || 10;
+    if (opt.vertical) {
+      const chars = String(text).split('');
+      const step = Math.min(size + 2, h / Math.max(1, chars.length));
+      const vSize = Math.min(size, Math.max(6, step - 1));
+      let cy = y + h / 2 - step * (chars.length - 1) / 2;
+      for (const ch of chars) { drawText(ch, x + w / 2, cy + vSize * 0.35, vSize, opt.color || DARK, { align: 'center', bold: opt.bold }); cy += step; }
+    } else {
+      const tx = opt.align === 'left' ? x + 4 : opt.align === 'right' ? x + w - 4 : x + w / 2;
+      drawText(text, tx, y + h / 2 + size * 0.35, size, opt.color || DARK, { align: opt.align || 'center', bold: opt.bold, maxWidth: w - 6 });
+    }
+  };
+  // 版式与打印页一致：1123×794 白底、绿头、列宽同 orderSheetColWidths
+  drawText(title, 18, 14 + 17, 19, DARK, { bold: true, maxWidth: 1087 });
+  if (subtitle) drawText(subtitle, 18, 14 + 17 + 15, 9, '#555555', { maxWidth: 1087 });
+  fillRect(18, 14 + 17 + 15 + 6, 1087, 2, '#548235');
+  const rows = []; for (const sec of data.sections) sec.rows.forEach((r, i) => rows.push({ sec, r, first: i === 0, span: sec.rows.length }));
+  const summary = orderSheetSummaryRows(dates, data);
+  const totalRows = rows.length + summary.length + 2;
+  const rowH = Math.max(10, Math.min(24, Math.floor((794 - 120) / Math.max(1, totalRows))));
+  const fsize = rowH >= 18 ? 11 : rowH >= 14 ? 10 : 8.5;
+  const cw = orderSheetColWidths(dates, 1087);
+  const X0 = 18 + Math.max(0, (1087 - cw.total) / 2);
+  let y = 14 + 17 + 15 + 6 + 2 + 6;
+  const headH = rowH * 2;
+  let x = X0;
+  cell(x, y, cw.cat, headH, '大类', { fill: '#fbe5d6', size: fsize, bold: true }); x += cw.cat;
+  cell(x, y, cw.name, headH, '系统品项名称', { fill: '#fbe5d6', size: fsize, bold: true }); x += cw.name;
+  cell(x, y, cw.price, headH, '销售单价', { fill: '#fbe5d6', size: fsize, bold: true }); x += cw.price;
+  for (const d of dates) {
+    const dt = new Date(d + 'T00:00:00'), dw = cw.qty + cw.amt;
+    cell(x, y, dw, headH, '', { fill: '#a9d18e' });
+    drawText((dt.getMonth() + 1) + '月' + dt.getDate() + '日', x + dw / 2, y + headH / 2 - 2, fsize + 1, DARK, { align: 'center', bold: true, maxWidth: dw - 4 });
+    drawText('星期' + weekNamesPdf[dt.getDay()], x + dw / 2, y + headH / 2 + fsize + 1, fsize - 1, DARK, { align: 'center', maxWidth: dw - 4 });
+    x += dw;
   }
-}`;
+  {
+    const dw = cw.grandQty + cw.grandAmt;
+    cell(x, y, dw, headH, '', { fill: '#a9d18e' });
+    drawText('合计', x + dw / 2, y + headH / 2 - 2, fsize + 1, DARK, { align: 'center', bold: true });
+    drawText('整周', x + dw / 2, y + headH / 2 + fsize + 1, fsize - 1, DARK, { align: 'center' });
+  }
+  y += headH;
+  x = X0;
+  cell(x, y, cw.cat + cw.name + cw.price, rowH, '', { fill: '#ffffff' }); x += cw.cat + cw.name + cw.price;
+  for (let i = 0; i < dates.length; i++) {
+    cell(x, y, cw.qty, rowH, '数量', { fill: '#e2efda', size: fsize, bold: true });
+    cell(x + cw.qty, y, cw.amt, rowH, '金额', { fill: '#e2efda', size: fsize, bold: true });
+    x += cw.qty + cw.amt;
+  }
+  cell(x, y, cw.grandQty, rowH, '数量', { fill: '#e2efda', size: fsize, bold: true });
+  cell(x + cw.grandQty, y, cw.grandAmt, rowH, '金额', { fill: '#e2efda', size: fsize, bold: true });
+  y += rowH;
+  if (!rows.length) cell(X0, y, cw.total, rowH, '所选日期没有报货明细', { size: fsize });
+  rows.forEach(({ sec, r, first, span }, ri) => {
+    const yy = y + ri * rowH; let xx = X0 + cw.cat;
+    if (first) cell(X0, yy, cw.cat, rowH * span, sec.category, { fill: '#f4b183', size: fsize, bold: true, vertical: true });
+    cell(xx, yy, cw.name, rowH, r.name, { fill: '#9dc3e6', size: fsize, bold: true }); xx += cw.name;
+    cell(xx, yy, cw.price, rowH, fmtAmtSheet(r.price), { fill: '#8ea9db', size: fsize }); xx += cw.price;
+    dates.forEach((d, i) => {
+      cell(xx, yy, cw.qty, rowH, fmtQtyPdf(r.qty[i]), { size: fsize, bold: true });
+      cell(xx + cw.qty, yy, cw.amt, rowH, fmtAmtSheet(r.amt[i]), { size: fsize });
+      xx += cw.qty + cw.amt;
+    });
+    cell(xx, yy, cw.grandQty, rowH, fmtQtyPdf(r.total), { fill: '#fff2cc', size: fsize, bold: true });
+    cell(xx + cw.grandQty, yy, cw.grandAmt, rowH, fmtAmtSheet(r.amount), { fill: '#fff2cc', size: fsize });
+  });
+  let sy = y + Math.max(1, rows.length) * rowH;
+  const fills = { sumTotal: '#d9d9d9', sumPastry: '#c6e0b4', sumShare: '#ffff00' };
+  for (const sr of summary) {
+    let xx = X0; const fill = fills[sr.cls] || '#ffffff';
+    cell(xx, sy, cw.cat + cw.name, rowH, sr.label, { fill, size: fsize, bold: true, align: 'right' }); xx += cw.cat + cw.name;
+    cell(xx, sy, cw.price, rowH, sr.label === '总计' ? '总计' : '', { fill, size: fsize }); xx += cw.price;
+    dates.forEach((d, i) => {
+      cell(xx, sy, cw.qty, rowH, sr.cells[i * 2], { fill, size: fsize, bold: true });
+      cell(xx + cw.qty, sy, cw.amt, rowH, sr.cells[i * 2 + 1], { fill, size: fsize });
+      xx += cw.qty + cw.amt;
+    });
+    cell(xx, sy, cw.grandQty, rowH, sr.grand[0], { fill, size: fsize, bold: true });
+    cell(xx + cw.grandQty, sy, cw.grandAmt, rowH, sr.grand[1], { fill, size: fsize });
+    sy += rowH;
+  }
+  return encodeJpeg(img, W, H, 92);
+}
+/* 纯 JS baseline JPEG 编码（标准量化/Huffman 表，4:4:4 不抽色保画质） */
+function encodeJpeg(img, W, H, quality) {
+  const QY = [16,11,10,16,24,40,51,61,12,12,14,19,26,58,60,55,14,13,16,24,40,57,69,56,14,17,22,29,51,87,80,62,18,22,37,56,68,109,103,77,24,35,55,64,81,104,113,92,49,64,78,87,103,121,120,101,72,92,95,98,112,100,103,99];
+  const QC = [17,18,24,47,99,99,99,99,18,21,26,66,99,99,99,99,24,26,56,99,99,99,99,99,47,66,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99];
+  const scale = quality >= 50 ? 200 - quality * 2 : 5000 / quality;
+  const quant = base => base.map(v => Math.max(1, Math.min(255, Math.floor((v * scale + 50) / 100))));
+  const qY = quant(QY), qC = quant(QC);
+  const ZIG = [0,1,8,16,9,2,3,10,17,24,32,25,18,11,4,5,12,19,26,33,40,48,41,34,27,20,13,6,7,14,21,28,35,42,49,56,57,50,43,36,29,22,15,23,30,37,44,51,58,59,52,45,38,31,39,46,53,60,61,54,47,55,62,63];
+  const DC_L_BITS = [0,1,5,1,1,1,1,1,1,0,0,0,0,0,0,0], DC_L_VALS = [0,1,2,3,4,5,6,7,8,9,10,11];
+  const DC_C_BITS = [0,3,1,1,1,1,1,1,1,1,1,0,0,0,0,0], DC_C_VALS = [0,1,2,3,4,5,6,7,8,9,10,11];
+  const AC_L_BITS = [0,2,1,3,3,2,4,3,5,5,4,4,0,0,1,0x7d];
+  const AC_L_VALS = [0x01,0x02,0x03,0x00,0x04,0x11,0x05,0x12,0x21,0x31,0x41,0x06,0x13,0x51,0x61,0x07,0x22,0x71,0x14,0x32,0x81,0x91,0xa1,0x08,0x23,0x42,0xb1,0xc1,0x15,0x52,0xd1,0xf0,0x24,0x33,0x62,0x72,0x82,0x09,0x0a,0x16,0x17,0x18,0x19,0x1a,0x25,0x26,0x27,0x28,0x29,0x2a,0x34,0x35,0x36,0x37,0x38,0x39,0x3a,0x43,0x44,0x45,0x46,0x47,0x48,0x49,0x4a,0x53,0x54,0x55,0x56,0x57,0x58,0x59,0x5a,0x63,0x64,0x65,0x66,0x67,0x68,0x69,0x6a,0x73,0x74,0x75,0x76,0x77,0x78,0x79,0x7a,0x83,0x84,0x85,0x86,0x87,0x88,0x89,0x8a,0x92,0x93,0x94,0x95,0x96,0x97,0x98,0x99,0x9a,0xa2,0xa3,0xa4,0xa5,0xa6,0xa7,0xa8,0xa9,0xaa,0xb2,0xb3,0xb4,0xb5,0xb6,0xb7,0xb8,0xb9,0xba,0xc2,0xc3,0xc4,0xc5,0xc6,0xc7,0xc8,0xc9,0xca,0xd2,0xd3,0xd4,0xd5,0xd6,0xd7,0xd8,0xd9,0xda,0xe1,0xe2,0xe3,0xe4,0xe5,0xe6,0xe7,0xe8,0xe9,0xea,0xf1,0xf2,0xf3,0xf4,0xf5,0xf6,0xf7,0xf8,0xf9,0xfa];
+  const AC_C_BITS = [0,2,1,2,4,4,3,4,7,5,4,4,0,1,2,0x77];
+  const AC_C_VALS = [0x00,0x01,0x02,0x03,0x11,0x04,0x05,0x21,0x31,0x06,0x12,0x41,0x51,0x07,0x61,0x71,0x13,0x22,0x32,0x81,0x08,0x14,0x42,0x91,0xa1,0xb1,0xc1,0x09,0x23,0x33,0x52,0xf0,0x15,0x62,0x72,0xd1,0x0a,0x16,0x24,0x34,0xe1,0x25,0xf1,0x17,0x18,0x19,0x1a,0x26,0x27,0x28,0x29,0x2a,0x35,0x36,0x37,0x38,0x39,0x3a,0x43,0x44,0x45,0x46,0x47,0x48,0x49,0x4a,0x53,0x54,0x55,0x56,0x57,0x58,0x59,0x5a,0x63,0x64,0x65,0x66,0x67,0x68,0x69,0x6a,0x73,0x74,0x75,0x76,0x77,0x78,0x79,0x7a,0x82,0x83,0x84,0x85,0x86,0x87,0x88,0x89,0x8a,0x92,0x93,0x94,0x95,0x96,0x97,0x98,0x99,0x9a,0xa2,0xa3,0xa4,0xa5,0xa6,0xa7,0xa8,0xa9,0xaa,0xb2,0xb3,0xb4,0xb5,0xb6,0xb7,0xb8,0xb9,0xba,0xc2,0xc3,0xc4,0xc5,0xc6,0xc7,0xc8,0xc9,0xca,0xd2,0xd3,0xd4,0xd5,0xd6,0xd7,0xd8,0xd9,0xda,0xe2,0xe3,0xe4,0xe5,0xe6,0xe7,0xe8,0xe9,0xea,0xf2,0xf3,0xf4,0xf5,0xf6,0xf7,0xf8,0xf9,0xfa];
+  const huffTable = (bits, vals) => {
+    const codes = new Map(); let code = 0, k = 0;
+    for (let len = 1; len <= 16; len++) { for (let i = 0; i < bits[len - 1]; i++) { codes.set(vals[k++], [code, len]); code++; } code <<= 1; }
+    return codes;
+  };
+  const dcL = huffTable(DC_L_BITS, DC_L_VALS), acL = huffTable(AC_L_BITS, AC_L_VALS);
+  const dcC = huffTable(DC_C_BITS, DC_C_VALS), acC = huffTable(AC_C_BITS, AC_C_VALS);
+  const chunks = []; let cur = [], bitBuf = 0, bitCnt = 0;
+  const pushBytes = arr => { for (const b of arr) cur.push(b); if (cur.length > 65536) { chunks.push(Buffer.from(cur)); cur = []; } };
+  const putBits = (code, len) => {
+    bitBuf = (bitBuf << len) | code; bitCnt += len;
+    while (bitCnt >= 8) {
+      const byte = (bitBuf >> (bitCnt - 8)) & 0xff; bitCnt -= 8;
+      cur.push(byte); if (byte === 0xff) cur.push(0);
+      if (cur.length > 65536) { chunks.push(Buffer.from(cur)); cur = []; }
+    }
+    bitBuf &= (1 << bitCnt) - 1;
+  };
+  const marker = m => pushBytes([0xff, m]);
+  const seg = (m, data) => { marker(m); pushBytes([(data.length + 2) >> 8, (data.length + 2) & 0xff, ...data]); };
+  marker(0xd8);
+  seg(0xdb, [0, ...ZIG.map(i => qY[i])]);
+  seg(0xdb, [1, ...ZIG.map(i => qC[i])]);
+  seg(0xc0, [8, H >> 8, H & 0xff, W >> 8, W & 0xff, 3, 1, 0x11, 0, 2, 0x11, 1, 3, 0x11, 1]);
+  seg(0xc4, [0x00, ...DC_L_BITS, ...DC_L_VALS]);
+  seg(0xc4, [0x10, ...AC_L_BITS, ...AC_L_VALS]);
+  seg(0xc4, [0x01, ...DC_C_BITS, ...DC_C_VALS]);
+  seg(0xc4, [0x11, ...AC_C_BITS, ...AC_C_VALS]);
+  seg(0xda, [3, 1, 0x00, 2, 0x11, 3, 0x11, 0, 63, 0]);
+  const COS = [];
+  for (let u = 0; u < 8; u++) { COS.push([]); for (let x = 0; x < 8; x++) COS[u].push(Math.cos((2 * x + 1) * u * Math.PI / 16)); }
+  const CU = [Math.SQRT1_2, 1, 1, 1, 1, 1, 1, 1];
+  const block = new Float64Array(64), tmp = new Float64Array(64), coef = new Int32Array(64);
+  const cat = v => { let n = Math.abs(v), c = 0; while (n) { c++; n >>= 1; } return c; };
+  const encodeBlock = (comp, bx, by, q, dcTab, acTab, prevDc) => {
+    for (let yy = 0; yy < 8; yy++) {
+      const Y = Math.min(H - 1, by + yy);
+      for (let xx = 0; xx < 8; xx++) {
+        const X = Math.min(W - 1, bx + xx), i = (Y * W + X) * 3;
+        const r = img[i], g = img[i + 1], b = img[i + 2];
+        block[yy * 8 + xx] = (comp === 0 ? 0.299 * r + 0.587 * g + 0.114 * b
+          : comp === 1 ? -0.16873589 * r - 0.33126411 * g + 0.5 * b + 128
+          : 0.5 * r - 0.41868759 * g - 0.08131241 * b + 128) - 128;
+      }
+    }
+    for (let yy = 0; yy < 8; yy++) for (let u = 0; u < 8; u++) {
+      let s = 0; for (let xx = 0; xx < 8; xx++) s += block[yy * 8 + xx] * COS[u][xx];
+      tmp[yy * 8 + u] = s;
+    }
+    for (let v = 0; v < 8; v++) for (let u = 0; u < 8; u++) {
+      let s = 0; for (let yy = 0; yy < 8; yy++) s += tmp[yy * 8 + u] * COS[v][yy];
+      coef[v * 8 + u] = Math.round(0.25 * CU[u] * CU[v] * s / q[v * 8 + u]);
+    }
+    const dc = coef[0], diff = dc - prevDc, dcCat = cat(diff);
+    const [dcCode, dcLen] = dcTab.get(dcCat); putBits(dcCode, dcLen);
+    if (dcCat) putBits(diff >= 0 ? diff : diff - 1 + (1 << dcCat), dcCat);
+    let run = 0;
+    for (let k = 1; k < 64; k++) {
+      const v = coef[ZIG[k]];
+      if (!v) { run++; continue; }
+      while (run > 15) { const [c, l] = acTab.get(0xf0); putBits(c, l); run -= 16; }
+      const c2 = cat(v), [code, len] = acTab.get((run << 4) | c2); putBits(code, len);
+      putBits(v >= 0 ? v : v - 1 + (1 << c2), c2);
+      run = 0;
+    }
+    if (run) { const [c, l] = acTab.get(0x00); putBits(c, l); }
+    return dc;
+  };
+  let prevY = 0, prevCb = 0, prevCr = 0;
+  for (let by = 0; by < H; by += 8) for (let bx = 0; bx < W; bx += 8) {
+    prevY = encodeBlock(0, bx, by, qY, dcL, acL, prevY);
+    prevCb = encodeBlock(1, bx, by, qC, dcC, acC, prevCb);
+    prevCr = encodeBlock(2, bx, by, qC, dcC, acC, prevCr);
+  }
+  if (bitCnt) putBits((1 << (8 - bitCnt)) - 1, 8 - bitCnt);
+  marker(0xd9);
+  chunks.push(Buffer.from(cur));
+  return Buffer.concat(chunks);
+}
+
 function printSheetHtml({ title, subtitle, summary, headHtml, entries, footer, toolbarHtml }) {
   const panels = entries.length > 30 ? 2 : 1;
   const perPanel = Math.max(1, Math.ceil(entries.length / panels));
@@ -3115,7 +3319,6 @@ ${summary ? `<div class="summary">${summary}</div>` : ''}
 <script>
 function busyBtn(b,label){if(!b||b.disabled)return null;const old=b.innerHTML;b.disabled=true;b.innerHTML='<span class="btnSpin"></span>'+label;return()=>{b.disabled=false;b.innerHTML=old}}
 function doPrint(b){const r=busyBtn(b,"正在打开打印…");if(!r)return;setTimeout(()=>{try{window.print()}catch(e){alert("打印打开失败，请重试")}finally{r()}},60)}
-${PRINT_SAVE_IMAGE_JS}
 function goExport(b,url,label){const r=busyBtn(b,label);if(b&&!r)return;setTimeout(()=>r&&r(),4000);window.location.href=url}
 </script>`;
 }
@@ -3197,7 +3400,6 @@ td.sumLabel{text-align:right;font-weight:700}
 <script>
 function busyBtn(b,label){if(!b||b.disabled)return null;const old=b.innerHTML;b.disabled=true;b.innerHTML='<span class="btnSpin"></span>'+label;return()=>{b.disabled=false;b.innerHTML=old}}
 function doPrint(b){const r=busyBtn(b,"正在打开打印…");if(!r)return;setTimeout(()=>{try{window.print()}catch(e){alert("打印打开失败，请重试")}finally{r()}},60)}
-${PRINT_SAVE_IMAGE_JS}
 function goExport(b,url,label){const r=busyBtn(b,label);if(b&&!r)return;setTimeout(()=>r&&r(),4000);window.location.href=url}
 </script>`;
 }
@@ -3212,7 +3414,7 @@ app.get('/api/ordering/print', authQuery(['store','ops','admin']), async (req, r
     title: store.name + ' · 多日期后厨出货表',
     subtitle: '打印日期：' + dates.join('、') + '　大类/品名/单价 + 每日数量金额，一页排下',
     dates, data,
-    toolbarHtml: `<button onclick="doPrint(this)">打印</button><button onclick="window.__imgName='oneira-orders-${dates[0]}-${dates[dates.length - 1]}.jpg';saveAsImage(this)">保存为 A4 图片</button><button onclick="goExport(this,'/api/ordering/print.pdf?${qs}&token='+encodeURIComponent(localStorage.token||''),'正在导出 PDF…')">导出 PDF</button><button onclick="goExport(this,'/api/ordering/print.xlsx?${qs}&token='+encodeURIComponent(localStorage.token||''),'正在导出 Excel…')">导出 Excel 表格</button>`
+    toolbarHtml: `<button onclick="doPrint(this)">打印</button><button onclick="goExport(this,'/api/ordering/print.jpg?${qs}&token='+encodeURIComponent(localStorage.token||''),'正在生成图片…')">保存为 A4 图片</button><button onclick="goExport(this,'/api/ordering/print.pdf?${qs}&token='+encodeURIComponent(localStorage.token||''),'正在导出 PDF…')">导出 PDF</button><button onclick="goExport(this,'/api/ordering/print.xlsx?${qs}&token='+encodeURIComponent(localStorage.token||''),'正在导出 Excel…')">导出 Excel 表格</button>`
   }));
 });
 app.get('/api/ordering/print.pdf', authQuery(['store','ops','admin']), async (req,res)=>{
@@ -3226,6 +3428,18 @@ app.get('/api/ordering/print.pdf', authQuery(['store','ops','admin']), async (re
     res.setHeader('Content-Disposition',`attachment; filename="oneira-orders-${dates[0]}-${dates[dates.length-1]}.pdf"`);
     res.send(buf);
   }catch(e){ console.error('print.pdf failed', e); res.status(500).send('PDF 生成失败：'+(e && e.message ? e.message : '未知错误')); }
+});
+app.get('/api/ordering/print.jpg', authQuery(['store','ops','admin']), async (req,res)=>{
+  const store=await requireOrderStore(req,res,req.query.storeId);if(!store)return;
+  const dates=String(req.query.dates||'').split(',').map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));
+  if(!dates.length)return res.status(400).send('请选择打印日期');
+  try{
+    const data=await fetchMultiDateOrderData(store,dates);
+    const buf=buildOrderSheetJpeg({title:store.name+' · 多日期后厨出货表',subtitle:'打印日期：'+dates.join('、')+'　大类/品名/单价 + 每日数量金额，一页排下',dates,data});
+    res.setHeader('Content-Type','image/jpeg');
+    res.setHeader('Content-Disposition',`attachment; filename="oneira-orders-${dates[0]}-${dates[dates.length-1]}.jpg"`);
+    res.send(buf);
+  }catch(e){ console.error('print.jpg failed', e); res.status(500).send('图片生成失败：'+(e && e.message ? e.message : '未知错误')); }
 });
 app.get('/api/ordering/print.xlsx', authQuery(['store','ops','admin']), async (req,res)=>{
   const store=await requireOrderStore(req,res,req.query.storeId); if(!store)return;
@@ -3273,7 +3487,7 @@ app.get('/api/ordering/orders/:date/print', authQuery(['store','ops','admin']), 
     title: store.name + ' · ' + dateWithWeek + ' 报货单',
     subtitle: '状态：' + (o.status === 'submitted' ? '已提交' : '草稿') + '　大类/品名/单价 + 数量金额，一页排下',
     dates: [req.params.date], data: singleDateSheetData(req.params.date, data),
-    toolbarHtml: `<button onclick="doPrint(this)">打印</button><button onclick="window.__imgName='oneira-order-${req.params.date}.jpg';saveAsImage(this)">保存为 A4 图片</button><button onclick="goExport(this,'/api/ordering/orders/${req.params.date}/print.pdf?storeId=${store.id}&token='+encodeURIComponent(localStorage.token||''),'正在导出 PDF…')">导出 PDF</button><button onclick="goExport(this,'/api/ordering/print.xlsx?storeId=${store.id}&dates=${req.params.date}&token='+encodeURIComponent(localStorage.token||''),'正在导出 Excel…')">导出 Excel 表格</button>`
+    toolbarHtml: `<button onclick="doPrint(this)">打印</button><button onclick="goExport(this,'/api/ordering/orders/${req.params.date}/print.jpg?storeId=${store.id}&token='+encodeURIComponent(localStorage.token||''),'正在生成图片…')">保存为 A4 图片</button><button onclick="goExport(this,'/api/ordering/orders/${req.params.date}/print.pdf?storeId=${store.id}&token='+encodeURIComponent(localStorage.token||''),'正在导出 PDF…')">导出 PDF</button><button onclick="goExport(this,'/api/ordering/print.xlsx?storeId=${store.id}&dates=${req.params.date}&token='+encodeURIComponent(localStorage.token||''),'正在导出 Excel…')">导出 Excel 表格</button>`
   }));
 });
 app.get('/api/ordering/orders/:date/print.pdf', authQuery(['store','ops','admin']), async (req,res)=>{
@@ -3286,6 +3500,19 @@ app.get('/api/ordering/orders/:date/print.pdf', authQuery(['store','ops','admin'
     res.setHeader('Content-Disposition',`attachment; filename="oneira-order-${req.params.date}.pdf"`);
     res.send(buf);
   }catch(e){ console.error('print.pdf failed', e); res.status(500).send('PDF 生成失败：'+(e && e.message ? e.message : '未知错误')); }
+});
+app.get('/api/ordering/orders/:date/print.jpg', authQuery(['store','ops','admin']), async (req,res)=>{
+  const store=await requireOrderStore(req,res,req.query.storeId);if(!store)return;
+  try{
+    const data=await fetchSingleDateOrderData(store,req.params.date);
+    if(!data)return res.status(404).send('报货单不存在');
+    const o=data.order;
+    const dateWithWeek=req.params.date+' 周'+weekNamesPdf[new Date(req.params.date+'T00:00:00').getDay()];
+    const buf=buildOrderSheetJpeg({title:store.name+' · '+dateWithWeek+' 报货单',subtitle:'状态：'+(o.status==='submitted'?'已提交':'草稿')+'　大类/品名/单价 + 数量金额，一页排下',dates:[req.params.date],data:singleDateSheetData(req.params.date,data)});
+    res.setHeader('Content-Type','image/jpeg');
+    res.setHeader('Content-Disposition',`attachment; filename="oneira-order-${req.params.date}.jpg"`);
+    res.send(buf);
+  }catch(e){ console.error('print.jpg failed', e); res.status(500).send('图片生成失败：'+(e && e.message ? e.message : '未知错误')); }
 });
 app.get('/api/ordering/orders/:date', auth(['store','ops','admin']), async (req,res)=>{const store=await requireOrderStore(req,res,req.query.storeId);if(!store)return;const rows=await q('SELECT o.*,s.name AS store_name FROM daily_orders o JOIN stores s ON s.id=o.store_id WHERE o.store_id=? AND o.order_date=?',[store.id,req.params.date]);if(!rows.length)return res.json({order:null,items:[]});const items=await q('SELECT i.*,pc.name AS current_category FROM daily_order_items i LEFT JOIN ordering_categories c ON c.store_id=? AND c.name=i.category_name LEFT JOIN ordering_products p ON p.id=i.product_id LEFT JOIN ordering_categories pc ON pc.id=p.category_id WHERE i.order_id=? ORDER BY COALESCE(c.sort_order,9999),i.sort_order,i.id',[store.id,rows[0].id]);for(const x of items){x.effective_category=effectiveOrderCategory(x);x.is_pastry=isPastryRow(x.effective_category,x.product_name)}res.json({order:rows[0],items});});
 app.put('/api/ordering/orders/:date', auth(['store','ops','admin']), async (req,res)=>{
