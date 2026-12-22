@@ -2808,8 +2808,13 @@ const ORDER_PASTRY_CATS = ['新西点','千层巴斯克','提拉米苏/泡芙','
    改为分类归一化+关键词识别；分类是其他/网络菜/未分类时再按品名识别（面包品名不误算）。 */
 const normalizeOrderCat = c => String(c||'').trim().replace(/\s+/g,'').replace(/／/g,'/').toLowerCase();
 const ORDER_PASTRY_CAT_SET = new Set(ORDER_PASTRY_CATS.map(normalizeOrderCat));
-function isPastryCategory(cat){ const n=normalizeOrderCat(cat); if(!n)return false; if(ORDER_PASTRY_CAT_SET.has(n))return true; return /西点|蛋糕|千层|巴斯克|提拉米苏|泡芙|半梦甜叙|便当盒|饼干|慕斯|甜品|切块/.test(n); }
-function isPastryRow(category,name){ if(isPastryCategory(category))return true; const n=normalizeOrderCat(category); if(n&&n!=='其他'&&n!=='网络菜'&&n!=='未分类')return false; const nm=String(name||''); if(/吐司|贝果|碱水|马里奥|法棍|菠萝包|蛋挞/.test(nm))return false; return /提拉米苏|巴斯克|千层|慕斯|泡芙|糯叽叽|半梦|方砖|便当盒|黑森林|蛋糕|饼干/.test(nm); }
+function isPastryCategory(cat){ const n=normalizeOrderCat(cat); if(!n)return false; if(ORDER_PASTRY_CAT_SET.has(n))return true; if(['ck','ck3','xd','pastry','dessert'].includes(n))return true; return /西点|蛋糕|千层|巴斯克|提拉米苏|泡芙|半梦甜叙|便当盒|饼干|慕斯|甜品|切块|拿破仑|桃酥|奶糕/.test(n); }
+/* V5.3.94 · 西点占比还是没有（用户 2026-12-22）：真实报货单分类快照不一定是客如云大类名，
+   93 版品名识别被「分类非空且非其他就直接判面包」挡住，分类对不上时西点全算 0。
+   改为分类+品名双识别：品名命中西点关键词或客如云西点品名清单（2026-12-20 导出 66 款）即算西点，
+   不再被分类名挡住；面包品名（吐司/贝果/碱水/马里奥/法棍/菠萝包/蛋挞/可颂/海螺卷）不误算。 */
+const ORDER_PASTRY_NAMES = new Set(['一枕玄夜','传统匠心手作桃酥','半梦青岚','原味提拉米苏','固态杨枝甘露蛋糕','奥利奥草莓慕斯','女王卷','巧克力便当盒','巧克力千层','巧克力奶糕','巧克力小奶糕','巧克力榛子千层','巧克力榛子爆浆牛角包','巧克力草莓蛋糕','布丁草莓蛋糕','帕玛森芝士方砖','开心果树莓巴斯克','开心果树莓方砖','开心果草莓蛋糕','开心果软心巴斯克','意式巧克力酥皮拿破仑','意式开心果酥皮拿破仑','抹茶柚子方砖','抹茶蓝莓方砖','提拉米苏奶油蛋糕','柠檬轻乳酪方砖','栗子森林','栗子蛋糕','梦龙','梦龙巧克力','椰香芋泥芒果','榴莲千层','海盐奥利奥便当盒','海盐奥利奥咸奶油蛋糕','焦糖咖啡方砖','焦糖软心巴斯克','生椰拿铁蛋糕','糯叽叽抹茶巴斯克','糯叽叽草莓巴斯克','糯叽叽蓝莓巴斯克','肉松小贝','芒果巴斯克','芒果提拉米苏','芒果椰香方砖','芒果爆浆牛角包','芝士脆脆棒','茉莉桃桃','草莓提拉米苏','草莓森林','草莓苹果糖','草莓软心巴斯克','草莓酸奶方砖','草莓黑森林','蓝莓假日','蓝莓提拉米苏','蓝莓蛋糕','蓝莓酸奶森林蛋糕','蓝莓酸奶爆浆牛角包','蓝莓酸奶蛋糕','薄巧慕斯','薄荷巧克力方砖','虎皮芋泥卷','香柠酸奶巴斯克','香柠酸奶慕斯巴斯克','黑巧蓝莓巴斯克','黑森林蛋糕']);
+function isPastryRow(category,name){ if(isPastryCategory(category))return true; const nm=String(name||'').trim(); if(ORDER_PASTRY_NAMES.has(nm))return true; if(/吐司|贝果|碱水|马里奥|法棍|菠萝包|蛋挞|可颂|海螺卷|魔法棒/.test(nm)&&!/爆浆牛角包/.test(nm))return false; return /提拉米苏|巴斯克|千层|慕斯|泡芙|糯叽叽|半梦|一枕|方砖|便当盒|黑森林|蛋糕|饼干|拿破仑|桃酥|奶糕|女王卷|肉松小贝|虎皮|爆浆牛角包|森林|布丁/.test(nm); }
 /* 报货明细分类是下单时快照，旧单可能是旧分类名；产品当前分类是已知大类时以当前分类为准识别/分组 */
 function effectiveOrderCategory(item){ const cur=String(item.current_category||'').trim(); if(cur&&REF_CATEGORY_ORDER.includes(cur))return cur; return String(item.category_name||'其他').trim()||'其他'; }
 const fmtAmtSheet = v => { const n = Math.round(Number(v||0)*100)/100; return Number.isInteger(n) ? String(n) : String(n); };
