@@ -1,3 +1,6 @@
+# V5.3.99 — 2026-12-22
+- 引入 GitHub 高分开源素材优化界面（用户 2026-12-22：「你可以用好的素材直接用都行」「github上肯定有高分好看的素材」）：图标全套换 Lucide（github.com/lucide-icons/lucide，ISC 许可证，Copyright (c) 2026 Lucide Icons and Contributors；其中 calendar/chevron-right/clipboard/clock/download/log-out/search/shopping-bag/target/trash/x 等源自 Feather 项目，MIT 许可证，Copyright (c) 2013-present Cole Bemis），2026-12-22 取自官方仓库 icons/*.svg 只内联路径、未运行仓库脚本；官方 24 网格/2px 描边/圆头，导航、卡片、按钮图标统一规格，新增 croissant/cake-slice/wheat/sparkles 等烘焙语义图标备用。质感细节：body 背景加极淡 SVG feTurbulence 噪点纹理去塑料感（静态一层、滚动不重算）、字体栈 Inter 优先+tabular 数字（不外链字体文件）、statIcon 内侧高光柔影、hero 玫紫光晕渐变。单页结构不变，未引入框架，报货大表与打印版式不动。版本四处统一 5.3.99。
+
 # V5.3.98 — 2026-12-22
 - 全站界面质感统一（用户 2026-12-22 总览截图：「总览这里卡片都不一样，不统一，还没质感我需要你把所有界面再优化的流畅有质感懂吗」+「看起来要舒服，不能有bug漏洞」）：一套设计令牌管全站——卡片统一 20px 圆角/紫调细边框/柔和分层阴影/18px 内边距（弹窗内卡片收一档），总览 hero/周期/快捷/指标卡统一 12px 节奏、指标卡等高、图标底统一 40px 同规格软色、数字 tabular 对齐、说明文字降一档不占屏；按钮分级统一（主紫渐变/次白玻璃/危险红，常规 42px、小号 34px，报货工具栏/表格/测算弹窗等密集区保持紧凑不撑大），输入框/分段选择/标签/弹窗/表格/日历同口径。按 frontend-design（克制层级）/liquid-glass lite（静态紫玫微光背景+半透明白面内侧高光，毛玻璃只留浮层，大卡片不挂 backdrop-filter 保滚动流畅）/emil-design-eng 与 animation-performance（动效只 transform/opacity/background-color/box-shadow、160–200ms 强 ease-out、按下即反馈、hover 只在真指针、焦点环、reduced-motion 去位移、reduced-transparency 实底、打印去阴影）优化。功能逻辑、报货大表、打印版式不动。版本四处统一 5.3.98。
 
