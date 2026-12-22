@@ -499,7 +499,7 @@ function buildAllDataWorkbook(d) {
    （id、时间戳、JSON 列的原始值都保留；导出时只去掉 users.password_hash）。
    门店 login_code 保留：它是门店登录必需的，备份的用途就是整库恢复，且文件本身已含全部经营数据。
    导入只认白名单里的表与列，多余键丢弃；JSON 列在入库前 stringify；upsert 按主键 id。 */
-const BACKUP_VERSION = '5.3.94';
+const BACKUP_VERSION = '5.3.95';
 const BACKUP_TABLES = [
   { table: 'stores', columns: ['id','name','address','city','lat','lng','login_code','manager_name','status','created_at'] },
   { table: 'users', columns: ['id','name','store_id','role','created_at'] },
@@ -965,7 +965,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.94-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.95-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -3140,7 +3140,7 @@ app.get('/api/ordering/orders/:date/print.pdf', authQuery(['store','ops','admin'
     res.send(buf);
   }catch(e){ console.error('print.pdf failed', e); res.status(500).send('PDF 生成失败：'+(e && e.message ? e.message : '未知错误')); }
 });
-app.get('/api/ordering/orders/:date', auth(['store','ops','admin']), async (req,res)=>{const store=await requireOrderStore(req,res,req.query.storeId);if(!store)return;const rows=await q('SELECT o.*,s.name AS store_name FROM daily_orders o JOIN stores s ON s.id=o.store_id WHERE o.store_id=? AND o.order_date=?',[store.id,req.params.date]);if(!rows.length)return res.json({order:null,items:[]});res.json({order:rows[0],items:await q('SELECT * FROM daily_order_items WHERE order_id=? ORDER BY category_name,sort_order,id',[rows[0].id])});});
+app.get('/api/ordering/orders/:date', auth(['store','ops','admin']), async (req,res)=>{const store=await requireOrderStore(req,res,req.query.storeId);if(!store)return;const rows=await q('SELECT o.*,s.name AS store_name FROM daily_orders o JOIN stores s ON s.id=o.store_id WHERE o.store_id=? AND o.order_date=?',[store.id,req.params.date]);if(!rows.length)return res.json({order:null,items:[]});const items=await q('SELECT i.*,pc.name AS current_category FROM daily_order_items i LEFT JOIN ordering_categories c ON c.store_id=? AND c.name=i.category_name LEFT JOIN ordering_products p ON p.id=i.product_id LEFT JOIN ordering_categories pc ON pc.id=p.category_id WHERE i.order_id=? ORDER BY COALESCE(c.sort_order,9999),i.sort_order,i.id',[store.id,rows[0].id]);for(const x of items){x.effective_category=effectiveOrderCategory(x);x.is_pastry=isPastryRow(x.effective_category,x.product_name)}res.json({order:rows[0],items});});
 app.put('/api/ordering/orders/:date', auth(['store','ops','admin']), async (req,res)=>{
   const store=await requireOrderStore(req,res,req.body.storeId); if(!store)return;
   const date=req.params.date;
