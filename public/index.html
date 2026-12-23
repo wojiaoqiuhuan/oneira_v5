@@ -2112,7 +2112,10 @@ button.moChip:active{transform:scale(.95)}
 @keyframes isoGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 @media(max-width:640px){.isoBars{min-height:138px;gap:9px}.isoBar{width:24px}.isoBar::before{width:24px}.isoCol{flex-basis:46px}.splashWord{font-size:38px}}
 @media(prefers-reduced-motion:reduce){.splashWord>span,.isoBar{animation:none!important;opacity:1!important;transform:none!important;filter:none!important}.grid .card.stat:first-child{transform:none!important}}
-@media print{.isoBars{display:none!important}.homeHero::before{display:none!important}}
+@media print{.content>.grid{position:relative}
+.gridParticles{position:absolute;inset:-6px;pointer-events:none;z-index:0;opacity:.85}
+.content>.grid>.card.stat{position:relative;z-index:1}
+.isoBars{display:none!important}.homeHero::before{display:none!important}}
 </style>
 
 <style id="oneira-v53110">
@@ -4794,5 +4797,29 @@ let syncReloadTimer=0;function initSocket(){if(window.__socketInit||typeof io!==
  document.documentElement.classList.add('lqg-on');
 }catch(e){}})();
 </script>
-<script>/* V5.3.110 开场点击跳过(倾斜JS已移除去卡) */(function(){var sp=document.getElementById('splash');if(sp)sp.addEventListener('click',function(){if(typeof login==='function')login()})})();</script>
+<script>/* V5.3.110 开场点击跳过 + 四卡开源粒子特效思路(tsParticles类粒子网的轻量原创实现,
+   不引外部库:单canvas罩四卡、粒子数按屏宽22-38、DPR封顶1、离屏/后台暂停、reduced-motion不启动) */
+(function(){var sp=document.getElementById('splash');if(sp)sp.addEventListener('click',function(){if(typeof login==='function')login()});
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+var cv=null,ctx=null,pts=[],raf=0,W=0,H=0,mouse={x:-999,y:-999};
+function resize(){if(!cv)return;var r=cv.parentNode.getBoundingClientRect();W=Math.max(1,r.width+12);H=Math.max(1,r.height+12);cv.width=W;cv.height=H;cv.style.width=W+'px';cv.style.height=H+'px'}
+function seed(){var n=W<640?22:38;pts=[];for(var i=0;i<n;i++)pts.push({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35,r:Math.random()*1.6+.7,c:Math.random()<.5?'139,61,255':'255,79,163'})}
+function frame(){raf=0;if(!cv||!cv.isConnected||document.hidden)return;var r=cv.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight){raf=requestAnimationFrame(frame);return}
+ctx.clearRect(0,0,W,H);
+for(var i=0;i<pts.length;i++){var a=pts[i];a.x+=a.vx;a.y+=a.vy;if(a.x<0||a.x>W)a.vx*=-1;if(a.y<0||a.y>H)a.vy*=-1;
+var dx=a.x-mouse.x,dy=a.y-mouse.y,d2=dx*dx+dy*dy;if(d2<6400&&d2>1){var d=Math.sqrt(d2);a.x+=dx/d*.7;a.y+=dy/d*.7}
+for(var j=i+1;j<pts.length;j++){var b=pts[j],ex=a.x-b.x,ey=a.y-b.y,e2=ex*ex+ey*ey;if(e2<8100){ctx.strokeStyle='rgba(139,61,255,'+(0.16*(1-e2/8100)).toFixed(3)+')';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}}
+ctx.fillStyle='rgba('+a.c+',.75)';ctx.beginPath();ctx.arc(a.x,a.y,a.r,0,6.283);ctx.fill()}
+raf=requestAnimationFrame(frame)}
+function ensure(){var grid=document.querySelector('.content>.grid');if(!grid||grid.querySelector('.gridParticles'))return;
+cv=document.createElement('canvas');cv.className='gridParticles';cv.setAttribute('aria-hidden','true');grid.prepend(cv);ctx=cv.getContext('2d');resize();seed();
+grid.addEventListener('pointermove',function(e){var r=cv.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top},{passive:true});
+grid.addEventListener('pointerleave',function(){mouse.x=-999;mouse.y=-999},{passive:true});
+if(!raf)raf=requestAnimationFrame(frame)}
+var mo=new MutationObserver(function(){if(!document.querySelector('.gridParticles'))ensure()});
+mo.observe(document.body,{childList:true,subtree:true});
+addEventListener('resize',function(){resize();seed()},{passive:true});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&cv&&cv.isConnected&&!raf)raf=requestAnimationFrame(frame)});
+ensure()})();
+</script>
 </body></html>
