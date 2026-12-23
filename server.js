@@ -500,7 +500,7 @@ function buildAllDataWorkbook(d) {
    （id、时间戳、JSON 列的原始值都保留；导出时只去掉 users.password_hash）。
    门店 login_code 保留：它是门店登录必需的，备份的用途就是整库恢复，且文件本身已含全部经营数据。
    导入只认白名单里的表与列，多余键丢弃；JSON 列在入库前 stringify；upsert 按主键 id。 */
-const BACKUP_VERSION = '5.3.121';
+const BACKUP_VERSION = '5.3.122';
 const BACKUP_TABLES = [
   { table: 'stores', columns: ['id','name','address','city','lat','lng','login_code','manager_name','status','created_at'] },
   { table: 'users', columns: ['id','name','store_id','role','created_at'] },
@@ -966,7 +966,7 @@ async function seedOrderingCatalogForStore(storeId) {
   for (let i=0;i<DEFAULT_ORDERING_PRODUCTS.length;i++) { const [sku,name,code,unit,price]=DEFAULT_ORDERING_PRODUCTS[i]; await execSql('INSERT INTO ordering_products(store_id,category_id,sku,name,unit,unit_price,sort_order) VALUES(?,?,?,?,?,?,?)', [storeId,categoryIds[code],sku,name,unit,price,i+1]); }
 }
 async function seedOrderingCatalog() { const stores = await q("SELECT id FROM stores WHERE status='active' ORDER BY id"); for (const store of stores) await seedOrderingCatalogForStore(store.id); }
-app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.121-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
+app.get('/api/health', async (_req, res) => { try { await q('SELECT 1 AS ok'); res.json({ ok: true, version: '5.3.122-manus-space', service: 'oneira-workbench' }); } catch { res.status(503).json({ ok: false }); } });
 /* V5.3.2 · 天气服务端代理：浏览器不直连 Open-Meteo（国内门店手机可能打不开），由服务端代请求
    免费接口（无 Key、无密钥），8 秒超时，10 分钟内存缓存；失败返回 502，前端失败时隐藏天气 chip。 */
 const WX_CACHE = new Map();
@@ -1113,10 +1113,12 @@ app.post('/api/goals', auth(['ops','admin']), async (req,res) => {
   const existing=(await q('SELECT * FROM monthly_goals WHERE store_id=? AND `month`=? AND goal_type=?',[storeId,month,'revenue']))[0];
   if(existing?.locked)return res.status(409).json({error:'该月目标已锁定，请先解锁后再修改'});
   let targets;
-  /* V5.3.121 节假日权重(用户:「下发目标的节日权重好像并没有帮我权重,节假日跟周末你调整下,按道理这俩应该是一种,识别下节假日跟周末或者工作日这样去权重划分」):旧逻辑节假日模式只给节日加权、周末按工作日1算,周末模式只给周末加权,看着像没权重;现统一两档——节假日与周末同为休息日×1.5,工作日(含调休上班)×1。法定节假日/调休表为2026年(与前端日历表对齐,补元旦01-02/01-03),非2026年只按周末识别,不拿2026日期套其他年份 */
+  /* V5.3.122 四档权重(用户:「咋成四挡了,是我要分开选择4个不一样的吗,你分析好我就一种就可以了」「哦哦可以」;按技能 oneira_store_operations_strategy):一种下发方式,系统自动四档——工作日×1、周五×1.35、周六×2.2、周日×2.0(依据12月实收周末/工作日≈2.17、周五单量1.35倍);法定节假日×2.2、长假核心日×2.4,与周末重叠取高不叠加;调休上班按工作日×1;圣诞等烘焙旺日单独上调(不放假也提升),与其它档取高。法定表2026年,非2026只按星期+固定旺日 */
   const holidayDays=new Set(['01-01','01-02','01-03','02-15','02-16','02-17','02-18','02-19','02-20','02-21','02-22','02-23','04-04','04-05','04-06','05-01','05-02','05-03','05-04','05-05','06-19','06-20','06-21','09-25','09-26','09-27','10-01','10-02','10-03','10-04','10-05','10-06','10-07']);
+  const holidayCore=new Set(['01-01','02-17','02-18','05-01','10-01','10-02','10-03']);
   const makeupDays=new Set(['01-04','02-14','02-28','05-09','09-20','10-10']);
-  if(rule==='custom'){if(!Array.isArray(customTargets)||customTargets.length!==days)return res.status(400).json({error:`自定义目标必须提供${days}天数据`});targets=customTargets.map(Number);if(targets.some(x=>!Number.isFinite(x)||x<0)||Math.abs(targets.reduce((a,b)=>a+b,0)-Number(goalValue))>0.01)return res.status(400).json({error:'每日目标之和必须等于月目标'});}else{const weights=Array.from({length:days},(_,i)=>{const key=`${String(m).padStart(2,'0')}-${String(i+1).padStart(2,'0')}`,dow=new Date(y,m-1,i+1).getDay();if(rule!=='holidayWeight'&&rule!=='weekendWeight')return 1;const isMakeup=y===2026&&makeupDays.has(key),isHoliday=y===2026&&holidayDays.has(key),isWeekend=[0,6].includes(dow);return !isMakeup&&(isHoliday||isWeekend)?1.5:1;});const sum=weights.reduce((a,b)=>a+b,0);targets=weights.map(w=>Number(goalValue)*w/sum);}
+  const peakDays={'02-14':1.8,'03-08':1.3,'06-01':1.5,'10-31':1.4,'12-24':1.6,'12-25':1.7};
+  if(rule==='custom'){if(!Array.isArray(customTargets)||customTargets.length!==days)return res.status(400).json({error:`自定义目标必须提供${days}天数据`});targets=customTargets.map(Number);if(targets.some(x=>!Number.isFinite(x)||x<0)||Math.abs(targets.reduce((a,b)=>a+b,0)-Number(goalValue))>0.01)return res.status(400).json({error:'每日目标之和必须等于月目标'});}else{const weights=Array.from({length:days},(_,i)=>{const key=`${String(m).padStart(2,'0')}-${String(i+1).padStart(2,'0')}`,dow=new Date(y,m-1,i+1).getDay();if(rule!=='holidayWeight'&&rule!=='weekendWeight')return 1;let w=dow===5?1.35:dow===6?2.2:dow===0?2.0:1;if(y===2026&&makeupDays.has(key))w=1;if(y===2026&&holidayDays.has(key))w=Math.max(w,holidayCore.has(key)?2.4:2.2);if(peakDays[key])w=Math.max(w,peakDays[key]);return w;});const sum=weights.reduce((a,b)=>a+b,0);targets=weights.map(w=>Number(goalValue)*w/sum);}
   const goal=await inTransaction(async ({q:tq,exec})=>{await exec('INSERT INTO monthly_goals(store_id,`month`,goal_type,goal_value,rule,created_by,version,locked) VALUES(?,?,?,?,?,?,1,?) ON DUPLICATE KEY UPDATE goal_value=VALUES(goal_value),rule=VALUES(rule),created_by=VALUES(created_by),version=version+1,locked=VALUES(locked)',[storeId,month,'revenue',goalValue,rule,req.user.id,locked?1:0]);const g=(await tq('SELECT * FROM monthly_goals WHERE store_id=? AND `month`=? AND goal_type=?',[storeId,month,'revenue']))[0];for(let d=1;d<=days;d++){const dt=`${month}-${String(d).padStart(2,'0')}`;await exec('INSERT INTO tasks(store_id,goal_id,title,target_value,unit,task_date) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE target_value=VALUES(target_value),title=VALUES(title)',[storeId,g.id,title,targets[d-1],'元',dt]);}await exec("UPDATE tasks t JOIN daily_reports r ON r.store_id=t.store_id AND r.report_date=t.task_date SET t.actual_value=COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.received')) AS DECIMAL(14,2)),0),t.status=IF(COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.received')) AS DECIMAL(14,2)),0)>=t.target_value,'done','pending') WHERE t.store_id=? AND t.task_date BETWEEN ? AND ?",[storeId,`${month}-01`,`${month}-${String(days).padStart(2,'0')}`]);await exec('INSERT INTO goal_versions(goal_id,store_id,`month`,version,goal_value,rule,snapshot,changed_by,reason) VALUES(?,?,?,?,?,?,?,?,?)',[g.id,storeId,month,g.version,goalValue,rule,JSON.stringify({targets,title,locked:Boolean(locked)}),req.user.id,String(reason||'')]);return g;});
   await log(req,'upsert','monthly_goals',goal.id,{month,goalValue,rule,locked:Boolean(locked),version:goal.version});changed();res.json(goal);
 });
