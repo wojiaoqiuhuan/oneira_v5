@@ -2465,6 +2465,52 @@ html.animHidden *,.animHidden *::before,.animHidden *::after{animation-play-stat
 @media(prefers-reduced-motion:reduce){.grid .card.stat::before,.grid3 .card.stat::before,.grid .card.stat::after,.grid3 .card.stat::after{animation:none!important}}
 @media print{.grid .card.stat::before,.grid3 .card.stat::before,.grid .card.stat::after,.grid3 .card.stat::after{display:none!important}}
 </style>
+<style id="oneira-v53120">
+/* V5.3.120 全卡流云(用户同意建议:小卡流云、大卡淡一点不要花里胡哨;原话2026-12-24截图:「我发现你只给那几个小卡片加了,这些卡片还只是个
+   静态渐变色,我又找到一个很好的参考,是你的这里卡片效果」参考=Muse资料页人设/记忆卡
+   深色流云晕染):119流云只在.grid/.grid3指标小卡,日报表单等大卡(.card共70处)还是静态
+   渐变。本版全站卡片都加流云晕染流动:.card大卡+homeHero+筛选条+登录卡+周对比条,
+   单层超大云层慢漂移(大卡面积大,只用一层保流畅),色相按序轮换紫玫/青蓝(记忆卡)/
+   玫瑰棕(人设卡)/薄荷紫,每团色三段渐隐边缘化开,整片流走再流回来不是静态渐变。
+   流畅优先:只动transform合成层,离屏暂停观察器扩到全卡(116),无canvas/backdrop/
+   filter动画,reduced-motion全关,打印隐藏。 */
+.card:not(.stat),.pageHead.homeHero,.filters,.loginbox,.weeklyComparisonHero{position:relative;overflow:hidden;isolation:isolate}
+.card:not(.stat),.filters{background:linear-gradient(160deg,rgba(255,255,255,.94),rgba(252,250,255,.88))}
+.card:not(.stat)::before,.pageHead.homeHero::before,.filters::before,.loginbox::before,.weeklyComparisonHero::before{content:'';display:block!important;position:absolute;inset:-55% -35%;z-index:0;pointer-events:none;background:
+ radial-gradient(48% 36% at 80% 26%,rgba(167,139,250,0.29),rgba(167,139,250,0.116) 44%,transparent 76%),
+ radial-gradient(52% 38% at 24% 78%,rgba(244,114,182,0.267),rgba(244,114,182,0.104) 44%,transparent 76%),
+ radial-gradient(46% 34% at 56% 12%,rgba(110,231,183,0.22),rgba(110,231,183,0.087) 44%,transparent 76%),
+ radial-gradient(62% 46% at 10% 18%,rgba(255,255,255,0.6875),rgba(255,255,255,0.25) 48%,transparent 80%);
+ animation:cloudFlow120 24s ease-in-out infinite alternate}
+.card:not(.stat):nth-of-type(2n)::before,.filters::before{background:
+ radial-gradient(48% 36% at 82% 24%,rgba(45,212,191,0.29),rgba(45,212,191,0.116) 44%,transparent 76%),
+ radial-gradient(52% 38% at 22% 80%,rgba(59,130,246,0.255),rgba(59,130,246,0.099) 44%,transparent 76%),
+ radial-gradient(46% 34% at 58% 10%,rgba(167,139,250,0.209),rgba(167,139,250,0.081) 44%,transparent 76%),
+ radial-gradient(62% 46% at 8% 16%,rgba(255,255,255,0.6875),rgba(255,255,255,0.25) 48%,transparent 80%);
+ animation-duration:27s;animation-delay:-12s;animation-direction:alternate-reverse}
+.card:not(.stat):nth-of-type(3n)::before,.weeklyComparisonHero::before{background:
+ radial-gradient(48% 36% at 80% 28%,rgba(217,119,87,0.267),rgba(217,119,87,0.104) 44%,transparent 76%),
+ radial-gradient(52% 38% at 24% 76%,rgba(190,90,110,0.255),rgba(190,90,110,0.099) 44%,transparent 76%),
+ radial-gradient(46% 34% at 56% 12%,rgba(253,186,116,0.232),rgba(253,186,116,0.093) 44%,transparent 76%),
+ radial-gradient(62% 46% at 10% 18%,rgba(255,255,255,0.6875),rgba(255,255,255,0.25) 48%,transparent 80%);
+ animation-duration:26s;animation-delay:-7s}
+.card:not(.stat):nth-of-type(4n)::before,.loginbox::before{background:
+ radial-gradient(48% 36% at 82% 26%,rgba(110,231,183,0.278),rgba(110,231,183,0.11) 44%,transparent 76%),
+ radial-gradient(52% 38% at 22% 78%,rgba(167,139,250,0.278),rgba(167,139,250,0.11) 44%,transparent 76%),
+ radial-gradient(46% 34% at 58% 12%,rgba(249,168,212,0.244),rgba(249,168,212,0.093) 44%,transparent 76%),
+ radial-gradient(62% 46% at 8% 18%,rgba(255,255,255,0.6875),rgba(255,255,255,0.25) 48%,transparent 80%);
+ animation-duration:25s;animation-delay:-16s;animation-direction:alternate-reverse}
+.card:not(.stat)>*,.pageHead.homeHero>*,.filters>*,.loginbox>*,.weeklyComparisonHero>*{position:relative;z-index:1}
+@keyframes cloudFlow120{
+ 0%{transform:translate3d(-9%,-5%,0) rotate(-3deg) scale(1.05)}
+ 50%{transform:translate3d(4%,3%,0) rotate(1deg) scale(1.12)}
+ 100%{transform:translate3d(10%,-6%,0) rotate(4deg) scale(1.07)}}
+@media(max-width:699px){
+ .card:not(.stat)::before,.pageHead.homeHero::before,.filters::before,.loginbox::before,.weeklyComparisonHero::before{inset:-48% -30%;opacity:.92;animation-duration:28s}
+}
+@media(prefers-reduced-motion:reduce){.card:not(.stat)::before,.pageHead.homeHero::before,.filters::before,.loginbox::before,.weeklyComparisonHero::before{animation:none!important}}
+@media print{.card:not(.stat)::before,.pageHead.homeHero::before,.filters::before,.loginbox::before,.weeklyComparisonHero::before{display:none!important}}
+</style>
 </head><body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord" aria-label="oneira梦"><span style="--i:0">o</span><span style="--i:1">n</span><span style="--i:2">e</span><span style="--i:3">i</span><span style="--i:4">r</span><span style="--i:5">a</span><span class="splashMeng" style="--i:6">梦</span><small>ONEIRA · 梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
 <script>/* V5.3.13 启动屏兜底：主脚本 8 秒内未接管时触发；主脚本解析失败则显示刷新按钮（主脚本正常时由 hideSplash 接管，本兜底不触发） */setTimeout(function(){var s=document.getElementById('splash');if(!s||window.__splashDone)return;if(typeof login==='function'){window.__splashDone=true;try{localStorage.removeItem('token')}catch(e){}s.classList.add('splash-hide');setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s)},450);try{login()}catch(e){}}else{var t=s.querySelector('small');if(t)t.textContent='页面加载失败，请刷新页面重试';var b=document.createElement('button');b.className='btn light small';b.style.marginTop='4px';b.textContent='刷新页面';b.onclick=function(){location.reload()};s.appendChild(b)}},8000);</script>
 <div id="app"></div><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>
@@ -3143,7 +3189,7 @@ function normalizeAnalytics(a){const d={totals:{revenue:0,received:0,discounts:0
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,190)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.119</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.120</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 /* V5.3.58 · 图标窄条名称提示改 fixed 独立元素：原 ::after 提示在侧栏层叠上下文内，被内容区卡片（动画 transform 建层）盖住，平板悬停看不到。
    现在提示元素挂在 body 上、position:fixed 按图标 getBoundingClientRect 定位、z-index 9999，不受父容器 overflow/层叠裁剪。
@@ -5103,7 +5149,7 @@ let syncReloadTimer=0;function initSocket(){if(window.__socketInit||typeof io!==
 var seen=new WeakSet(),tracked=[];
 var io=('IntersectionObserver' in window)?new IntersectionObserver(function(es){es.forEach(function(e){e.target.classList.toggle('animOff',!e.isIntersecting)})},{rootMargin:'90px'}):null;
 function scan(){if(!io)return;tracked=tracked.filter(function(el){if(!document.body.contains(el)){io.unobserve(el);return false}return true});
-document.querySelectorAll('.card.stat,.missingOrderBanner,.alertBanner').forEach(function(el){if(!seen.has(el)){seen.add(el);tracked.push(el);io.observe(el)}})}
+document.querySelectorAll('.card,.pageHead.homeHero,.filters,.loginbox,.weeklyComparisonHero,.missingOrderBanner,.alertBanner').forEach(function(el){if(!seen.has(el)){seen.add(el);tracked.push(el);io.observe(el)}})}
 scan();setInterval(scan,1600);
 document.addEventListener('visibilitychange',function(){document.documentElement.classList.toggle('animHidden',document.hidden)});
 }catch(e){}})();</script>
