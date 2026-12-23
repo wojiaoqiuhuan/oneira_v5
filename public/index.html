@@ -2264,6 +2264,45 @@ body::before{display:none!important}
 @media(prefers-reduced-motion:reduce){.missingOrderBanner::before,.alertBanner::before,.missingOrderBanner::after,.alertBanner::after,.moDot,.moDot::before,.moDot::after,.moCount,.moChip.draft,.alertBanner .moChip.warn,.moToggle{animation:none!important}}
 @media print{.missingOrderBanner::before,.alertBanner::before,.missingOrderBanner::after,.alertBanner::after,.moDot::before,.moDot::after{display:none!important}.moDot,.moCount,.moToggle{animation:none!important}}
 </style>
+<style id="oneira-v53116">
+/* V5.3.116 流畅优先美观(用户2026-12-24:「那网站很多动效,你看看我网站内适合用的,
+   要是影响流畅就算了就不用了,一定要保证你做好我的前端流畅度优化的前提去做美观」):
+   先流畅:离屏/后台暂停无限动画(JS IntersectionObserver+visibilitychange)、水墨层
+   inset -60%缩小到-38%减合成面积、去will-change常驻、手机弹窗/底栏backdrop降模糊;
+   再挑 Uiverse 通用思路低成本动效(原创未复制代码):按钮流光扫过、弹窗弹入、
+   toast滑入、导航选中图标弹跳、排行/趋势条生长、页签平滑切换。全部只动
+   transform/opacity、播一次或hover触发,不新增无限动画;影响流畅的(粒子/canvas/
+   全站backdrop/无限扫光)不用。reduced-motion全关,打印隐藏。 */
+/* 流畅:离屏与后台暂停 */
+.animOff,.animOff::before,.animOff::after,.animOff *,.animOff *::before,.animOff *::after{animation-play-state:paused!important}
+html.animHidden *,.animHidden *::before,.animHidden *::after{animation-play-state:paused!important}
+.grid .card.stat::before,.grid3 .card.stat::before{inset:-38%;will-change:auto}
+@media(max-width:699px){.grid .card.stat::before,.grid3 .card.stat::before{inset:-32%}
+.modal{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.mobileNav{-webkit-backdrop-filter:blur(10px) saturate(1.3);backdrop-filter:blur(10px) saturate(1.3)}}
+/* 按钮流光(Uiverse按钮扫光思路):hover/按压扫一次 */
+.btn{position:relative;overflow:hidden}
+.btn::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.45) 50%,transparent 60%);transform:translateX(-130%);transition:transform .55s ease}
+.btn.light::after{background:linear-gradient(105deg,transparent 40%,rgba(139,61,255,.16) 50%,transparent 60%)}
+@media(hover:hover) and (pointer:fine){.btn:hover::after{transform:translateX(130%)}}
+.btn:active::after{transform:translateX(130%);transition-duration:.35s}
+/* 弹窗弹入/toast滑入:播一次 */
+.modal.show .modalbox{animation:modalPop116 .28s cubic-bezier(.16,1,.3,1) both}
+@keyframes modalPop116{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+.toast{animation:toastIn116 .3s cubic-bezier(.16,1,.3,1) both}
+@keyframes toastIn116{from{opacity:0;transform:translate(-50%,12px) scale(.95)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+/* 导航选中图标弹跳/页签平滑 */
+.mobileNav button.on .icon,.nav button.on .navIcon{animation:navPop116 .35s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes navPop116{from{transform:scale(.7)}to{transform:scale(1)}}
+.tabs button{transition:background .2s ease,color .2s ease,box-shadow .2s ease}
+/* 排行/趋势条生长:播一次 */
+.rankTrack i,.trendFill,.barLine i{transform-origin:left;animation:barGrow116 .55s cubic-bezier(.16,1,.3,1) both}
+.barFill{transform-origin:bottom;animation:barGrowY116 .55s cubic-bezier(.16,1,.3,1) both}
+@keyframes barGrow116{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes barGrowY116{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@media(prefers-reduced-motion:reduce){.btn::after{display:none}.modal.show .modalbox,.toast,.mobileNav button.on .icon,.nav button.on .navIcon,.rankTrack i,.trendFill,.barLine i,.barFill{animation:none!important}}
+@media print{.btn::after{display:none!important}}
+</style>
 </head><body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord" aria-label="oneira梦"><span style="--i:0">o</span><span style="--i:1">n</span><span style="--i:2">e</span><span style="--i:3">i</span><span style="--i:4">r</span><span style="--i:5">a</span><span class="splashMeng" style="--i:6">梦</span><small>ONEIRA · 梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
 <script>/* V5.3.13 启动屏兜底：主脚本 8 秒内未接管时触发；主脚本解析失败则显示刷新按钮（主脚本正常时由 hideSplash 接管，本兜底不触发） */setTimeout(function(){var s=document.getElementById('splash');if(!s||window.__splashDone)return;if(typeof login==='function'){window.__splashDone=true;try{localStorage.removeItem('token')}catch(e){}s.classList.add('splash-hide');setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s)},450);try{login()}catch(e){}}else{var t=s.querySelector('small');if(t)t.textContent='页面加载失败，请刷新页面重试';var b=document.createElement('button');b.className='btn light small';b.style.marginTop='4px';b.textContent='刷新页面';b.onclick=function(){location.reload()};s.appendChild(b)}},8000);</script>
 <div id="app"></div><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>
@@ -2943,7 +2982,7 @@ function normalizeAnalytics(a){const d={totals:{revenue:0,received:0,discounts:0
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,190)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.115</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.116</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 /* V5.3.58 · 图标窄条名称提示改 fixed 独立元素：原 ::after 提示在侧栏层叠上下文内，被内容区卡片（动画 transform 建层）盖住，平板悬停看不到。
    现在提示元素挂在 body 上、position:fixed 按图标 getBoundingClientRect 定位、z-index 9999，不受父容器 overflow/层叠裁剪。
@@ -4899,4 +4938,12 @@ let syncReloadTimer=0;function initSocket(){if(window.__socketInit||typeof io!==
 }catch(e){}})();
 </script>
 <script>/* V5.3.112 开场点击跳过（粒子特效已按用户要求去掉） */(function(){var sp=document.getElementById('splash');if(sp)sp.addEventListener('click',function(){if(typeof login==='function')login()})})();</script>
+<script>/* V5.3.116 流畅:离屏/后台暂停无限动画(水墨卡/提示条),IntersectionObserver轻量扫描 */(function(){try{
+var seen=new WeakSet(),tracked=[];
+var io=('IntersectionObserver' in window)?new IntersectionObserver(function(es){es.forEach(function(e){e.target.classList.toggle('animOff',!e.isIntersecting)})},{rootMargin:'90px'}):null;
+function scan(){if(!io)return;tracked=tracked.filter(function(el){if(!document.body.contains(el)){io.unobserve(el);return false}return true});
+document.querySelectorAll('.card.stat,.missingOrderBanner,.alertBanner').forEach(function(el){if(!seen.has(el)){seen.add(el);tracked.push(el);io.observe(el)}})}
+scan();setInterval(scan,1600);
+document.addEventListener('visibilitychange',function(){document.documentElement.classList.toggle('animHidden',document.hidden)});
+}catch(e){}})();</script>
 </body></html>
