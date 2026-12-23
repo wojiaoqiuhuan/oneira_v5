@@ -2511,6 +2511,46 @@ html.animHidden *,.animHidden *::before,.animHidden *::after{animation-play-stat
 @media(prefers-reduced-motion:reduce){.card:not(.stat)::before,.pageHead.homeHero::before,.filters::before,.loginbox::before,.weeklyComparisonHero::before{animation:none!important}}
 @media print{.card:not(.stat)::before,.pageHead.homeHero::before,.filters::before,.loginbox::before,.weeklyComparisonHero::before{display:none!important}}
 </style>
+<style id="oneira-v53123">
+/* V5.3.123 卡片线bug+目标日历仨卡深色流云(用户2026-12-24截图:「被我抓到个bug中间卡片
+   有一条像线一样的」「这块的仨卡片可以做成你这样的吗」参考=Muse资料页人设/记忆深色
+   流云卡):线状伪影来自云层渐变断层/层边——云层放大、background-repeat:no-repeat、
+   每团色多段柔化渐隐、::after显式opacity:1(此前被旧glare的opacity:var(--glare,0)压成0)。
+   目标日历.grid3仨卡改深色流云:一卡紫玫薄荷、二卡青蓝(记忆卡)、三卡玫瑰棕青雾(人设卡),
+   白字保可读,整片晕染流动不是静态渐变。流畅:只动transform,离屏暂停沿116,
+   reduced-motion全关,打印隐藏云层并恢复深字。 */
+.grid .card.stat::before,.grid3 .card.stat::before,.grid .card.stat::after,.grid3 .card.stat::after{background-repeat:no-repeat}
+.grid .card.stat::after,.grid3 .card.stat::after{opacity:1}
+.grid3 .card.stat{background:linear-gradient(160deg,#2a1845,#17102a 72%);color:#fff;border-color:rgba(255,255,255,.16);box-shadow:0 14px 30px rgba(36,18,66,.28),inset 0 1px 0 rgba(255,255,255,.18)}
+.grid3 .card.stat label{color:rgba(255,255,255,.78)}
+.grid3 .card.stat b{color:#fff}
+.grid3 .card.stat small{color:rgba(255,255,255,.66)}
+.grid3 .card.stat .statIcon{background:rgba(255,255,255,.15);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 12px rgba(0,0,0,.25)}
+.grid3 .card.stat::before{inset:-82% -56%;background:
+ radial-gradient(52% 40% at 82% 30%,rgba(110,231,183,.72),rgba(110,231,183,.38) 34%,rgba(110,231,183,.14) 58%,transparent 82%),
+ radial-gradient(56% 42% at 30% 78%,rgba(244,114,182,.68),rgba(244,114,182,.34) 36%,rgba(244,114,182,.12) 60%,transparent 84%),
+ radial-gradient(52% 40% at 58% 16%,rgba(167,139,250,.62),rgba(167,139,250,.30) 36%,rgba(167,139,250,.10) 60%,transparent 84%),
+ radial-gradient(64% 48% at 8% 20%,rgba(255,255,255,.20),rgba(255,255,255,.07) 42%,transparent 78%)}
+.grid3 .card.stat::after{inset:-74% -50%;background:
+ radial-gradient(54% 40% at 24% 28%,rgba(196,181,253,.42),rgba(196,181,253,.18) 38%,transparent 78%),
+ radial-gradient(52% 38% at 74% 72%,rgba(249,168,212,.40),rgba(249,168,212,.16) 38%,transparent 80%),
+ radial-gradient(58% 44% at 90% 10%,rgba(255,255,255,.24),rgba(255,255,255,.08) 40%,transparent 78%)}
+.grid3 .card.stat:nth-child(2){background:linear-gradient(160deg,#0d2b33,#0a1a24 72%)}
+.grid3 .card.stat:nth-child(2)::before{background:
+ radial-gradient(54% 42% at 84% 28%,rgba(45,212,191,.66),rgba(45,212,191,.32) 36%,rgba(45,212,191,.11) 60%,transparent 84%),
+ radial-gradient(56% 42% at 26% 80%,rgba(59,130,246,.58),rgba(59,130,246,.27) 38%,rgba(59,130,246,.09) 62%,transparent 86%),
+ radial-gradient(52% 40% at 56% 14%,rgba(167,139,250,.42),rgba(167,139,250,.18) 38%,transparent 80%),
+ radial-gradient(64% 48% at 6% 18%,rgba(255,255,255,.18),rgba(255,255,255,.06) 42%,transparent 78%)}
+.grid3 .card.stat:nth-child(3){background:linear-gradient(160deg,#33202b,#1d1626 72%)}
+.grid3 .card.stat:nth-child(3)::before{background:
+ radial-gradient(54% 42% at 82% 30%,rgba(94,234,212,.54),rgba(94,234,212,.25) 36%,rgba(94,234,212,.08) 60%,transparent 84%),
+ radial-gradient(56% 42% at 28% 78%,rgba(217,119,87,.58),rgba(217,119,87,.27) 38%,rgba(217,119,87,.09) 62%,transparent 86%),
+ radial-gradient(52% 40% at 58% 16%,rgba(190,90,110,.50),rgba(190,90,110,.22) 38%,transparent 82%),
+ radial-gradient(64% 48% at 8% 20%,rgba(255,255,255,.20),rgba(255,255,255,.07) 42%,transparent 78%)}
+@media(max-width:699px){.grid3 .card.stat::before{inset:-76% -50%}.grid3 .card.stat::after{inset:-68% -44%}}
+@media(prefers-reduced-motion:reduce){.grid3 .card.stat::before,.grid3 .card.stat::after{animation:none!important}}
+@media print{.grid3 .card.stat{background:#fff;color:#111}.grid3 .card.stat label,.grid3 .card.stat b,.grid3 .card.stat small{color:#111}.grid3 .card.stat::before,.grid3 .card.stat::after{display:none!important}}
+</style>
 </head><body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord" aria-label="oneira梦"><span style="--i:0">o</span><span style="--i:1">n</span><span style="--i:2">e</span><span style="--i:3">i</span><span style="--i:4">r</span><span style="--i:5">a</span><span class="splashMeng" style="--i:6">梦</span><small>ONEIRA · 梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
 <script>/* V5.3.13 启动屏兜底：主脚本 8 秒内未接管时触发；主脚本解析失败则显示刷新按钮（主脚本正常时由 hideSplash 接管，本兜底不触发） */setTimeout(function(){var s=document.getElementById('splash');if(!s||window.__splashDone)return;if(typeof login==='function'){window.__splashDone=true;try{localStorage.removeItem('token')}catch(e){}s.classList.add('splash-hide');setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s)},450);try{login()}catch(e){}}else{var t=s.querySelector('small');if(t)t.textContent='页面加载失败，请刷新页面重试';var b=document.createElement('button');b.className='btn light small';b.style.marginTop='4px';b.textContent='刷新页面';b.onclick=function(){location.reload()};s.appendChild(b)}},8000);</script>
 <div id="app"></div><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>
@@ -3189,7 +3229,7 @@ function normalizeAnalytics(a){const d={totals:{revenue:0,received:0,discounts:0
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,190)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.122</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.123</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 /* V5.3.58 · 图标窄条名称提示改 fixed 独立元素：原 ::after 提示在侧栏层叠上下文内，被内容区卡片（动画 transform 建层）盖住，平板悬停看不到。
    现在提示元素挂在 body 上、position:fixed 按图标 getBoundingClientRect 定位、z-index 9999，不受父容器 overflow/层叠裁剪。
