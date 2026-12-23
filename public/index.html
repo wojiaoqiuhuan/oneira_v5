@@ -2597,7 +2597,7 @@ html.animHidden *,.animHidden *::before,.animHidden *::after{animation-play-stat
 @media print{.grid .card.stat{background:#fff;color:#111}.grid .card.stat label,.grid .card.stat b,.grid .card.stat small,.grid .card.stat .statRate{color:#111}.grid .card.stat::before,.grid .card.stat::after{display:none!important}}
 </style>
 <style id="oneira-v53125">
-/* V5.3.125 极光清透+无缝循环(用户2026-12-24:「怎么感觉雾蒙蒙的极光,而且动画会卡一下」
+/* V5.3.125 极光透亮+无缝循环(用户2026-12-24:「怎么感觉雾蒙蒙的极光,而且动画会卡一下」「你这个就很透亮」
    「就是不循环那个动效」):雾=124粉彩低饱和+每层白雾渐变(.20/.24)叠两层+卡片
    backdrop blur/brightness;卡/不循环=119四段关键帧方向反复折返、云层inset-82%/-56%
    约5.6倍卡面积还rotate/scale逼重栅格化。本版:①去白雾、换高饱和宝石色+深底,极光
@@ -2606,35 +2606,35 @@ html.animHidden *,.animHidden *::before,.animHidden *::after{animation-play-stat
    缩层去rotate/scale。手机关第二层减半合成。流畅优先,离屏暂停沿116,
    reduced-motion全关,打印恢复深字。 */
 .card.stat{-webkit-backdrop-filter:none;backdrop-filter:none}
-.grid .card.stat,.grid3 .card.stat{background:linear-gradient(155deg,#1b0f38,#0d0620 74%)}
+.grid .card.stat,.grid3 .card.stat{background:linear-gradient(155deg,#2a1660,#150a38 74%)}
 .grid .card.stat::before,.grid3 .card.stat::before{inset:-30% -20%;background:
- radial-gradient(58% 42% at 86% 26%,rgba(16,217,160,.92),rgba(16,217,160,.42) 40%,transparent 72%),
- radial-gradient(62% 46% at 24% 88%,rgba(217,70,239,.88),rgba(217,70,239,.38) 42%,transparent 74%),
- radial-gradient(56% 42% at 60% 10%,rgba(124,58,237,.90),rgba(124,58,237,.40) 42%,transparent 74%);
+ radial-gradient(58% 42% at 86% 26%,rgba(64,255,196,.95),rgba(16,217,160,.48) 40%,transparent 72%),
+ radial-gradient(62% 46% at 24% 88%,rgba(240,120,255,.92),rgba(217,70,239,.44) 42%,transparent 74%),
+ radial-gradient(56% 42% at 60% 10%,rgba(167,120,255,.94),rgba(124,58,237,.46) 42%,transparent 74%);
  animation:auroraFlow125 17s ease-in-out infinite alternate}
 .grid .card.stat::after,.grid3 .card.stat::after{inset:-26% -18%;background:
- radial-gradient(52% 38% at 16% 24%,rgba(56,189,248,.62),rgba(56,189,248,.24) 44%,transparent 74%),
- radial-gradient(54% 40% at 80% 84%,rgba(244,114,182,.58),rgba(244,114,182,.22) 44%,transparent 76%);
+ radial-gradient(52% 38% at 16% 24%,rgba(125,220,255,.72),rgba(56,189,248,.30) 44%,transparent 74%),
+ radial-gradient(54% 40% at 80% 84%,rgba(255,170,220,.68),rgba(244,114,182,.28) 44%,transparent 76%);
  animation:auroraCounter125 21s ease-in-out infinite alternate}
-.grid .card.stat:nth-child(2),.grid3 .card.stat:nth-child(2){background:linear-gradient(155deg,#04222b,#03121c 74%)}
+.grid .card.stat:nth-child(2),.grid3 .card.stat:nth-child(2){background:linear-gradient(155deg,#073a47,#04222e 74%)}
 .grid .card.stat:nth-child(2)::before,.grid3 .card.stat:nth-child(2)::before{background:
- radial-gradient(58% 42% at 86% 24%,rgba(20,230,200,.92),rgba(20,230,200,.42) 40%,transparent 72%),
- radial-gradient(62% 46% at 22% 90%,rgba(37,99,235,.90),rgba(37,99,235,.40) 42%,transparent 74%),
- radial-gradient(56% 42% at 58% 8%,rgba(6,182,212,.88),rgba(6,182,212,.38) 42%,transparent 74%);
+ radial-gradient(58% 42% at 86% 24%,rgba(80,255,226,.95),rgba(20,230,200,.48) 40%,transparent 72%),
+ radial-gradient(62% 46% at 22% 90%,rgba(96,165,255,.94),rgba(37,99,235,.46) 42%,transparent 74%),
+ radial-gradient(56% 42% at 58% 8%,rgba(80,225,255,.92),rgba(6,182,212,.44) 42%,transparent 74%);
  animation-duration:19s;animation-delay:-8s;animation-direction:alternate-reverse}
 .grid .card.stat:nth-child(2)::after,.grid3 .card.stat:nth-child(2)::after{animation-duration:16s;animation-delay:-5s}
-.grid .card.stat:nth-child(3),.grid3 .card.stat:nth-child(3){background:linear-gradient(155deg,#2b0f1e,#160818 74%)}
+.grid .card.stat:nth-child(3),.grid3 .card.stat:nth-child(3){background:linear-gradient(155deg,#451a30,#220c20 74%)}
 .grid .card.stat:nth-child(3)::before,.grid3 .card.stat:nth-child(3)::before{background:
- radial-gradient(58% 42% at 86% 26%,rgba(45,225,205,.88),rgba(45,225,205,.40) 40%,transparent 72%),
- radial-gradient(62% 46% at 24% 88%,rgba(244,90,60,.88),rgba(244,90,60,.38) 42%,transparent 74%),
- radial-gradient(56% 42% at 60% 10%,rgba(219,39,119,.90),rgba(219,39,119,.40) 42%,transparent 74%);
+ radial-gradient(58% 42% at 86% 26%,rgba(110,255,235,.92),rgba(45,225,205,.46) 40%,transparent 72%),
+ radial-gradient(62% 46% at 24% 88%,rgba(255,150,110,.92),rgba(244,90,60,.44) 42%,transparent 74%),
+ radial-gradient(56% 42% at 60% 10%,rgba(255,110,180,.94),rgba(219,39,119,.46) 42%,transparent 74%);
  animation-duration:16s;animation-delay:-11s}
 .grid .card.stat:nth-child(3)::after,.grid3 .card.stat:nth-child(3)::after{animation-duration:20s;animation-delay:-9s;animation-direction:alternate-reverse}
-.grid .card.stat:nth-child(4){background:linear-gradient(155deg,#1d1038,#0e0722 74%)}
+.grid .card.stat:nth-child(4){background:linear-gradient(155deg,#2e1a5c,#180c3a 74%)}
 .grid .card.stat:nth-child(4)::before{background:
- radial-gradient(58% 42% at 86% 24%,rgba(251,146,60,.90),rgba(251,146,60,.40) 40%,transparent 72%),
- radial-gradient(62% 46% at 22% 90%,rgba(236,72,153,.90),rgba(236,72,153,.40) 42%,transparent 74%),
- radial-gradient(56% 42% at 58% 8%,rgba(139,92,246,.92),rgba(139,92,246,.42) 42%,transparent 74%);
+ radial-gradient(58% 42% at 86% 24%,rgba(255,190,110,.94),rgba(251,146,60,.46) 40%,transparent 72%),
+ radial-gradient(62% 46% at 22% 90%,rgba(255,130,200,.94),rgba(236,72,153,.46) 42%,transparent 74%),
+ radial-gradient(56% 42% at 58% 8%,rgba(190,150,255,.95),rgba(139,92,246,.48) 42%,transparent 74%);
  animation-duration:18s;animation-delay:-6s;animation-direction:alternate-reverse}
 .grid .card.stat:nth-child(4)::after{animation-duration:17s;animation-delay:-13s}
 .grid .card.stat:nth-child(n+5)::before{animation-duration:18s;animation-delay:-9s}
