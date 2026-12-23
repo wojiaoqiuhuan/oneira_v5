@@ -2596,6 +2596,61 @@ html.animHidden *,.animHidden *::before,.animHidden *::after{animation-play-stat
 @media(prefers-reduced-motion:reduce){.grid .card.stat::before,.grid .card.stat::after{animation:none!important}}
 @media print{.grid .card.stat{background:#fff;color:#111}.grid .card.stat label,.grid .card.stat b,.grid .card.stat small,.grid .card.stat .statRate{color:#111}.grid .card.stat::before,.grid .card.stat::after{display:none!important}}
 </style>
+<style id="oneira-v53125">
+/* V5.3.125 极光清透+无缝循环(用户2026-12-24:「怎么感觉雾蒙蒙的极光,而且动画会卡一下」
+   「就是不循环那个动效」):雾=124粉彩低饱和+每层白雾渐变(.20/.24)叠两层+卡片
+   backdrop blur/brightness;卡/不循环=119四段关键帧方向反复折返、云层inset-82%/-56%
+   约5.6倍卡面积还rotate/scale逼重栅格化。本版:①去白雾、换高饱和宝石色+深底,极光
+   清透有光带感;②去backdrop-filter;③云层缩到-30%/-20%(约2倍面积),只translate3d
+   两帧往返alternate——到头速度归零再反向,无跳帧无折返卡顿,真无缝循环;大卡流云同理
+   缩层去rotate/scale。手机关第二层减半合成。流畅优先,离屏暂停沿116,
+   reduced-motion全关,打印恢复深字。 */
+.card.stat{-webkit-backdrop-filter:none;backdrop-filter:none}
+.grid .card.stat,.grid3 .card.stat{background:linear-gradient(155deg,#1b0f38,#0d0620 74%)}
+.grid .card.stat::before,.grid3 .card.stat::before{inset:-30% -20%;background:
+ radial-gradient(58% 42% at 86% 26%,rgba(16,217,160,.92),rgba(16,217,160,.42) 40%,transparent 72%),
+ radial-gradient(62% 46% at 24% 88%,rgba(217,70,239,.88),rgba(217,70,239,.38) 42%,transparent 74%),
+ radial-gradient(56% 42% at 60% 10%,rgba(124,58,237,.90),rgba(124,58,237,.40) 42%,transparent 74%);
+ animation:auroraFlow125 17s ease-in-out infinite alternate}
+.grid .card.stat::after,.grid3 .card.stat::after{inset:-26% -18%;background:
+ radial-gradient(52% 38% at 16% 24%,rgba(56,189,248,.62),rgba(56,189,248,.24) 44%,transparent 74%),
+ radial-gradient(54% 40% at 80% 84%,rgba(244,114,182,.58),rgba(244,114,182,.22) 44%,transparent 76%);
+ animation:auroraCounter125 21s ease-in-out infinite alternate}
+.grid .card.stat:nth-child(2),.grid3 .card.stat:nth-child(2){background:linear-gradient(155deg,#04222b,#03121c 74%)}
+.grid .card.stat:nth-child(2)::before,.grid3 .card.stat:nth-child(2)::before{background:
+ radial-gradient(58% 42% at 86% 24%,rgba(20,230,200,.92),rgba(20,230,200,.42) 40%,transparent 72%),
+ radial-gradient(62% 46% at 22% 90%,rgba(37,99,235,.90),rgba(37,99,235,.40) 42%,transparent 74%),
+ radial-gradient(56% 42% at 58% 8%,rgba(6,182,212,.88),rgba(6,182,212,.38) 42%,transparent 74%);
+ animation-duration:19s;animation-delay:-8s;animation-direction:alternate-reverse}
+.grid .card.stat:nth-child(2)::after,.grid3 .card.stat:nth-child(2)::after{animation-duration:16s;animation-delay:-5s}
+.grid .card.stat:nth-child(3),.grid3 .card.stat:nth-child(3){background:linear-gradient(155deg,#2b0f1e,#160818 74%)}
+.grid .card.stat:nth-child(3)::before,.grid3 .card.stat:nth-child(3)::before{background:
+ radial-gradient(58% 42% at 86% 26%,rgba(45,225,205,.88),rgba(45,225,205,.40) 40%,transparent 72%),
+ radial-gradient(62% 46% at 24% 88%,rgba(244,90,60,.88),rgba(244,90,60,.38) 42%,transparent 74%),
+ radial-gradient(56% 42% at 60% 10%,rgba(219,39,119,.90),rgba(219,39,119,.40) 42%,transparent 74%);
+ animation-duration:16s;animation-delay:-11s}
+.grid .card.stat:nth-child(3)::after,.grid3 .card.stat:nth-child(3)::after{animation-duration:20s;animation-delay:-9s;animation-direction:alternate-reverse}
+.grid .card.stat:nth-child(4){background:linear-gradient(155deg,#1d1038,#0e0722 74%)}
+.grid .card.stat:nth-child(4)::before{background:
+ radial-gradient(58% 42% at 86% 24%,rgba(251,146,60,.90),rgba(251,146,60,.40) 40%,transparent 72%),
+ radial-gradient(62% 46% at 22% 90%,rgba(236,72,153,.90),rgba(236,72,153,.40) 42%,transparent 74%),
+ radial-gradient(56% 42% at 58% 8%,rgba(139,92,246,.92),rgba(139,92,246,.42) 42%,transparent 74%);
+ animation-duration:18s;animation-delay:-6s;animation-direction:alternate-reverse}
+.grid .card.stat:nth-child(4)::after{animation-duration:17s;animation-delay:-13s}
+.grid .card.stat:nth-child(n+5)::before{animation-duration:18s;animation-delay:-9s}
+.grid .card.stat:nth-child(n+5)::after{animation-duration:21s;animation-delay:-6s;animation-direction:alternate-reverse}
+@keyframes auroraFlow125{from{transform:translate3d(-6%,-3%,0)}to{transform:translate3d(6%,3%,0)}}
+@keyframes auroraCounter125{from{transform:translate3d(5%,3%,0)}to{transform:translate3d(-5%,-3%,0)}}
+.card:not(.stat)::before,.pageHead.homeHero::before,.filters::before,.loginbox::before,.weeklyComparisonHero::before{inset:-24% -15%;animation:cloudFlow125 26s ease-in-out infinite alternate}
+@keyframes cloudFlow125{from{transform:translate3d(-5%,-3%,0)}to{transform:translate3d(5%,3%,0)}}
+@media(max-width:699px){
+ .grid .card.stat::before,.grid3 .card.stat::before{inset:-26% -17%}
+ .grid .card.stat::after,.grid3 .card.stat::after{display:none!important}
+ .card:not(.stat)::before,.pageHead.homeHero::before,.filters::before,.loginbox::before,.weeklyComparisonHero::before{inset:-22% -13%;animation-duration:30s}
+}
+@media(prefers-reduced-motion:reduce){.grid .card.stat::before,.grid3 .card.stat::before,.grid .card.stat::after,.grid3 .card.stat::after,.card:not(.stat)::before,.pageHead.homeHero::before,.filters::before,.loginbox::before,.weeklyComparisonHero::before{animation:none!important}}
+@media print{.grid .card.stat,.grid3 .card.stat{background:#fff;color:#111}.grid .card.stat label,.grid3 .card.stat label,.grid .card.stat b,.grid3 .card.stat b,.grid .card.stat small,.grid3 .card.stat small,.grid .card.stat .statRate{color:#111}.grid .card.stat::before,.grid3 .card.stat::before,.grid .card.stat::after,.grid3 .card.stat::after{display:none!important}}
+</style>
 </head><body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord" aria-label="oneira梦"><span style="--i:0">o</span><span style="--i:1">n</span><span style="--i:2">e</span><span style="--i:3">i</span><span style="--i:4">r</span><span style="--i:5">a</span><span class="splashMeng" style="--i:6">梦</span><small>ONEIRA · 梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
 <script>/* V5.3.13 启动屏兜底：主脚本 8 秒内未接管时触发；主脚本解析失败则显示刷新按钮（主脚本正常时由 hideSplash 接管，本兜底不触发） */setTimeout(function(){var s=document.getElementById('splash');if(!s||window.__splashDone)return;if(typeof login==='function'){window.__splashDone=true;try{localStorage.removeItem('token')}catch(e){}s.classList.add('splash-hide');setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s)},450);try{login()}catch(e){}}else{var t=s.querySelector('small');if(t)t.textContent='页面加载失败，请刷新页面重试';var b=document.createElement('button');b.className='btn light small';b.style.marginTop='4px';b.textContent='刷新页面';b.onclick=function(){location.reload()};s.appendChild(b)}},8000);</script>
 <div id="app"></div><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>
@@ -3274,7 +3329,7 @@ function normalizeAnalytics(a){const d={totals:{revenue:0,received:0,discounts:0
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},450);return true}
 function afterSplash(fn){if(hideSplash()){setTimeout(fn,190)}else{fn()}}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.124</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.125</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 /* V5.3.58 · 图标窄条名称提示改 fixed 独立元素：原 ::after 提示在侧栏层叠上下文内，被内容区卡片（动画 transform 建层）盖住，平板悬停看不到。
    现在提示元素挂在 body 上、position:fixed 按图标 getBoundingClientRect 定位、z-index 9999，不受父容器 overflow/层叠裁剪。
