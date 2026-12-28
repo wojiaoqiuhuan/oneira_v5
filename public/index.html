@@ -2739,7 +2739,7 @@ body:not(.refWide) .shell{padding-bottom:68px!important}
 </style>
 
 <style id="oneira-ui-v53137">
-/* V5.3.137 UI:顶部简化/没报提示收起/报货品名加宽/底部导航小巧沉浸 */
+/* V5.3.138 UI:顶部简化/没报提示收起/报货品名加宽/底部导航小巧沉浸 */
 @media (max-width:900px){
  .top .brandline small{display:none!important}
  .topright .chip:not(.roleChip){display:none!important}
@@ -2758,6 +2758,17 @@ body:not(.refWide) .shell{padding-bottom:68px!important}
  .mobileNav .mnavBtn svg{width:20px!important;height:20px!important}
  .mobileNav .mnavPlus{width:38px!important;height:38px!important;font-size:20px!important;transform:none!important;box-shadow:0 4px 12px rgba(104,39,138,.35)!important}
  body:not(.refWide) .shell{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))!important}
+}
+</style>
+
+<style id="oneira-nav-restore-v53138">
+/* V5.3.138 底部导航恢复上一版质感并收窄小巧 */
+@media (max-width:900px){
+ .mobileNav{width:86%!important;max-width:360px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;height:60px!important;min-height:60px!important;bottom:calc(6px + min(env(safe-area-inset-bottom,0px),10px))!important;border-radius:28px!important;padding:6px 10px!important;background:rgba(255,255,255,.88)!important;backdrop-filter:blur(20px) saturate(1.35)!important;-webkit-backdrop-filter:blur(20px) saturate(1.35)!important;border:1px solid rgba(255,255,255,.9)!important;box-shadow:0 10px 28px rgba(54,42,70,.16),inset 0 1px 0 rgba(255,255,255,.9)!important;grid-template-columns:1fr 1fr 44px 1fr 1fr!important;align-items:center!important}
+ .mnavBtn{font-size:11px!important;gap:2px!important;min-height:48px!important;padding:4px 2px!important}
+ .mnavBtn svg{width:22px!important;height:22px!important}
+ .mnavPlus{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;font-size:22px!important;border-radius:50%!important;background:linear-gradient(180deg,#a06ee8,#7657d9)!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 16px rgba(118,87,217,.38)!important;transform:none!important}
+ body:not(.refWide) .shell{padding-bottom:76px!important}
 }
 </style>
 </head><body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord" aria-label="oneira梦"><span style="--i:0">o</span><span style="--i:1">n</span><span style="--i:2">e</span><span style="--i:3">i</span><span style="--i:4">r</span><span style="--i:5">a</span><span class="splashMeng" style="--i:6">梦</span><small>ONEIRA · 梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
