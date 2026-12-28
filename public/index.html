@@ -2739,7 +2739,7 @@ body:not(.refWide) .shell{padding-bottom:68px!important}
 </style>
 
 <style id="oneira-ui-v53137">
-/* V5.3.138 UI:顶部简化/没报提示收起/报货品名加宽/底部导航小巧沉浸 */
+/* V5.3.139 UI:顶部简化/没报提示收起/报货品名加宽/底部导航小巧沉浸 */
 @media (max-width:900px){
  .top .brandline small{display:none!important}
  .topright .chip:not(.roleChip){display:none!important}
@@ -2762,13 +2762,27 @@ body:not(.refWide) .shell{padding-bottom:68px!important}
 </style>
 
 <style id="oneira-nav-restore-v53138">
-/* V5.3.138 底部导航恢复上一版质感并收窄小巧 */
+/* V5.3.139 底部导航恢复上一版质感并收窄小巧 */
 @media (max-width:900px){
  .mobileNav{width:86%!important;max-width:360px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;height:60px!important;min-height:60px!important;bottom:calc(6px + min(env(safe-area-inset-bottom,0px),10px))!important;border-radius:28px!important;padding:6px 10px!important;background:rgba(255,255,255,.88)!important;backdrop-filter:blur(20px) saturate(1.35)!important;-webkit-backdrop-filter:blur(20px) saturate(1.35)!important;border:1px solid rgba(255,255,255,.9)!important;box-shadow:0 10px 28px rgba(54,42,70,.16),inset 0 1px 0 rgba(255,255,255,.9)!important;grid-template-columns:1fr 1fr 44px 1fr 1fr!important;align-items:center!important}
  .mnavBtn{font-size:11px!important;gap:2px!important;min-height:48px!important;padding:4px 2px!important}
  .mnavBtn svg{width:22px!important;height:22px!important}
  .mnavPlus{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;font-size:22px!important;border-radius:50%!important;background:linear-gradient(180deg,#a06ee8,#7657d9)!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 16px rgba(118,87,217,.38)!important;transform:none!important}
  body:not(.refWide) .shell{padding-bottom:76px!important}
+}
+</style>
+
+<style id="oneira-glass-v53139">
+/* V5.3.139 按 liquid-glass/apple-design/mobile-native/emil 规范:高光边+内侧亮边+saturate+按下即时反馈 */
+@media (max-width:900px){
+ .mobileNav{background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.52))!important;backdrop-filter:blur(14px) saturate(1.7) brightness(1.05)!important;-webkit-backdrop-filter:blur(14px) saturate(1.7) brightness(1.05)!important;border:1px solid rgba(255,255,255,.75)!important;box-shadow:0 12px 32px rgba(54,42,70,.18),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35),inset 1px 0 0 rgba(255,255,255,.45),inset -1px 0 0 rgba(255,255,255,.45)!important}
+ .mnavBtn{transition:transform 160ms cubic-bezier(.22,1,.36,1),color 160ms ease-out!important;-webkit-tap-highlight-color:transparent;user-select:none}
+ .mnavBtn:active{transform:scale(.94)!important}
+ .mnavPlus{transition:transform 180ms cubic-bezier(.34,1.56,.64,1)!important;-webkit-tap-highlight-color:transparent}
+ .mnavPlus:active{transform:scale(.92)!important}
+ .topright .roleChip{width:40px!important;height:40px!important;padding:0!important;border-radius:50%!important;display:grid!important;place-items:center!important;background:linear-gradient(145deg,rgba(255,255,255,.75),rgba(255,255,255,.42))!important;backdrop-filter:blur(12px) saturate(1.7) brightness(1.06)!important;-webkit-backdrop-filter:blur(12px) saturate(1.7) brightness(1.06)!important;border:1px solid rgba(255,255,255,.8)!important;box-shadow:0 6px 18px rgba(54,42,70,.14),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35)!important;transition:transform 160ms cubic-bezier(.22,1,.36,1)!important;-webkit-tap-highlight-color:transparent}
+ .topright .roleChip:active{transform:scale(.93)!important}
+ .topright .roleAvatar{width:auto!important;height:auto!important;background:transparent!important;color:#68278a!important;font-size:15px!important;font-weight:700!important;display:grid!important;place-items:center!important;line-height:1!important}
 }
 </style>
 </head><body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord" aria-label="oneira梦"><span style="--i:0">o</span><span style="--i:1">n</span><span style="--i:2">e</span><span style="--i:3">i</span><span style="--i:4">r</span><span style="--i:5">a</span><span class="splashMeng" style="--i:6">梦</span><small>ONEIRA · 梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
