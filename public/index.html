@@ -2885,6 +2885,30 @@ body:not(.refWide) .shell{padding-bottom:68px!important}
  .mobileNav>button.mnavPlus .icon svg path{fill:none!important;stroke:#fff!important;stroke-width:3.4!important;stroke-linecap:round!important}
 }
 </style>
+<style id="oneira-perf-v53148">
+/* V5.3.148 流畅修复(用户2026-12-28:变得不流畅不丝滑,切换界面卡顿):
+   根因:抽屉导航backdrop blur(14px)saturate(1.7)+头像blur(12px)常驻浮在
+   内容上,滚动/切换时每帧对下方大面积重算模糊;每张卡::before流云层
+   inset-48%/-30%(约2倍卡面积)无限流动+指标卡极光inset-76%大层,同屏
+   多层合成;切换页contentRise对所有顶层块.28s+延迟逐个升起,和整页
+   innerHTML重渲染叠加掉帧。优化只降成本不改样子:导航/头像模糊半径
+   砍半+底色提不透明度(观感不变),流云/极光层缩小到刚够位移,切换
+   只标题行轻升.18s无延迟,提示条扫光停(圆点脉冲保留),书签弹簧保留
+   transform。离屏暂停沿116。 */
+@media (max-width:900px){
+ .mobileNav{background:linear-gradient(180deg,rgba(255,255,255,.84),rgba(255,255,255,.68))!important;backdrop-filter:blur(6px) saturate(1.25)!important;-webkit-backdrop-filter:blur(6px) saturate(1.25)!important}
+ .topright .roleChip{background:linear-gradient(145deg,rgba(255,255,255,.88),rgba(255,255,255,.62))!important;backdrop-filter:blur(6px) saturate(1.3)!important;-webkit-backdrop-filter:blur(6px) saturate(1.3)!important}
+ .content>.card,.content>.grid,.content>.grid3,.content>.split,.content>.filters{animation:none!important}
+ .content>.pageHead{animation-duration:.18s!important;animation-delay:0s!important}
+ .missingOrderBanner::after,.alertBanner::after{animation:none!important}
+}
+@media (max-width:699px){
+ .card:not(.stat)::before,.pageHead.homeHero::before,.filters::before,.loginbox::before,.weeklyComparisonHero::before{inset:-24% -15%!important;animation-name:cloudFlow148!important}
+ .grid .card.stat::before,.grid3 .card.stat::before{inset:-42% -30%!important;animation-name:auroraFlow148!important}
+ @keyframes cloudFlow148{from{transform:translate3d(-5%,-3%,0)}to{transform:translate3d(5%,3%,0)}}
+ @keyframes auroraFlow148{from{transform:translate3d(-7%,-4%,0)}to{transform:translate3d(7%,4%,0)}}
+}
+</style>
 </head><body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord" aria-label="oneira梦"><span style="--i:0">o</span><span style="--i:1">n</span><span style="--i:2">e</span><span style="--i:3">i</span><span style="--i:4">r</span><span style="--i:5">a</span><span class="splashMeng" style="--i:6">梦</span><small>ONEIRA · 梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
 <script>/* V5.3.13 启动屏兜底：主脚本 8 秒内未接管时触发；主脚本解析失败则显示刷新按钮（主脚本正常时由 hideSplash 接管，本兜底不触发） */setTimeout(function(){var s=document.getElementById('splash');if(!s||window.__splashDone)return;if(typeof login==='function'){window.__splashDone=true;try{localStorage.removeItem('token')}catch(e){}s.classList.add('splash-hide');setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s)},450);try{login()}catch(e){}}else{var t=s.querySelector('small');if(t)t.textContent='页面加载失败，请刷新页面重试';var b=document.createElement('button');b.className='btn light small';b.style.marginTop='4px';b.textContent='刷新页面';b.onclick=function(){location.reload()};s.appendChild(b)}},8000);</script>
 <div id="app"></div><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>
