@@ -2,10 +2,11 @@
 
 > 面向连锁烘焙门店的手机优先运营工作台：日报、目标、报货、经营分析、反馈和审计在同一条数据链路内闭环。
 
-- **正式地址**：<https://oneira-4v8y8pei.manus.space>
+- **正式地址**：<https://oneirav5-production.up.railway.app>
+- **原地址**：https://oneira-4v8y8pei.manus.space（Manus，已停用）
 - **GitHub**：<https://github.com/wojiaoqiuhuan/oneira_v5>
-- **运行方式**：Manus Space Server + Managed MySQL
-- **当前版本**：V5.3.26（持续增量更新）
+- **运行方式**：Railway（Node.js + MySQL）
+- **当前版本**：V5.3.151（持续增量更新）
 
 ## 项目定位
 
@@ -73,7 +74,7 @@ ONEIRA 不是传统 ERP 后台，而是面向手机端工作的轻量化经营�
 ## 技术架构
 
 - **Backend**：Node.js、Express 5、Socket.IO
-- **Database**：Manus Space Managed MySQL，`mysql2`
+- **Database**：Railway MySQL，`mysql2`
 - **Auth**：JWT + bcryptjs，支持 Header / 查询参数令牌
 - **Frontend**：单页 Web App，原生 HTML/CSS/JavaScript，移动端优先
 - **Import/Export**：`xlsx`，支持 Excel 批量导入、差异预览和导出
@@ -81,7 +82,7 @@ ONEIRA 不是传统 ERP 后台，而是面向手机端工作的轻量化经营�
 - **Health check**：`GET /api/health`
 - **Route manifest**：`public/manus-routes.json`
 
-项目不使用 Supabase、Render、Railway，也不把浏览器 `localStorage` 当作业务数据库。
+项目部署在 Railway，也不把浏览器 `localStorage` 当作业务数据库。
 
 ## 项目结构
 
