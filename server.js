@@ -38,7 +38,13 @@ for (const [iconPath, iconB64] of Object.entries(PWA_ICONS)) {
   });
 }
 /* V5.3.86 同步提速：gzip 压缩 JSON/文本响应（index.html 629K→约168K，接口 JSON 同比缩小），静态资源长缓存、index.html 不缓存保新版 */
-app.use((req,res,next)=>{ if(!/\bgzip\b/.test(req.headers['accept-encoding']||'')) return next(); const send=res.send.bind(res); res.send=body=>{ try{ const buf=Buffer.isBuffer(body)?body:Buffer.from(typeof body==='string'?body:JSON.stringify(body??'')); const type=String(res.get('Content-Type')||''); if(buf.length>1024 && /json|text|javascript|html|css|svg/.test(type) && !res.get('Content-Encoding')){ const gz=zlib.gzipSync(buf,{level:6}); res.set({'Content-Encoding':'gzip','Content-Length':gz.length,'Vary':'Accept-Encoding'}); return send(gz); } }catch{} return send(body); }; next(); });
+// V5.3.130 gzip：缓冲 write/end 统一压缩（含 express.static/sendFile 的首页 HTML，此前只压 res.send 漏了静态文件）
+app.use((req,res,next)=>{ if(req.method==='HEAD'||!/\bgzip\b/.test(req.headers['accept-encoding']||'')||req.headers.range) return next(); const chunks=[]; const write=res.write.bind(res), end=res.end.bind(res); let done=false, pass=false; const compressible=()=>/json|text|javascript|html|css|svg/.test(String(res.get('Content-Type')||''));
+ res.write=(chunk,enc,cb)=>{ if(pass) return write(chunk,enc,cb); if(res.headersSent||(res.get('Content-Type')&&!compressible())){ pass=true; for(const c of chunks) write(c); chunks.length=0; return write(chunk,enc,cb); } if(chunk) chunks.push(Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk,typeof enc==='string'?enc:undefined)); if(typeof enc==='function')enc(); else if(cb)cb(); return true; };
+ res.end=(chunk,enc,cb)=>{ if(pass) return end(chunk,enc,cb); if(done) return res; done=true; if(chunk&&typeof chunk!=='function') chunks.push(Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk,typeof enc==='string'?enc:undefined)); const buf=Buffer.concat(chunks); const type=String(res.get('Content-Type')||''); const fn=typeof chunk==='function'?chunk:(typeof enc==='function'?enc:cb);
+  try{ if(res.statusCode===200&&buf.length>1024&&/json|text|javascript|html|css|svg/.test(type)&&!res.get('Content-Encoding')){ const gz=zlib.gzipSync(buf,{level:6}); res.set({'Content-Encoding':'gzip','Content-Length':gz.length,'Vary':'Accept-Encoding'}); res.removeHeader('ETag'); return end(gz,fn); } }catch{}
+  if(buf.length&&!res.get('Content-Length')) res.set('Content-Length',buf.length); return end(buf.length?buf:undefined,fn); };
+ next(); });
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders:(res,file)=>{ if(file.endsWith('index.html')||file.endsWith('sw.js')) res.set('Cache-Control','no-cache'); else res.set('Cache-Control','public, max-age=604800'); } }));
 app.use('/api', (req,res,next) => { res.set('Cache-Control','no-store'); next(); });
 
