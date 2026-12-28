@@ -2942,6 +2942,18 @@ body:not(.refWide) .shell{padding-bottom:68px!important}
 .heroStats small{display:block;font-size:11px;color:var(--muted);font-weight:650}
 .heroStats b{display:block;margin-top:4px;font-size:16px;font-weight:750;color:#241430;font-variant-numeric:tabular-nums}
 </style>
+<style id="oneira-fullcloud-v53151">
+/* V5.3.151 报货全屏占满+总览主卡流云(用户2026-12-28):全屏页被.refPage height:calc(100dvh-122px)截短留底部空白,改100dvh占满表格flex撑满汇总贴底;主卡加回浅色流云小层克制流动 */
+@media(max-width:900px){
+ body.refWide .refPage.refWidePage{height:100dvh!important;max-height:100dvh!important;inset:0!important;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))!important}
+ body.refWide .refWidePage .refTableWrap{flex:1 1 auto!important;min-height:0!important}
+ body.refWide .refWidePage .refTopSummary{flex:none!important;margin-bottom:0!important}
+}
+.homeHero.heroData{position:relative!important;overflow:hidden!important;background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(250,247,255,.92))!important}
+.homeHero.heroData::before{display:block!important;content:""!important;position:absolute!important;inset:-24% -15%!important;border-radius:inherit!important;pointer-events:none!important;z-index:0!important;opacity:.7!important;background:radial-gradient(55% 70% at 18% 18%,rgba(196,172,255,.38),transparent 65%),radial-gradient(50% 65% at 86% 12%,rgba(150,200,255,.30),transparent 65%),radial-gradient(60% 70% at 72% 96%,rgba(255,196,222,.30),transparent 68%)!important;animation:cloudFlow148 9s ease-in-out infinite alternate!important;will-change:transform}
+.homeHero.heroData>*{position:relative!important;z-index:1!important}
+@media (prefers-reduced-motion:reduce){.homeHero.heroData::before{animation:none!important}}
+</style>
 </head><body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord" aria-label="oneira梦"><span style="--i:0">o</span><span style="--i:1">n</span><span style="--i:2">e</span><span style="--i:3">i</span><span style="--i:4">r</span><span style="--i:5">a</span><span class="splashMeng" style="--i:6">梦</span><small>ONEIRA · 梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
 <script>/* V5.3.13 启动屏兜底：主脚本 8 秒内未接管时触发；主脚本解析失败则显示刷新按钮（主脚本正常时由 hideSplash 接管，本兜底不触发） */setTimeout(function(){var s=document.getElementById('splash');if(!s||window.__splashDone)return;if(typeof login==='function'){window.__splashDone=true;try{localStorage.removeItem('token')}catch(e){}s.classList.add('splash-hide');setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s)},450);try{login()}catch(e){}}else{var t=s.querySelector('small');if(t)t.textContent='页面加载失败，请刷新页面重试';var b=document.createElement('button');b.className='btn light small';b.style.marginTop='4px';b.textContent='刷新页面';b.onclick=function(){location.reload()};s.appendChild(b)}},8000);</script>
 <div id="app"></div><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>
