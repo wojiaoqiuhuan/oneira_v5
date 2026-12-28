@@ -2785,6 +2785,35 @@ body:not(.refWide) .shell{padding-bottom:68px!important}
  .topright .roleAvatar{width:auto!important;height:auto!important;background:transparent!important;color:#68278a!important;font-size:15px!important;font-weight:700!important;display:grid!important;place-items:center!important;line-height:1!important}
 }
 </style>
+<style id="oneira-drawer-v53140">
+/* V5.3.140 底部导航抽屉书签+液态玻璃(视频07同款):玻璃托盘前挡板遮书签下半截,选中弹簧抽高露标签,未选中沉低只露图标 */
+@media (max-width:900px){
+ .mobileNav{width:90%!important;max-width:380px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;height:88px!important;min-height:88px!important;bottom:calc(6px + min(env(safe-area-inset-bottom,0px),10px))!important;padding:0 10px!important;display:grid!important;grid-template-columns:repeat(5,1fr)!important;align-items:flex-end!important;gap:6px!important;overflow:visible!important;border-radius:24px!important;background:linear-gradient(180deg,rgba(255,255,255,.66),rgba(255,255,255,.46))!important;backdrop-filter:blur(14px) saturate(1.7) brightness(1.05)!important;-webkit-backdrop-filter:blur(14px) saturate(1.7) brightness(1.05)!important;border:1px solid rgba(255,255,255,.78)!important;box-shadow:0 14px 34px rgba(54,42,70,.20),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.45),inset 1px 0 0 rgba(255,255,255,.5),inset -1px 0 0 rgba(255,255,255,.5)!important;z-index:60!important}
+ /* 前挡板:遮住书签下半截 */
+ .mobileNav::after{content:"";position:absolute;left:0;right:0;bottom:0;height:37px;border-radius:0 0 24px 24px;background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(250,248,255,.94));backdrop-filter:blur(10px) saturate(1.5);-webkit-backdrop-filter:blur(10px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 -6px 14px rgba(104,39,138,.07);pointer-events:none;z-index:3}
+ /* 抽屉拉手 */
+ .mobileNav::before{content:"";position:absolute;left:50%;bottom:11px;width:34px;height:4px;margin-left:-17px;border-radius:99px;background:rgba(43,32,64,.55);pointer-events:none;z-index:4}
+ .mobileNav>button{position:relative!important;z-index:1;width:100%!important;min-width:0!important;height:82px!important;min-height:82px!important;margin:0 0 6px!important;padding:17px 2px 0!important;border:0!important;border-radius:15px 15px 7px 7px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;gap:3px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 1px 0 0 rgba(255,255,255,.45),inset -1px 0 0 rgba(255,255,255,.45),0 4px 10px rgba(54,42,70,.10)!important;transform:translateY(12px);transition:transform 340ms cubic-bezier(.34,1.45,.64,1)!important;-webkit-tap-highlight-color:transparent;user-select:none}
+ /* 书签顶部短横线 */
+ .mobileNav>button::before{content:"";position:absolute;top:7px;left:50%;width:18px;height:3px;margin-left:-9px;border-radius:99px;background:rgba(43,32,64,.5)}
+ .mobileNav>button:nth-child(1){background:linear-gradient(180deg,#eadffc,#dccbf8)!important;color:#68278a!important}
+ .mobileNav>button:nth-child(2){background:linear-gradient(180deg,#fbe0ef,#f6c9e2)!important;color:#9c2b6e!important}
+ .mobileNav>button:nth-child(4){background:linear-gradient(180deg,#d8f3e4,#bde8d2)!important;color:#14704f!important}
+ .mobileNav>button:nth-child(5){background:linear-gradient(180deg,#dceffb,#c2e2f7)!important;color:#1d5f8a!important}
+ .mobileNav>button.mnavPlus{background:linear-gradient(180deg,#9a63e8,#68278a)!important;color:#fff!important;font-size:25px!important;font-weight:600!important;line-height:1!important;padding-top:24px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 18px rgba(104,39,138,.38)!important}
+ .mobileNav>button.mnavPlus::before{background:rgba(255,255,255,.85)}
+ .mobileNav .mnavBtn .icon{width:21px!important;height:21px!important;margin:0!important;color:inherit!important;position:static!important;overflow:visible!important;clip:auto!important}
+ .mobileNav .mnavBtn span:not(.icon){position:static!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;overflow:visible!important;clip:auto!important;white-space:nowrap!important;font-size:11px!important;line-height:1.15!important;font-weight:700!important;color:rgba(30,24,48,.8)!important;opacity:0;transform:translateY(3px);transition:opacity 180ms ease-out,transform 260ms cubic-bezier(.34,1.45,.64,1)}
+ /* 选中:抽高约1.5倍露标签 */
+ .mobileNav>button.on{transform:translateY(-18px);z-index:2}
+ .mobileNav .mnavBtn.on span:not(.icon){opacity:1;transform:none}
+ .mobileNav>button:active{transform:translateY(12px) scale(.95)}
+ .mobileNav>button.on:active{transform:translateY(-18px) scale(.95)}
+ body:not(.refWide) .shell{padding-bottom:calc(108px + min(env(safe-area-inset-bottom,0px),10px))!important}
+}
+@media (max-width:390px){.mobileNav{width:94%!important;padding:0 7px!important;gap:5px!important}}
+@media (prefers-reduced-motion:reduce){.mobileNav>button,.mobileNav .mnavBtn span:not(.icon){transition:none!important}}
+</style>
 </head><body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord" aria-label="oneira梦"><span style="--i:0">o</span><span style="--i:1">n</span><span style="--i:2">e</span><span style="--i:3">i</span><span style="--i:4">r</span><span style="--i:5">a</span><span class="splashMeng" style="--i:6">梦</span><small>ONEIRA · 梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
 <script>/* V5.3.13 启动屏兜底：主脚本 8 秒内未接管时触发；主脚本解析失败则显示刷新按钮（主脚本正常时由 hideSplash 接管，本兜底不触发） */setTimeout(function(){var s=document.getElementById('splash');if(!s||window.__splashDone)return;if(typeof login==='function'){window.__splashDone=true;try{localStorage.removeItem('token')}catch(e){}s.classList.add('splash-hide');setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s)},450);try{login()}catch(e){}}else{var t=s.querySelector('small');if(t)t.textContent='页面加载失败，请刷新页面重试';var b=document.createElement('button');b.className='btn light small';b.style.marginTop='4px';b.textContent='刷新页面';b.onclick=function(){location.reload()};s.appendChild(b)}},8000);</script>
 <div id="app"></div><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>
