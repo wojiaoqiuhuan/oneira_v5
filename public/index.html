@@ -2815,6 +2815,32 @@ body:not(.refWide) .shell{padding-bottom:68px!important}
 @media (max-width:390px){.mobileNav{width:86%!important;padding:0 6px!important;gap:4px!important}}
 @media (prefers-reduced-motion:reduce){.mobileNav>button,.mobileNav .mnavBtn span:not(.icon){transition:none!important}}
 </style>
+<style id="oneira-compact-v53143">
+/* V5.3.143 上下收窄凸显内容:顶部标题行收窄logo头像小一号,底部抽屉再收窄收短,内容占满卡片间距收紧 */
+@media (max-width:900px){
+ .top{padding-top:calc(max(env(safe-area-inset-top,0px),22px) + 2px)!important;padding-bottom:0!important;margin-bottom:2px!important}
+ .brandline{gap:7px!important}
+ .brandline .logoIcon{width:26px!important;height:26px!important;border-radius:8px!important;font-size:11px!important}
+ .brandline strong{font-size:16px!important}
+ .topright .roleChip{width:34px!important;height:34px!important}
+ .topright .roleAvatar{font-size:13px!important}
+ .pageHead{padding:10px 2px 10px!important}
+ .pageHead h1{font-size:27px!important}
+ body:not(.refWide) .shell{padding-left:8px!important;padding-right:8px!important;padding-bottom:calc(60px + min(env(safe-area-inset-bottom,0px),8px))!important}
+ .card{padding:12px!important}
+ .grid,.grid3{gap:8px!important}
+ .split,.reportSection{margin-top:8px!important}
+ .mobileNav{width:76%!important;max-width:310px!important;height:52px!important;min-height:52px!important;bottom:calc(4px + min(env(safe-area-inset-bottom,0px),8px))!important}
+ .refPage{height:calc(100dvh - 122px)!important}
+ .mobileNav>button{height:56px!important;min-height:56px!important;padding-top:10px!important;transform:translateY(5px)!important}
+ .mobileNav>button.on{transform:translateY(-7px)!important}
+ .mobileNav>button:active{transform:translateY(5px) scale(.95)!important}
+ .mobileNav>button.on:active{transform:translateY(-7px) scale(.95)!important}
+ .mobileNav .mnavBtn .icon{width:19px!important;height:19px!important}
+ .mobileNav>button.mnavPlus{font-size:21px!important;line-height:19px!important;padding-top:10px!important}
+}
+@media (max-width:390px){.mobileNav{width:80%!important}}
+</style>
 </head><body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord" aria-label="oneira梦"><span style="--i:0">o</span><span style="--i:1">n</span><span style="--i:2">e</span><span style="--i:3">i</span><span style="--i:4">r</span><span style="--i:5">a</span><span class="splashMeng" style="--i:6">梦</span><small>ONEIRA · 梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
 <script>/* V5.3.13 启动屏兜底：主脚本 8 秒内未接管时触发；主脚本解析失败则显示刷新按钮（主脚本正常时由 hideSplash 接管，本兜底不触发） */setTimeout(function(){var s=document.getElementById('splash');if(!s||window.__splashDone)return;if(typeof login==='function'){window.__splashDone=true;try{localStorage.removeItem('token')}catch(e){}s.classList.add('splash-hide');setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s)},450);try{login()}catch(e){}}else{var t=s.querySelector('small');if(t)t.textContent='页面加载失败，请刷新页面重试';var b=document.createElement('button');b.className='btn light small';b.style.marginTop='4px';b.textContent='刷新页面';b.onclick=function(){location.reload()};s.appendChild(b)}},8000);</script>
 <div id="app"></div><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>
