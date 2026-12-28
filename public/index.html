@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ONEIRA｜运营控制室</title>
 <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#68278A">
+<meta name="theme-color" content="#f7f5fa">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -2692,6 +2692,12 @@ html.animHidden *,.animHidden *::before,.animHidden *::after{animation-play-stat
  .pageHead{flex-wrap:wrap}
  .headActions{width:100%;flex-wrap:wrap}
  .headActions .btn,.headActions select,.headActions .input{flex:1 1 30%;min-width:0;width:auto;white-space:normal;padding-left:6px;padding-right:6px;font-size:13px;text-align:center}
+}
+</style>
+<style id="oneira-topfix-v53128">/* V5.3.128 手机顶部适配:状态栏->标题行->首卡同色连贯,去分层带 */
+@media (max-width:600px){
+ .shell{padding-top:0!important}
+ .top{padding-top:7px!important;padding-bottom:8px!important;margin-bottom:10px!important;background:#f7f5fa!important;box-shadow:none!important}
 }
 </style>
 </head><body><div class="splash" id="splash" role="status" aria-label="正在连接 ONEIRA 运营工作台"><div class="splashWord" aria-label="oneira梦"><span style="--i:0">o</span><span style="--i:1">n</span><span style="--i:2">e</span><span style="--i:3">i</span><span style="--i:4">r</span><span style="--i:5">a</span><span class="splashMeng" style="--i:6">梦</span><small>ONEIRA · 梦面包</small></div><div class="splashBar" aria-hidden="true"><i></i></div><small>正在连接运营工作台…</small><button class="splashSkip" onclick="login()">进入登录页 ›</button></div>
