@@ -2958,6 +2958,7 @@ body:not(.refWide) .shell{padding-bottom:68px!important}
 @media (prefers-reduced-motion:reduce){.homeHero.heroData::before{animation:none!important}}
 </style>
 
+<script>/* V5.3.154 紧急修复:153把主样式移到body里后,login/render的document.body.innerHTML会把样式元素一并删掉,主界面变无样式深紫底+巨大图标。样式解析完、主脚本运行前,把body里的style全部搬回head(顺序不变、级联不变),开场首帧保留,之后body.innerHTML删不到样式。 */(function(){try{var st=document.querySelectorAll('body > style');for(var i=0;i<st.length;i++)document.head.appendChild(st[i])}catch(e){}})();</script>
 <div id="app"></div><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>
 <script>
 const $=s=>document.querySelector(s);/* 图标：Lucide（github.com/lucide-icons/lucide，ISC 许可证，Copyright (c) 2026 Lucide Icons and Contributors；部分源自 Feather，MIT，Copyright (c) 2013-present Cole Bemis）2026-12-22 取自官方仓库 icons/*.svg 内联使用，未运行仓库脚本 */
