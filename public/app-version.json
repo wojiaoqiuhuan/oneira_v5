@@ -1,0 +1,19 @@
+{
+  "versionName": "1.4.7",
+  "versionCode": 15,
+  "minSupportedVersionCode": 0,
+  "force": false,
+  "apkUrl": "/downloads/oneira-workbench.apk",
+  "sha256": "ea2fc67a87a303f2b6bd63341385d424be2096db0aa8678cee732fbdacb678c9",
+  "size": 177462,
+  "notes": [
+    "有新版本时 App 内弹窗提醒，不用再转发安装包",
+    "点立即更新直接在 App 内下载、校验后调起安装",
+    "更新完首次打开显示本版更新内容"
+  ],
+  "webVersion": "5.3.162",
+  "webNotes": [
+    "新增 App 更新弹窗与更新内容弹窗",
+    "同步/加载统一 logo 描边绘制进度"
+  ]
+}

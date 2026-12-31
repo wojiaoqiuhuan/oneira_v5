@@ -47,6 +47,8 @@ app.use((req,res,next)=>{ if(req.method==='HEAD'||!/\bgzip\b/.test(req.headers['
   try{ if(res.statusCode===200&&buf.length>1024&&/json|text|javascript|html|css|svg/.test(type)&&!res.get('Content-Encoding')){ const gz=zlib.gzipSync(buf,{level:6}); res.set({'Content-Encoding':'gzip','Content-Length':gz.length,'Vary':'Accept-Encoding'}); res.removeHeader('ETag'); return end(gz,fn); } }catch{}
   if(buf.length&&!res.get('Content-Length')) res.set('Content-Length',buf.length); return end(buf.length?buf:undefined,fn); };
  next(); });
+// V5.3.162 APK 应用内更新下载:快照推送只能推文本,APK 以 base64 存 public/downloads/*.b64,此路由解码返回真 APK(以后发新版只换 .b64 与 app-version.json)
+app.get('/downloads/oneira-workbench.apk',(req,res)=>{try{const b64=fs.readFileSync(path.join(__dirname,'public','downloads','oneira-workbench.apk.b64'),'utf8');const buf=Buffer.from(b64.replace(/\s/g,''),'base64');res.set({'Content-Type':'application/vnd.android.package-archive','Content-Length':buf.length,'Content-Disposition':'attachment; filename="oneira-workbench.apk"','Cache-Control':'no-cache'});res.end(buf)}catch(e){res.status(404).json({error:'apk not found'})}});
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders:(res,file)=>{ if(file.endsWith('index.html')||file.endsWith('sw.js')) res.set('Cache-Control','no-cache'); else res.set('Cache-Control','public, max-age=604800'); } }));
 app.use('/api', (req,res,next) => { res.set('Cache-Control','no-store'); next(); });
 
