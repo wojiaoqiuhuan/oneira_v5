@@ -3020,6 +3020,21 @@ body:not(.refWide) .shell{padding-bottom:68px!important}
 .refWx b{font-size:12.5px;color:#68278A}.refWx span{overflow:hidden;text-overflow:ellipsis}
 .refWxDay{display:flex;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px dashed var(--line);font-size:12.5px}
 .refWxDay:last-child{border-bottom:0}.refWxDay small{color:var(--muted)}
+/* V5.3.173 报货页瘦身:三灯+预估+天气合并一行,只显彩点/预估/差异率/天气,点开看全部;切门店下拉不截断 */
+.refCombo{display:flex;align-items:center;gap:8px;width:100%;margin:6px 0 2px;border:1px solid #e3d5f2;background:linear-gradient(90deg,#f7f0ff,#fff5fa 55%,#f2f7ff);border-radius:999px;padding:6px 10px;cursor:pointer;color:#4a1d66;white-space:nowrap;overflow:hidden;font-size:12.5px}
+.refComboDots{display:inline-flex;gap:4px;flex:none}
+.refComboDots .refLightDot{width:11px;height:11px}
+.refComboDots .green{background:#22a35a;box-shadow:0 0 8px rgba(34,163,90,.65)}
+.refComboDots .yellow{background:#f2b705;box-shadow:0 0 8px rgba(242,183,5,.7)}
+.refComboDots .red{background:#e23b3b;box-shadow:0 0 8px rgba(226,59,59,.7);animation:refLightPulse 1.2s ease-in-out infinite}
+.refComboDots .grey{background:#b9b4c9}
+.refCombo b{font-size:13.5px;color:#68278A}
+.refComboWx{display:inline-flex;align-items:center;gap:3px;flex:none;color:#33415e;font-weight:700}
+.refComboWx .wxIcon{width:16px;height:16px}
+.refCombo .refDiff{margin-left:auto}
+.refStoreSelect{flex:none!important;width:auto!important;min-width:138px;max-width:180px;height:36px;min-height:36px;padding:4px 26px 4px 10px;font-size:13px;font-weight:700;border-radius:10px;text-overflow:clip}
+.refToolbarRow>*{flex:none}
+@media print{.refCombo{display:none!important}}
 @media print{.refLights,.refEstimate,.refWx{display:none!important}}
 </style>
 <script>/* V5.3.154 紧急修复:153把主样式移到body里后,login/render的document.body.innerHTML会把样式元素一并删掉,主界面变无样式深紫底+巨大图标。样式解析完、主脚本运行前,把body里的style全部搬回head(顺序不变、级联不变),开场首帧保留,之后body.innerHTML删不到样式。 */(function(){try{var st=document.querySelectorAll('body > style');for(var i=0;i<st.length;i++)document.head.appendChild(st[i])}catch(e){}})();</script>
@@ -3566,8 +3581,8 @@ function refWxLoad(){
   __refWxCache={key,at:Date.now(),data:__refWxCache.key===key?__refWxCache.data:null,failed:false};
   fetch('/api/weather?lat='+g.lat+'&lon='+g.lng+(g.city?'&city='+encodeURIComponent(g.city):''))
     .then(r=>{if(!r.ok)throw new Error('wx '+r.status);return r.json()})
-    .then(d=>{__refWxCache={key,at:Date.now(),data:refWxByDate(d.daily),failed:false};const el=$('#refWxStrip');if(el)el.innerHTML=refWxStripInner()})
-    .catch(()=>{__refWxCache={key,at:Date.now(),data:null,failed:true};const el=$('#refWxStrip');if(el)el.innerHTML=refWxStripInner()});
+    .then(d=>{__refWxCache={key,at:Date.now(),data:refWxByDate(d.daily),failed:false};const el=$('#refLights');if(el)el.innerHTML=refLightsHtml()})
+    .catch(()=>{__refWxCache={key,at:Date.now(),data:null,failed:true};const el=$('#refLights');if(el)el.innerHTML=refLightsHtml()});
 }
 function refWxFmt(date,wx){
   if(!wx||wx.code===null||wx.code===undefined)return'天气未录入';
@@ -3603,12 +3618,52 @@ window.refWxDetail=()=>{
   }).join('');
   modal(`<div class="sectionTitle"><div><div class="eyebrow">${esc(storeName)} 报货整周</div><h2>天气 · 节日 · 建议</h2><span class="templateHint">天气按门店城市拉取预报，拿不到显未录入；建议只提醒不改量</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="refAnaDay">${rows}</div>`);
 };
+function refComboWxShort(){
+  const board=state.refBoard;if(!board)return'';
+  const date=board.dates[state.refDayIdx??0];const data=__refWxCache.data;
+  const wx=data?data[date]||null:null;
+  if(!wx||wx.code===null||wx.code===undefined)return `<span class="refComboWx">${__refWxCache.failed||!refWxGeo()?'天气未录入':'天气…'}</span>`;
+  const st=wxStyle(wx.code);
+  const temp=(wx.max!==null&&wx.max!==undefined)?Math.round(Number(wx.max))+(wx.min!==null&&wx.min!==undefined?'/'+Math.round(Number(wx.min)):'')+'℃':'';
+  return `<span class="refComboWx" style="color:${st.fg}" title="${esc(st.label)} ${temp}">${st.icon}${temp}</span>`;
+}
 function refLightsHtml(){
   const board=state.refBoard;if(!board||!board.products.length)return '';
-  const a=refAnalyzeDay(board,state.refDayIdx??0);
-  const short=l=>l.key==='loss'?'损耗'+l.label:l.key==='taste'?(l.cls==='grey'?'试吃未录入':l.label==='没试吃'?'没试吃':l.cls==='green'?'试吃>报损':l.cls==='yellow'?'试吃≈报损':'报损>试吃'):(l.cls==='grey'?'热卖未录入':a.stockouts.length?'热卖'+a.stockouts.length+'款断货':'热卖不断货');
-  return `<div class="refLights" role="group" aria-label="报货三条标准">${a.lights.map((l,i)=>`<button type="button" class="refLight ${l.cls}" title="${l.title} · ${esc(l.label)}" onclick="refLightDetail(${i})"><span class="refLightDot"></span><b>${esc(short(l))}</b></button>`).join('')}</div>`+refEstimateHtml(board,state.refDayIdx??0)+refWxHtml();
+  refWxLoad();
+  const dayIdx=state.refDayIdx??0;
+  const a=refAnalyzeDay(board,dayIdx);
+  const e=refEstimateDay(board,dayIdx).estimate;
+  const d=refDiffOf(board,dayIdx);
+  const dots=a.lights.map(l=>`<span class="refLightDot ${l.cls}" title="${l.title} · ${esc(l.label)}"></span>`).join('');
+  const est=e?`预估 <b>¥${e.total.toLocaleString()}</b>`:'预估 <b>未录入</b>';
+  const diffShort=!d.estimate?'差异率 未录入':d.rate===null?'差异率 未填':`差异率 ${d.rate>=0?'+':'−'}${Math.abs(d.rate).toFixed(1)}%`;
+  return `<button type="button" class="refCombo" title="点开看三灯明细、试吃报损预算、天气节日和每一天差异率" onclick="refComboDetail()"><span class="refComboDots">${dots}</span><span>${est}</span>${refComboWxShort()}<em class="refDiff ${d.cls}">${diffShort}</em><span>›</span></button>`;
 }
+window.refComboDetail=()=>{
+  const board=state.refBoard;if(!board)return;const dayIdx=state.refDayIdx??0;
+  const a=refAnalyzeDay(board,dayIdx);const r=refEstimateDay(board,dayIdx);const e=r.estimate;
+  const storeName=refWxStoreName();const data=__refWxCache.data;
+  const wk=['周日','周一','周二','周三','周四','周五','周六'];
+  const lights=a.lights.map(l=>`<div class="refAnaRow"><span class="refLightDot" style="background:${l.cls==='green'?'#22a35a':l.cls==='yellow'?'#f2b705':l.cls==='red'?'#e23b3b':'#b9b4c9'}"></span><div><b>${l.title} · ${esc(l.label)}${l.cls==='green'?' ✓达标':l.cls==='grey'?'':' ✗未达标'}</b><p>${esc(l.detail)}</p></div></div>`).join('');
+  const estHtml=!e?'<p>上周同星期参考数据还没导入，算不出预估。导入后自动显示。</p>'
+    :`<p>算法：上周同星期小计约 ¥${e.baseAmt.toLocaleString()}${e.addAmt?`，热卖20:00前断货加量 +¥${e.addAmt.toLocaleString()}`:''}${e.cutAmt?`，报损高尾部减量 −¥${e.cutAmt.toLocaleString()}`:''}，预估约 <b>¥${e.total.toLocaleString()}</b>。只是参考，不预填报货格。</p>`
+    +(e.tasteBudget===null?'<p>试吃报损还没导入，试吃/报损预算算不出；记住合计压在营业额10%以内、试吃比报损高。</p>'
+      :`<p>预估营业额约 <b>¥${e.predSale.toLocaleString()}</b>，试吃+报损按约 ${e.tlRate.toFixed(1)}% 控制（红线10%）：<b>试吃约 ¥${e.tasteBudget.toLocaleString()}</b>、<b>报损控制在 ¥${e.lossBudget.toLocaleString()} 以内</b>，试吃占大头——宁可试吃卖掉，不能报损扔掉。</p>`)
+    +(e.adds.length?`<ul class="refAnaAdj">${e.adds.slice(0,6).map(x=>`<li class="up">加：<b>${esc(x.name)}</b> 上周${x.latest}卖完，建议${x.suggest}个（约+¥${Math.round(x.amt).toLocaleString()}）</li>`).join('')}</ul>`:'')
+    +(e.cuts.length?`<ul class="refAnaAdj">${e.cuts.slice(0,6).map(x=>`<li class="down">减：<b>${esc(x.name)}</b> 上周报损${refFmtQty(x.loss)}个，建议${x.suggest}个（约−¥${Math.round(x.amt).toLocaleString()}）</li>`).join('')}</ul>`:'');
+  const wxRows=board.dates.map(date=>{
+    const tag=refDayTag(date,storeName);const wx=data?data[date]||null:null;
+    const prevDate=fmtDateLocal(new Date(new Date(date+'T00:00:00').getTime()-86400000));
+    const prevMax=data&&data[prevDate]?data[prevDate].max:null;
+    return `<div class="refWxDay"><span><b>${date.slice(5)} ${wk[new Date(date+'T00:00:00').getDay()]}</b> · ${esc(refWxFmt(date,wx))} · <b>${esc(tag.label)}</b></span><small>${esc(refWxAdvice(wx,tag,prevMax))}</small></div>`;
+  }).join('');
+  const diffRows=board.dates.map((date,i)=>{const dd=refDiffOf(board,i);const w=['周一','周二','周三','周四','周五','周六','周日'][i];const st=board.orders[i]&&board.orders[i].status==='submitted'?'已提交':board.orders[i]&&board.orders[i].status==='draft'?'草稿':'未填';return `<div class="refDiffDay"><span><b>${date.slice(5)} ${w}</b> <small>${st}</small></span><span>预估 ${dd.estimate?'¥'+dd.estimate.toLocaleString():'未录入'} · 已填 ¥${dd.actual.toLocaleString()}</span><em class="refDiff ${dd.cls}">${refDiffText(dd)}</em></div>`}).join('');
+  modal(`<div class="sectionTitle"><div><div class="eyebrow">${a.date} ${esc(storeName)} 报货建议</div><h2>三灯 · 预估 · 天气节日</h2><span class="templateHint">按上周同星期实际算，只提醒不拦截，店长按现场定</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div>
+  <div class="refAnaDay"><b>三条标准</b>${lights}</div>
+  <div class="refAnaDay"><b>预估报货${e?' ¥'+e.total.toLocaleString():''}</b>${estHtml}</div>
+  <div class="refAnaDay"><b>天气 · 节日 · 建议（整周）</b>${wxRows}</div>
+  <div class="refAnaDay"><b>每一天差异率</b><p class="templateHint">已填/已提交金额和预估比：±10%以内绿、10–20%黄、超过20%红；正数报得比预估多，负数报得比预估少</p>${diffRows}</div>`);
+};
 window.refLightDetail=i=>{
   const board=state.refBoard;if(!board)return;const a=refAnalyzeDay(board,state.refDayIdx??0);const l=a.lights[i];
   let body='';
@@ -3889,7 +3944,7 @@ function ordering(c){
   if(board&&(state.refDayIdx===undefined||state.refDayIdx===null||state.refDayIdx>6))state.refDayIdx=0;
   const visibleDays=board?[0,1,2,3,4,5,6]:[];
   const isOps=state.user.role!=='store';
-  const stores=isOps?`<select class="input" onchange="changeOrderStore(this.value)">${state.stores.filter(x=>x.status==='active').map(x=>`<option value="${x.id}" ${Number(x.id)===Number(state.orderStoreId)?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:'';
+  const stores=isOps?`<select class="input refStoreSelect" aria-label="切门店" onchange="changeOrderStore(this.value)">${state.stores.filter(x=>x.status==='active').map(x=>`<option value="${x.id}" ${Number(x.id)===Number(state.orderStoreId)?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:'';
   const storeLabel=board?.store?.name||d.store?.name||state.user.storeName||'当前门店';
   const batch=refBatchInfo();
   const meta=board?.meta||{};
