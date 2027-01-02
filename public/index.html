@@ -2989,16 +2989,16 @@ body:not(.refWide) .shell{padding-bottom:68px!important}
 .importProgBar i{animation:none;transition:width .45s ease}
 .codLoading{font-size:11px}.codLoading .codLogo{width:152px;margin:0 auto 8px}.codLoading .codLogo path{stroke-width:8}
 @media(prefers-reduced-motion:reduce){.logoDraw path{stroke-dashoffset:0!important;fill-opacity:1!important}}
-/* V5.3.168 报货建议三灯+分析卡 */
-.refLights{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 2px}
-.refLight{flex:1;min-width:150px;display:flex;align-items:center;gap:9px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:14px;padding:9px 12px;cursor:pointer;color:var(--ink)}
-.refLightDot{width:16px;height:16px;border-radius:50%;flex:none;box-shadow:0 0 0 4px rgba(0,0,0,.04)}
+/* V5.3.169 报货建议三灯+分析卡 */
+.refLights{display:flex;gap:6px;flex-wrap:nowrap;margin:6px 0 2px}
+.refLight{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 8px;cursor:pointer;color:var(--ink);white-space:nowrap}
+.refLightDot{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 0 4px rgba(0,0,0,.04)}
 .refLight.green .refLightDot{background:#22a35a;box-shadow:0 0 10px rgba(34,163,90,.65)}
 .refLight.yellow .refLightDot{background:#f2b705;box-shadow:0 0 10px rgba(242,183,5,.7)}
 .refLight.red .refLightDot{background:#e23b3b;box-shadow:0 0 10px rgba(226,59,59,.7);animation:refLightPulse 1.2s ease-in-out infinite}
 .refLight.grey .refLightDot{background:#b9b4c9}
 @keyframes refLightPulse{50%{transform:scale(1.25)}}
-.refLight b{display:block;font-size:13px}.refLight small{display:block;color:var(--muted);font-size:11px;margin-top:1px}
+.refLight b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.refLight small{display:none}
 .refHotTag{display:inline-block;background:#e23b3b;color:#fff;font-size:9px;font-weight:700;border-radius:4px;padding:0 4px;margin-left:4px;vertical-align:1px}
 .refHotLate{background:#fde3e3!important;color:#c62828!important;font-weight:800}
 .refAnaCard h2{margin:2px 0 4px}.refAnaDay{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;background:#fff}
@@ -3389,7 +3389,7 @@ function refSummaryHtml(){
   <div class="refCompareRow">${refCompareHtml('上月同日',t.amount,t.refAmt.lastMonth,t.refHas.lastMonth)}${refCompareHtml('上上周同日',t.amount,t.refAmt.twoWeeks,t.refHas.twoWeeks)}${refCompareHtml('上周同日',t.amount,t.refAmt.lastWeek,t.refHas.lastWeek)}${refCompareHtml('同星期最高',t.amount,t.refAmt.high,t.refHas.high)}${refCompareHtml('同星期最低',t.amount,t.refAmt.low,t.refHas.low)}<span>整周合计 <b id="refWeekQty2">0</b> 件 · <b id="refWeekAmount2">¥0</b></span></div>`;
 }
 
-/* V5.3.168 · 报货建议可视化（用户拷问定版）：三条标准——①试吃+报损≤营业额10% ②试吃>报损（宁可试吃卖掉不能报损扔掉）
+/* V5.3.169 · 报货建议可视化（用户拷问定版）：三条标准——①试吃+报损≤营业额10% ②试吃>报损（宁可试吃卖掉不能报损扔掉）
    ③热卖品20:00前不断货。口径：按上周同星期实际参考算，金额按零售价折算（损耗率=(试吃+报损)金额÷销售金额）；
    热卖=上周同星期销量前10款；断货风险=热卖最晚销售<20:00且本次报量没比上周小计多。只提醒不拦截。数据缺失显未录入。 */
 function refHotIds(board,dayIdx){
@@ -3441,7 +3441,8 @@ function refAnalyzeDay(board,dayIdx){
 function refLightsHtml(){
   const board=state.refBoard;if(!board||!board.products.length)return '';
   const a=refAnalyzeDay(board,state.refDayIdx??0);
-  return `<div class="refLights" role="group" aria-label="报货三条标准">${a.lights.map((l,i)=>`<button type="button" class="refLight ${l.cls}" onclick="refLightDetail(${i})"><span class="refLightDot"></span><span><b>${l.title} · ${esc(l.label)}</b><small>${esc(l.detail)}</small></span></button>`).join('')}</div>`;
+  const short=l=>l.key==='loss'?'损耗'+l.label:l.key==='taste'?(l.cls==='grey'?'试吃未录入':l.label==='没试吃'?'没试吃':l.cls==='green'?'试吃>报损':l.cls==='yellow'?'试吃≈报损':'报损>试吃'):(l.cls==='grey'?'热卖未录入':a.stockouts.length?'热卖'+a.stockouts.length+'款断货':'热卖不断货');
+  return `<div class="refLights" role="group" aria-label="报货三条标准">${a.lights.map((l,i)=>`<button type="button" class="refLight ${l.cls}" title="${l.title} · ${esc(l.label)}" onclick="refLightDetail(${i})"><span class="refLightDot"></span><b>${esc(short(l))}</b></button>`).join('')}</div>`;
 }
 window.refLightDetail=i=>{
   const board=state.refBoard;if(!board)return;const a=refAnalyzeDay(board,state.refDayIdx??0);const l=a.lights[i];
@@ -3810,7 +3811,7 @@ function normalizeAnalytics(a){const d={totals:{revenue:0,received:0,discounts:0
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;try{const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#f7f5fa')}catch(e){}s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},200);return true}
 function afterSplash(fn){const s=document.getElementById('splash');const done=()=>{fn();requestAnimationFrame(()=>{try{window.OneiraNative&&window.OneiraNative.pageReady&&window.OneiraNative.pageReady()}catch(e){}})};if(!s||window.__splashDone){done();return}const wait=window.__nativeSplash?0:Math.max(0,1000-(Date.now()-(window.__splashAt||0)));setTimeout(()=>{hideSplash();setTimeout(done,window.__nativeSplash?0:60)},wait)}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.168</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.169</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 /* V5.3.58 · 图标窄条名称提示改 fixed 独立元素：原 ::after 提示在侧栏层叠上下文内，被内容区卡片（动画 transform 建层）盖住，平板悬停看不到。
    现在提示元素挂在 body 上、position:fixed 按图标 getBoundingClientRect 定位、z-index 9999，不受父容器 overflow/层叠裁剪。
@@ -5778,7 +5779,7 @@ document.addEventListener('visibilitychange',function(){document.documentElement
 
 <script>/* V5.3.164 更新检查:修复更新公告不弹(旧包无版号接口从未写标记,更新后被当首次使用);下载进度直接在弹窗体现(logo描边+%+大小);APK/网站公告合并只弹一次;已更新用户补弹一次 */
 (function(){
-var WEB_VER='5.3.168';
+var WEB_VER='5.3.169';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function ls(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
@@ -5891,7 +5892,7 @@ setTimeout(check,2600);
 })();
 </script>
 
-<script>/* V5.3.168 提报提醒弹窗(用户拷问定版):店长打开弹窗列未交报货/日报,点一项直达,可稍后,每次打开都弹直到交完;没到期/未开业不弹;运营管理员不弹(总览提醒保留) */
+<script>/* V5.3.169 提报提醒弹窗(用户拷问定版):店长打开弹窗列未交报货/日报,点一项直达,可稍后,每次打开都弹直到交完;没到期/未开业不弹;运营管理员不弹(总览提醒保留) */
 (function(){
 var shown=false,tries=0;
 function esc2(x){return String(x==null?'':x).replace(/[&<>'"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]})}
