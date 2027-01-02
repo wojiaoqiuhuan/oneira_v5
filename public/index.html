@@ -3696,7 +3696,7 @@ function normalizeAnalytics(a){const d={totals:{revenue:0,received:0,discounts:0
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;try{const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#f7f5fa')}catch(e){}s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},200);return true}
 function afterSplash(fn){const s=document.getElementById('splash');const done=()=>{fn();requestAnimationFrame(()=>{try{window.OneiraNative&&window.OneiraNative.pageReady&&window.OneiraNative.pageReady()}catch(e){}})};if(!s||window.__splashDone){done();return}const wait=window.__nativeSplash?0:Math.max(0,1000-(Date.now()-(window.__splashAt||0)));setTimeout(()=>{hideSplash();setTimeout(done,window.__nativeSplash?0:60)},wait)}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.166</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.167</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 /* V5.3.58 · 图标窄条名称提示改 fixed 独立元素：原 ::after 提示在侧栏层叠上下文内，被内容区卡片（动画 transform 建层）盖住，平板悬停看不到。
    现在提示元素挂在 body 上、position:fixed 按图标 getBoundingClientRect 定位、z-index 9999，不受父容器 overflow/层叠裁剪。
@@ -5664,7 +5664,7 @@ document.addEventListener('visibilitychange',function(){document.documentElement
 
 <script>/* V5.3.164 更新检查:修复更新公告不弹(旧包无版号接口从未写标记,更新后被当首次使用);下载进度直接在弹窗体现(logo描边+%+大小);APK/网站公告合并只弹一次;已更新用户补弹一次 */
 (function(){
-var WEB_VER='5.3.166';
+var WEB_VER='5.3.167';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function ls(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
@@ -5774,6 +5774,72 @@ function check(){
  }).catch(function(){});
 }
 setTimeout(check,2600);
+})();
+</script>
+
+<script>/* V5.3.167 提报提醒弹窗(用户拷问定版):店长打开弹窗列未交报货/日报,点一项直达,可稍后,每次打开都弹直到交完;没到期/未开业不弹;运营管理员不弹(总览提醒保留) */
+(function(){
+var shown=false,tries=0;
+function esc2(x){return String(x==null?'':x).replace(/[&<>'"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]})}
+function items(){
+ if(!window.state&&typeof state==='undefined')return null;
+ var u=state.user; if(!u)return null;
+ if(u.role!=='store')return [];
+ if(!state.missingOrders)return null; /* 数据还没回来,等下一轮 */
+ var todayStr=fmtDateLocal(new Date());
+ var reports=Array.isArray(state.reports)?state.reports:[];
+ var sid=Number(u.storeId);
+ var reportedThisMonth=reports.some(function(r){return Number(r.store_id)===sid});
+ var out=[];
+ var row=(state.missingOrders.rows||[]).find(function(r){return Number(r.storeId)===sid});
+ /* 未开业店(本月无日报且无任何报货记录)不弹,避免筹备店误报;报过货/日报的店正常提醒 */
+ var hasOrderRecord=row?false:true; /* rows只含未交店,交齐的不在rows */
+ if(row&&(reportedThisMonth||state.missingOrders.dates.length>row.missing.length)){
+   row.missing.forEach(function(d){out.push({kind:'order',date:d,label:missingDateLabel(d)+' 报货还没提交',sub:'点这里去报货'})});
+   row.draft.forEach(function(d){out.push({kind:'order',date:d,label:missingDateLabel(d)+' 报货是草稿，还没提交',sub:'点这里去提交'})});
+ }
+ if(reportedThisMonth&&state.month===todayStr.slice(0,7)){
+   var y=dateShift(todayStr,-1);
+   if(y.slice(0,7)===state.month&&!reports.some(function(r){return Number(r.store_id)===sid&&String(r.report_date).slice(0,10)===y})){
+     out.push({kind:'report',date:y,label:missingDateLabel(y)+' 日报还没提交',sub:'点这里去填日报'});
+   }
+ }
+ return out;
+}
+function ensureStyle(){
+ if(document.getElementById('remindStyle'))return;
+ var st=document.createElement('style');st.id='remindStyle';
+ st.textContent=".remindItem{display:flex;width:100%;box-sizing:border-box;align-items:center;gap:10px;text-align:left;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;border-radius:16px;padding:13px 14px;margin:0 0 10px;cursor:pointer;font-size:14px}.remindItem b{flex:1;font-weight:700}.remindItem small{display:block;font-size:11px;color:rgba(255,255,255,.65);font-weight:400;margin-top:2px}.remindItem .go{color:#ffb3d9;font-weight:800}.remindDot{width:9px;height:9px;border-radius:50%;background:#ff4fa3;box-shadow:0 0 0 0 rgba(255,79,163,.6);animation:remindPulse 1.6s infinite;flex:none}@keyframes remindPulse{70%{box-shadow:0 0 0 9px rgba(255,79,163,0)}100%{box-shadow:0 0 0 0 rgba(255,79,163,0)}}";
+ document.head.appendChild(st);
+}
+window.__remindGo=function(kind,date){
+ var m=document.getElementById('remindMask');if(m)m.remove();
+ try{
+  if(kind==='order'){state.orderDate=date;tab('ordering')}
+  else{state.reportDraftDate=date;tab('report')}
+ }catch(e){}
+};
+window.__remindLater=function(){var m=document.getElementById('remindMask');if(m)m.remove()};
+function show(list){
+ ensureStyle();if(!document.getElementById('updStyle')){var u=document.createElement('style');u.id='updStyle';u.textContent='.updMask{position:fixed;inset:0;z-index:99998;box-sizing:border-box;display:grid;place-items:center;padding:20px;background:rgba(18,7,31,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}.updCard{box-sizing:border-box;width:min(360px,100%);max-height:calc(100dvh - 40px);overflow-y:auto;border-radius:26px;padding:26px 24px 20px;color:#fff;background:radial-gradient(120% 90% at 15% 0%,rgba(255,79,163,.28),transparent 55%),linear-gradient(165deg,rgba(52,20,84,.94),rgba(18,7,31,.97));border:1px solid rgba(255,255,255,.22);box-shadow:0 24px 60px rgba(18,7,31,.45)}.updEyebrow{text-align:center;font-size:10px;letter-spacing:.34em;color:rgba(255,255,255,.62);font-weight:700}.updTitle{text-align:center;font-size:21px;font-weight:800;margin:8px 0 4px}.updVer{text-align:center;font-size:12px;color:#ffb3d9;margin-bottom:14px}.updGhost{border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:rgba(255,255,255,.9);border-radius:14px;padding:11px;font-size:13px;cursor:pointer}.updStatus{text-align:center;font-size:11px;color:rgba(255,255,255,.75);margin-top:10px}.updLogo{text-align:center}.updLogo .logoDraw{display:block;margin:2px auto 6px}';document.head.appendChild(u)}
+ var old=document.getElementById('remindMask');if(old)old.remove();
+ var m=document.createElement('div');m.id='remindMask';m.className='updMask';
+ var rows=list.map(function(x){return '<button type="button" class="remindItem" onclick="__remindGo(\''+x.kind+'\',\''+x.date+'\')"><span class="remindDot"></span><b>'+esc2(x.label)+'<small>'+esc2(x.sub)+'</small></b><span class="go">去提交 ›</span></button>'}).join('');
+ m.innerHTML='<div class="updCard" role="dialog" aria-modal="true"><div class="updLogo"></div><div class="updEyebrow">ONEIRA · 提报提醒</div><div class="updTitle">还有 '+list.length+' 项没提交</div><div class="updVer">'+esc2(state.user.storeName||'本店')+' · 交完就不再提醒</div>'+rows+'<button type="button" class="updGhost" style="width:100%" onclick="__remindLater()">稍后再说</button><div class="updStatus">每次打开都会提醒，直到全部提交</div></div>';
+ document.documentElement.appendChild(m);
+ try{var lg=m.querySelector('.updLogo');if(lg&&window.logoDrawHTML){lg.innerHTML=logoDrawHTML('remindLogoSvg');var svg=lg.querySelector('.logoDraw');if(svg){svg.style.width='150px';logoDrawStart(svg);setTimeout(function(){try{var p0=svg.querySelector('path');if(p0&&(!p0.style.strokeDashoffset||p0.style.strokeDashoffset==='100')){svg.querySelectorAll('path').forEach(function(pp){pp.style.strokeDashoffset='0';pp.style.fillOpacity='1'})}}catch(e){}},600)}}}catch(e){}
+}
+function tick(){
+ if(shown)return;
+ tries++;
+ if(document.getElementById('updMask')){if(tries<120)setTimeout(tick,1000);return} /* 更新弹窗优先 */
+ var list;
+ try{list=items()}catch(e){list=null}
+ if(list===null){if(tries<120)setTimeout(tick,1000);return}
+ shown=true;
+ if(list.length)show(list);
+}
+setTimeout(tick,2600);
 })();
 </script>
 </body></html>
