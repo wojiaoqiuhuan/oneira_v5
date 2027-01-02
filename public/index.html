@@ -5938,7 +5938,7 @@ window.calOrderDetail=async(date,storeId,source)=>{
       const pDiffAmt=pastryAmt-lwPastryAmt,pPct=lwPastryAmt>0?pDiffAmt/lwPastryAmt*100:null;
       pastryCmpCells=`<td>${fmt(lwPastryQty)}</td><td>${fmt(Math.round(lwPastryAmt))}</td><td class="${pDiffAmt>0?'codUp':pDiffAmt<0?'codDown':''}">${pPct===null?'—':(pPct>0?'+':pPct<0?'−':'')+Math.abs(pPct).toFixed(1)+'%'}<span class="codDiffSub">${pDiffAmt>0?'+¥':pDiffAmt<0?'−¥':'¥'}${fmt(Math.abs(Math.round(pDiffAmt)))}</span></td>`;
       const curShare=totAmt>0?pastryAmt/totAmt*100:null,lwShare=lwAmt>0?lwPastryAmt/lwAmt*100:null;
-      shareCmpCells=`<td>—</td><td>${lwShare===null?'—':Math.round(lwShare)+'%'}</td><td class="${curShare!==null&&lwShare!==null&&curShare>lwShare?'codUp':curShare!==null&&lwShare!==null&&curShare<lwShare?'codDown':''}">${curShare===null||lwShare===null?'—':((curShare-lwShare)>0?'+':(curShare-lwShare)<0?'−':'')+Math.abs(curShare-lwShare).toFixed(1)+'pp'}</td>`;
+      shareCmpCells=`<td>—</td><td>${lwShare===null?'—':Math.round(lwShare)+'%'}</td><td class="${curShare!==null&&lwShare!==null&&curShare>lwShare?'codUp':curShare!==null&&lwShare!==null&&curShare<lwShare?'codDown':''}">${curShare===null||lwShare===null?'—':((curShare-lwShare)>0?'+':(curShare-lwShare)<0?'−':'')+Math.abs(curShare-lwShare).toFixed(1)+'个点'}</td>`;
       const avgSub=lwQty>0?lwAmt/lwQty:0;
       const estQty=(budget,qty,amt)=>{if(budget===null||budget===undefined)return null;const avg=qty>0?amt/qty:avgSub;return avg>0?Math.round(budget/avg):null};
       const tlRow=(label,budget,lwQ,lwA,invert)=>{const eq=e?estQty(budget,lwQ,lwA):null;const hasE=e&&budget!==null&&budget!==undefined;
@@ -6121,7 +6121,7 @@ document.addEventListener('visibilitychange',function(){document.documentElement
 
 <script>/* V5.3.164 更新检查:修复更新公告不弹(旧包无版号接口从未写标记,更新后被当首次使用);下载进度直接在弹窗体现(logo描边+%+大小);APK/网站公告合并只弹一次;已更新用户补弹一次 */
 (function(){
-var WEB_VER='5.3.184';
+var WEB_VER='5.3.185';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function ls(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
