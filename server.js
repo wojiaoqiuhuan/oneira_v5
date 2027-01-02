@@ -2685,7 +2685,7 @@ function renderOrderSheetPdf(doc, model) {
   const avail=BOTTOM-y-headH-subH;
   const rowH=Math.max(5.2,Math.min(22,avail/Math.max(1,rows.length+summary.length)));
   const fs=rowH>=15?10:rowH>=12?9:rowH>=10?8.5:rowH>=8.5?7.5:rowH>=7?7:6;
-  const cell=(x,yy,w,h,text,opt={})=>{ if(opt.fill)doc.rect(x,yy,w,h).fill(opt.fill); doc.strokeColor('#8a8a8a').lineWidth(0.4).rect(x,yy,w,h).stroke(); if(text!==''&&text!==null&&text!==undefined){doc.fontSize(opt.size||fs).fillColor(opt.color||DARK);doc.text(fit(text,w-4,opt.size||fs),x+2,yy+Math.max(1,(h-(opt.size||fs))/2-1),{width:w-4,align:opt.align||'center',lineBreak:false});} };
+  const cell=(x,yy,w,h,text,opt={})=>{ if(opt.fill)doc.rect(x,yy,w,h).fill(opt.fill); doc.strokeColor('#8a8a8a').lineWidth(0.4).rect(x,yy,w,h).stroke(); if(text!==''&&text!==null&&text!==undefined){doc.fontSize(opt.size||fs).fillColor(opt.color||DARK);const t=fit(text,w-4,opt.size||fs),ty=yy+Math.max(1,(h-(opt.size||fs))/2-1);doc.text(t,x+2,ty,{width:w-4,align:opt.align||'center',lineBreak:false});if(opt.bold)doc.text(t,x+2.35,ty,{width:w-4,align:opt.align||'center',lineBreak:false});} };
   // header row1
   let x=X0;
   cell(x,y,catW,headH,'大类',{fill:'#fbe5d6',size:fs+0.5}); x+=catW;
@@ -2702,11 +2702,12 @@ function renderOrderSheetPdf(doc, model) {
   const bodyY=y;
   rows.forEach(({sec,r,first,span},ri)=>{
     const yy=bodyY+ri*rowH; let xx=X0+catW;
+    const fill=ri%2?ORDER_ZEBRA:'#ffffff';
     if(first) cell(X0,yy,catW,rowH*span,sec.category,{fill:'#f4b183',size:fs+0.5});
-    cell(xx,yy,nameW,rowH,r.name,{fill:'#9dc3e6',align:'center'}); xx+=nameW;
-    cell(xx,yy,priceW,rowH,fmtAmtSheet(r.price),{fill:'#8ea9db'}); xx+=priceW;
-    dates.forEach((d,i)=>{cell(xx,yy,qtyW,rowH,fmtQtyPdf(r.qty[i]),{size:fs+0.5});cell(xx+qtyW,yy,amtW,rowH,fmtAmtSheet(r.amt[i]));xx+=dateW;});
-    cell(xx,yy,cw.grandQty,rowH,fmtQtyPdf(r.total),{fill:'#fff2cc'});cell(xx+cw.grandQty,yy,cw.grandAmt,rowH,fmtAmtSheet(r.amount),{fill:'#fff2cc'});
+    cell(xx,yy,nameW,rowH,r.name,{fill,size:fs+1,bold:true,align:'center'}); xx+=nameW;
+    cell(xx,yy,priceW,rowH,fmtAmtSheet(r.price),{fill}); xx+=priceW;
+    dates.forEach((d,i)=>{cell(xx,yy,qtyW,rowH,fmtQtyPdf(r.qty[i]),{fill,size:fs+0.5});cell(xx+qtyW,yy,amtW,rowH,fmtAmtSheet(r.amt[i]),{fill});xx+=dateW;});
+    cell(xx,yy,cw.grandQty,rowH,fmtQtyPdf(r.total),{fill,size:fs+0.5});cell(xx+cw.grandQty,yy,cw.grandAmt,rowH,fmtAmtSheet(r.amount),{fill});
   });
   let sy=bodyY+rows.length*rowH;
   const fills={sumTotal:'#d9d9d9',sumDiff:'#ffffff',sumEst:'#ffff00',sumPastry:'#c6e0b4',sumShare:'#ffff00'};
@@ -3180,16 +3181,17 @@ function buildOrderSheetJpeg({ title, subtitle, dates, data }) {
   if (!rows.length) cell(X0, y, cw.total, rowH, '所选日期没有报货明细', { size: fsize });
   rows.forEach(({ sec, r, first, span }, ri) => {
     const yy = y + ri * rowH; let xx = X0 + cw.cat;
+    const fill = ri % 2 ? ORDER_ZEBRA : '#ffffff';
     if (first) cell(X0, yy, cw.cat, rowH * span, sec.category, { fill: '#f4b183', size: fsize, bold: true });
-    cell(xx, yy, cw.name, rowH, r.name, { fill: '#9dc3e6', size: fsize, bold: true }); xx += cw.name;
-    cell(xx, yy, cw.price, rowH, fmtAmtSheet(r.price), { fill: '#8ea9db', size: fsize }); xx += cw.price;
+    cell(xx, yy, cw.name, rowH, r.name, { fill, size: fsize + 1, bold: true }); xx += cw.name;
+    cell(xx, yy, cw.price, rowH, fmtAmtSheet(r.price), { fill, size: fsize }); xx += cw.price;
     dates.forEach((d, i) => {
-      cell(xx, yy, cw.qty, rowH, fmtQtyPdf(r.qty[i]), { size: fsize, bold: true });
-      cell(xx + cw.qty, yy, cw.amt, rowH, fmtAmtSheet(r.amt[i]), { size: fsize });
+      cell(xx, yy, cw.qty, rowH, fmtQtyPdf(r.qty[i]), { fill, size: fsize, bold: true });
+      cell(xx + cw.qty, yy, cw.amt, rowH, fmtAmtSheet(r.amt[i]), { fill, size: fsize });
       xx += cw.qty + cw.amt;
     });
-    cell(xx, yy, cw.grandQty, rowH, fmtQtyPdf(r.total), { fill: '#fff2cc', size: fsize, bold: true });
-    cell(xx + cw.grandQty, yy, cw.grandAmt, rowH, fmtAmtSheet(r.amount), { fill: '#fff2cc', size: fsize });
+    cell(xx, yy, cw.grandQty, rowH, fmtQtyPdf(r.total), { fill, size: fsize, bold: true });
+    cell(xx + cw.grandQty, yy, cw.grandAmt, rowH, fmtAmtSheet(r.amount), { fill, size: fsize });
   });
   let sy = y + Math.max(1, rows.length) * rowH;
   const fills = { sumTotal: '#d9d9d9', sumPastry: '#c6e0b4', sumShare: '#ffff00' };
@@ -3357,6 +3359,10 @@ function singleDateSheetData(date, data) {
    PDF 截成「马…欧…丹…」），品名列不缩；4 天表总宽本就只占可用宽六成多，
    余量整表等比放大（上限 1.18）让每行字不贴边；日期多时先收品名/单价/合计
    再收数量/金额，大类保底 88 始终全显。打印/PDF/图片/Excel 同口径。 */
+/* V5.3.166 导出隔行变色（用户拷问定版）：整行一行白一行浅蓝（品名/单价/
+   每日数量金额/合计一起），品名加粗放大一号，一眼认品、防串行；
+   打印/PDF/图片/Excel 同口径，大类合并格与底部汇总行不变。 */
+const ORDER_ZEBRA = '#d9e6f7';
 function orderSheetColWidths(dates, avail) {
   const n = Math.max(1, dates.length);
   const k = avail / 1087; // 以打印 HTML 可用宽 1087px 为基准，PDF 按比例缩放
@@ -3395,7 +3401,7 @@ function printOrderSheetHtml({ title, subtitle, dates, data, toolbarHtml }) {
   const colgroup=`<colgroup><col style="width:${cw.cat}px"><col style="width:${cw.name}px"><col style="width:${cw.price}px">${dates.map(()=>`<col style="width:${cw.qty}px"><col style="width:${cw.amt}px">`).join('')}<col style="width:${cw.grandQty}px"><col style="width:${cw.grandAmt}px"></colgroup>`;
   const head1=`<tr><th class="hCat" rowspan="2">大类</th><th class="hName" rowspan="2">系统品项名称</th><th class="hPrice" rowspan="2">销售单价</th>${dates.map(d=>{const dt=new Date(d+'T00:00:00');return `<th class="hDate" colspan="2">${dt.getMonth()+1}月${dt.getDate()}日<br><small>星期${weekNamesPdf[dt.getDay()]}</small></th>`;}).join('')}<th class="hDate" colspan="2">合计<br><small>整周</small></th></tr>`;
   const head2=`<tr>${dates.map(()=>'<th class="hSub">数量</th><th class="hSub">金额</th>').join('')}<th class="hSub">数量</th><th class="hSub">金额</th></tr>`;
-  const body=rows.map(({sec,r,first,span})=>`<tr>${first?`<td class="cat" rowspan="${span}">${escPrintHtml(sec.category)}</td>`:''}<td class="name">${escPrintHtml(r.name)}</td><td class="price">${fmtAmtSheet(r.price)}</td>${dates.map((d,i)=>`<td class="qty">${fmtQtyPdf(r.qty[i])}</td><td class="amt">${fmtAmtSheet(r.amt[i])}</td>`).join('')}<td class="qty grand">${fmtQtyPdf(r.total)}</td><td class="amt grand">${fmtAmtSheet(r.amount)}</td></tr>`).join('');
+  const body=rows.map(({sec,r,first,span},ri)=>`<tr class="${ri%2?'zebra':''}">${first?`<td class="cat" rowspan="${span}">${escPrintHtml(sec.category)}</td>`:''}<td class="name">${escPrintHtml(r.name)}</td><td class="price">${fmtAmtSheet(r.price)}</td>${dates.map((d,i)=>`<td class="qty">${fmtQtyPdf(r.qty[i])}</td><td class="amt">${fmtAmtSheet(r.amt[i])}</td>`).join('')}<td class="qty grand">${fmtQtyPdf(r.total)}</td><td class="amt grand">${fmtAmtSheet(r.amount)}</td></tr>`).join('');
   const foot=summary.map(sr=>`<tr class="${sr.cls}"><td class="sumLabel" colspan="2">${sr.label}</td><td>${sr.label==='总计'?'总计':''}</td>${sr.cells.map((c,i)=>`<td class="${i%2?'amt':'qty'}">${escPrintHtml(c)}</td>`).join('')}<td class="qty">${escPrintHtml(sr.grand[0])}</td><td class="amt">${escPrintHtml(sr.grand[1])}</td></tr>`).join('');
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=1123"><title>${escPrintHtml(title)}</title><style>
 @page{size:A4 landscape;margin:5mm}*{box-sizing:border-box}body{font-family:Arial,'Microsoft YaHei',sans-serif;margin:0;color:#17191d;background:#eceaf2}
@@ -3406,8 +3412,9 @@ th,td{border:1px solid #8a8a8a;padding:0 5px;text-align:center;vertical-align:mi
 .hCat{background:#fbe5d6}.hName{background:#fbe5d6}.hPrice{background:#fbe5d6}
 .hDate{background:#a9d18e;font-size:${font+1}px}.hDate small{font-size:${font-1}px}.hSub{background:#e2efda}
 td.cat{background:#f4b183;font-weight:700;letter-spacing:.5px}
-td.name{background:#9dc3e6;font-weight:600}td.price{background:#8ea9db}
-td.qty{font-weight:800}td.grand{background:#fff2cc}
+tr.zebra td{background:${ORDER_ZEBRA}}tr.zebra td.cat{background:#f4b183}
+td.name{font-weight:800;font-size:${font+1}px}
+td.qty{font-weight:800}
 tr.sumTotal td{background:#d9d9d9;font-weight:800}tr.sumEst td{background:#ffff00}tr.sumPastry td{background:#c6e0b4}tr.sumShare td{background:#ffff00}
 td.sumLabel{text-align:right;font-weight:700}
 .toolbar{display:flex;gap:8px;margin:10px auto;width:1123px;max-width:100%}
@@ -3462,6 +3469,86 @@ app.get('/api/ordering/print.jpg', authQuery(['store','ops','admin']), async (re
     res.send(buf);
   }catch(e){ console.error('print.jpg failed', e); res.status(500).send('图片生成失败：'+(e && e.message ? e.message : '未知错误')); }
 });
+
+/* V5.3.166 Excel 隔行变色+品名加粗放大：SheetJS 社区版写 xlsx 时丢弃单元格
+   样式，故生成后对 zip 内的 styles.xml / sheet1.xml 做后处理再打包；
+   任何一步失败都回退原文件，导出不失败、不闪退。 */
+const _crcTable = (() => { const t = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return t; })();
+function crc32Buf(buf) { let c = -1; for (let i = 0; i < buf.length; i++) c = (c >>> 8) ^ _crcTable[(c ^ buf[i]) & 0xFF]; return (c ^ -1) >>> 0; }
+function styleOrderXlsx(buf, firstDataRow, dataRowCount) {
+  // 解析 zip 中央目录
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) { if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; } }
+  if (eocd < 0) throw new Error('xlsx zip 结构异常');
+  const count = buf.readUInt16LE(eocd + 10);
+  let off = buf.readUInt32LE(eocd + 16);
+  const entries = [];
+  for (let i = 0; i < count; i++) {
+    if (buf.readUInt32LE(off) !== 0x02014b50) throw new Error('xlsx 中央目录异常');
+    const method = buf.readUInt16LE(off + 10);
+    const compSize = buf.readUInt32LE(off + 20);
+    const nameLen = buf.readUInt16LE(off + 28), extraLen = buf.readUInt16LE(off + 30), commentLen = buf.readUInt16LE(off + 32);
+    const localOff = buf.readUInt32LE(off + 42);
+    const name = buf.toString('utf8', off + 46, off + 46 + nameLen);
+    const lNameLen = buf.readUInt16LE(localOff + 26), lExtraLen = buf.readUInt16LE(localOff + 28);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    const comp = buf.subarray(dataStart, dataStart + compSize);
+    const data = method === 8 ? zlib.inflateRawSync(comp) : Buffer.from(comp);
+    entries.push({ name, data });
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  for (const e of entries) {
+    if (e.name === 'xl/styles.xml') {
+      let x = e.data.toString('utf8');
+      x = x.replace(/<fonts count="(\d+)">/, (m, n) => `<fonts count="${Number(n) + 1}">`);
+      x = x.replace('</fonts>', '<font><b/><sz val="14"/><color theme="1"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font></fonts>');
+      x = x.replace(/<fills count="(\d+)">/, (m, n) => `<fills count="${Number(n) + 1}">`);
+      x = x.replace('</fills>', `<fill><patternFill patternType="solid"><fgColor rgb="FF${ORDER_ZEBRA.slice(1).toUpperCase()}"/><bgColor rgb="FF${ORDER_ZEBRA.slice(1).toUpperCase()}"/></patternFill></fill></fills>`);
+      x = x.replace(/<cellXfs count="(\d+)">/, (m, n) => `<cellXfs count="${Number(n) + 3}">`);
+      x = x.replace('</cellXfs>', '<xf numFmtId="0" fontId="0" fillId="2" borderId="0" xfId="0" applyFill="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>');
+      e.data = Buffer.from(x, 'utf8');
+    } else if (e.name === 'xl/worksheets/sheet1.xml') {
+      let x = e.data.toString('utf8');
+      x = x.replace(/<c r="([A-Z]+)(\d+)"([^>]*)>/g, (m, col, row, rest) => {
+        const r = Number(row);
+        if (r < firstDataRow || r >= firstDataRow + dataRowCount) return m;
+        const zebra = (r - firstDataRow) % 2 === 1;
+        const style = col === 'B' ? (zebra ? 3 : 2) : (zebra ? 1 : 0);
+        if (!style) return m;
+        return `<c r="${col}${row}" s="${style}"${rest}>`;
+      });
+      e.data = Buffer.from(x, 'utf8');
+    }
+  }
+  // 重新打包 zip（deflate）
+  const chunks = [], central = [];
+  let pos = 0;
+  for (const e of entries) {
+    const nameBuf = Buffer.from(e.name, 'utf8');
+    const comp = zlib.deflateRawSync(e.data, { level: 6 });
+    const crc = crc32Buf(e.data);
+    const lh = Buffer.alloc(30);
+    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0x800, 6);
+    lh.writeUInt16LE(8, 8); lh.writeUInt16LE(0, 10); lh.writeUInt16LE(0x21, 12);
+    lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(comp.length, 18); lh.writeUInt32LE(e.data.length, 22);
+    lh.writeUInt16LE(nameBuf.length, 26); lh.writeUInt16LE(0, 28);
+    chunks.push(lh, nameBuf, comp);
+    const ch = Buffer.alloc(46);
+    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6);
+    ch.writeUInt16LE(0x800, 8); ch.writeUInt16LE(8, 10); ch.writeUInt16LE(0, 12); ch.writeUInt16LE(0x21, 14);
+    ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(comp.length, 20); ch.writeUInt32LE(e.data.length, 24);
+    ch.writeUInt16LE(nameBuf.length, 28); ch.writeUInt32LE(pos, 42);
+    central.push(ch, nameBuf);
+    pos += lh.length + nameBuf.length + comp.length;
+  }
+  const centralBuf = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(centralBuf.length, 12); end.writeUInt32LE(pos, 16);
+  return Buffer.concat([...chunks, centralBuf, end]);
+}
+
 app.get('/api/ordering/print.xlsx', authQuery(['store','ops','admin']), async (req,res)=>{
   const store=await requireOrderStore(req,res,req.query.storeId); if(!store)return;
   const dates=String(req.query.dates||'').split(',').map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));
@@ -3493,7 +3580,9 @@ app.get('/api/ordering/print.xlsx', authQuery(['store','ops','admin']), async (r
   ws['!cols']=[{wch:16},{wch:20},{wch:9},...dates.flatMap(()=>[{wch:7.5},{wch:10}]),{wch:8},{wch:11}];
   ws['!rows']=output.map((_,i)=>({hpt:i<3?18:15.5}));
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'多日期报货');
-  const buffer=XLSX.write(wb,{type:'buffer',bookType:'xlsx'});
+  let buffer=XLSX.write(wb,{type:'buffer',bookType:'xlsx'});
+  try{ buffer=styleOrderXlsx(buffer,4,data.sections.reduce((n,sec)=>n+sec.rows.length,0)); }
+  catch(e){ console.error('xlsx zebra style failed, send plain', e); }
   res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition',`attachment; filename="oneira-orders-${dates[0]}-${dates[dates.length-1]}.xlsx"`);
   res.send(buffer);
