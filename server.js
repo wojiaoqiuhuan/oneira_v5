@@ -999,7 +999,7 @@ async function getWxForecast(lat, lon, city) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 8000);
   try {
-    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&current=temperature_2m,weather_code&daily=weather_code&timezone=Asia%2FShanghai&forecast_days=7';
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=Asia%2FShanghai&forecast_days=16&past_days=7'; /* V5.3.171 报货天气节日条:补最高/最低温+降水概率,16天预报+7天回看覆盖报货整周 */
     const r = await fetch(url, { signal: ctl.signal });
     if (!r.ok) return null;
     const d = await r.json();

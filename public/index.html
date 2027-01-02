@@ -3012,7 +3012,11 @@ body:not(.refWide) .shell{padding-bottom:68px!important}
 .refAnaAdj b{color:#68278A}
 .refEstimate{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;margin:5px 0 2px;border:1px solid #e3d5f2;background:linear-gradient(90deg,#f7f0ff,#fff5fa);border-radius:999px;padding:6px 8px;cursor:pointer;color:#4a1d66;white-space:nowrap;overflow:hidden;font-size:12px}
 .refEstimate b{font-size:13px;color:#68278A}.refEstimate span{overflow:hidden;text-overflow:ellipsis}
-@media print{.refLights,.refEstimate{display:none!important}}
+.refWx{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;margin:5px 0 2px;border:1px solid #d8e2f2;background:linear-gradient(90deg,#f2f7ff,#fff8f0);border-radius:999px;padding:6px 8px;cursor:pointer;color:#33415e;white-space:nowrap;overflow:hidden;font-size:12px}
+.refWx b{font-size:12.5px;color:#68278A}.refWx span{overflow:hidden;text-overflow:ellipsis}
+.refWxDay{display:flex;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px dashed var(--line);font-size:12.5px}
+.refWxDay:last-child{border-bottom:0}.refWxDay small{color:var(--muted)}
+@media print{.refLights,.refEstimate,.refWx{display:none!important}}
 </style>
 <script>/* V5.3.154 紧急修复:153把主样式移到body里后,login/render的document.body.innerHTML会把样式元素一并删掉,主界面变无样式深紫底+巨大图标。样式解析完、主脚本运行前,把body里的style全部搬回head(顺序不变、级联不变),开场首帧保留,之后body.innerHTML删不到样式。 */(function(){try{var st=document.querySelectorAll('body > style');for(var i=0;i<st.length;i++)document.head.appendChild(st[i])}catch(e){}})();</script>
 <div id="app"></div><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>
@@ -3490,11 +3494,98 @@ window.refEstimateDetail=()=>{
   ${e.cuts.length?`<ul class="refAnaAdj">${e.cuts.slice(0,6).map(x=>`<li class="down">减：<b>${esc(x.name)}</b> 上周报损${refFmtQty(x.loss)}个，建议${x.suggest}个（比上周小计少${x.cut}个，约−¥${Math.round(x.amt).toLocaleString()}）</li>`).join('')}</ul>`:''}
   </div>`);
 };
+
+/* V5.3.171 报货天气节日提示:预估条下一行小条,所选报货日天气(按门店城市/经纬度走服务端/api/weather,不写死城市)+节日+一句建议;
+   随选中日期切换,点开看整周。天气拿不到显未录入不编造。法定表沿用目标权重2026年口径,旺日固定日期,开业日按门店名匹配。 */
+const REF_HOLIDAY_2026={'01-01':'元旦假期','01-02':'元旦假期','01-03':'元旦假期','02-15':'春节假期','02-16':'春节假期','02-17':'春节','02-18':'春节假期','02-19':'春节假期','02-20':'春节假期','02-21':'春节假期','02-22':'春节假期','02-23':'春节假期','04-04':'清明假期','04-05':'清明','04-06':'清明假期','05-01':'劳动节','05-02':'五一假期','05-03':'五一假期','05-04':'五一假期','05-05':'五一假期','06-19':'端午假期','06-20':'端午','06-21':'端午假期','09-25':'中秋','09-26':'中秋假期','09-27':'中秋假期','10-01':'国庆','10-02':'国庆假期','10-03':'国庆假期','10-04':'国庆假期','10-05':'国庆假期','10-06':'国庆假期','10-07':'国庆假期'};
+const REF_PEAK={'01-01':'元旦','02-14':'情人节','03-08':'妇女节','06-01':'儿童节','10-31':'万圣节','12-24':'平安夜','12-25':'圣诞节'};
+function refDayTag(date,storeName){
+  const name=String(storeName||'');
+  if(date==='2027-01-09'&&name.includes('渭南'))return{label:'渭南开业日',kind:'open'};
+  if(date==='2027-01-16'&&name.includes('高陵'))return{label:'高陵开业日',kind:'open'};
+  const y=date.slice(0,4),md=date.slice(5);
+  if(y==='2026'&&REF_HOLIDAY_2026[md])return{label:REF_HOLIDAY_2026[md],kind:'holiday'};
+  if(REF_PEAK[md])return{label:REF_PEAK[md]+'旺日',kind:'peak'};
+  const dow=new Date(date+'T00:00:00').getDay();
+  if(dow===6)return{label:'周六',kind:'weekend'};
+  if(dow===0)return{label:'周日',kind:'weekend'};
+  if(dow===5)return{label:'周五',kind:'friday'};
+  return{label:'工作日',kind:'workday'};
+}
+function refWxAdvice(wx,tag,prevMax){
+  if(tag.kind==='open')return'开业加量报，热卖保20:00不断货，试吃多切';
+  const code=wx?Number(wx.code):null;
+  const rain=code!==null&&[51,53,55,61,63,65,66,67,80,81,82,95].includes(code);
+  const snow=code!==null&&[71,73,75,77,85,86].includes(code);
+  const fog=code!==null&&[45,48].includes(code);
+  const prob=wx&&wx.prob!==null&&wx.prob!==undefined?Number(wx.prob):null;
+  if(snow)return'下雪客流少，尾部少报，热卖保量别断货';
+  if(tag.kind==='holiday'||tag.kind==='peak')return rain?'节日加量报，下雨尾部别贪多，热卖保20:00不断货':'节日加量报，热卖保20:00不断货，试吃多切';
+  if(rain||(prob!==null&&prob>=60))return'下雨客流可能少，尾部少报，热卖保量';
+  if(fog)return'有雾客流慢，略少报尾部款';
+  if(wx&&prevMax!==null&&prevMax!==undefined&&Number(wx.max)<=Number(prevMax)-5)return'明显降温，客流可能少，尾部少报';
+  if(wx&&Number(wx.max)>=35)return'天热西点易化，冷藏款少报一点';
+  if(tag.kind==='weekend')return'周末客流大，按预估偏多报，热卖保20:00不断货';
+  if(tag.kind==='friday')return'周五客流起来了，按预估正常偏多报';
+  return'按预估正常报';
+}
+let __refWxCache={key:'',at:0,data:null,failed:false};
+function refWxByDate(daily){
+  const map={};if(!daily||!Array.isArray(daily.time))return map;
+  daily.time.forEach((t,i)=>{map[String(t).slice(0,10)]={code:daily.weather_code?daily.weather_code[i]:null,max:daily.temperature_2m_max?daily.temperature_2m_max[i]:null,min:daily.temperature_2m_min?daily.temperature_2m_min[i]:null,prob:daily.precipitation_probability_max?daily.precipitation_probability_max[i]:null}});
+  return map;
+}
+function refWxStoreName(){const b=state.refBoard;return (b&&b.store&&b.store.name)||state.ordering?.store?.name||state.user?.storeName||''}
+function refWxGeo(){const name=refWxStoreName();const g=storeGeo(name);if(g)return g;if(String(name).includes('奥莱'))return WX_FALLBACK_OULEI;return null}
+function refWxLoad(){
+  const g=refWxGeo();if(!g)return;
+  const key=g.lat+','+g.lng;
+  if(__refWxCache.key===key&&(Date.now()-__refWxCache.at<600000))return;
+  __refWxCache={key,at:Date.now(),data:__refWxCache.key===key?__refWxCache.data:null,failed:false};
+  fetch('/api/weather?lat='+g.lat+'&lon='+g.lng+(g.city?'&city='+encodeURIComponent(g.city):''))
+    .then(r=>{if(!r.ok)throw new Error('wx '+r.status);return r.json()})
+    .then(d=>{__refWxCache={key,at:Date.now(),data:refWxByDate(d.daily),failed:false};const el=$('#refWxStrip');if(el)el.innerHTML=refWxStripInner()})
+    .catch(()=>{__refWxCache={key,at:Date.now(),data:null,failed:true};const el=$('#refWxStrip');if(el)el.innerHTML=refWxStripInner()});
+}
+function refWxFmt(date,wx){
+  if(!wx||wx.code===null||wx.code===undefined)return'天气未录入';
+  const label=wxStyle(wx.code).label;
+  const temp=(wx.max!==null&&wx.max!==undefined)?' '+Math.round(Number(wx.max))+(wx.min!==null&&wx.min!==undefined?'/'+Math.round(Number(wx.min)):'')+'℃':'';
+  const prob=(wx.prob!==null&&wx.prob!==undefined&&Number(wx.prob)>=10)?' · 降水'+Math.round(Number(wx.prob))+'%':'';
+  return label+temp+prob;
+}
+function refWxStripInner(){
+  const board=state.refBoard;if(!board)return'';
+  const date=board.dates[state.refDayIdx??0];const tag=refDayTag(date,refWxStoreName());
+  const g=refWxGeo();const data=__refWxCache.data;
+  const wk=['周日','周一','周二','周三','周四','周五','周六'][new Date(date+'T00:00:00').getDay()];
+  if(!g)return `<span>${date.slice(5)} ${wk} · <b>${esc(tag.label)}</b> · 天气未录入（门店城市坐标未填） · ${esc(refWxAdvice(null,tag,null))} ›</span>`;
+  if(!data)return `<span>${date.slice(5)} ${wk} · <b>${esc(tag.label)}</b> · ${__refWxCache.failed?'天气未录入':'天气加载中…'} · ${esc(refWxAdvice(null,tag,null))} ›</span>`;
+  const wx=data[date]||null;
+  const prevDate=fmtDateLocal(new Date(new Date(date+'T00:00:00').getTime()-86400000));
+  const prevMax=data[prevDate]?data[prevDate].max:null;
+  return `<span>${date.slice(5)} ${wk} · ${esc(refWxFmt(date,wx))} · <b>${esc(tag.label)}</b> · ${esc(refWxAdvice(wx,tag,prevMax))} ›</span>`;
+}
+function refWxHtml(){
+  refWxLoad();
+  return `<button type="button" class="refWx" id="refWxStrip" title="点开看整周天气节日" onclick="refWxDetail()">${refWxStripInner()}</button>`;
+}
+window.refWxDetail=()=>{
+  const board=state.refBoard;if(!board)return;const data=__refWxCache.data;const storeName=refWxStoreName();
+  const wk=['周日','周一','周二','周三','周四','周五','周六'];
+  const rows=board.dates.map(date=>{
+    const tag=refDayTag(date,storeName);const wx=data?data[date]||null:null;
+    const prevDate=fmtDateLocal(new Date(new Date(date+'T00:00:00').getTime()-86400000));
+    const prevMax=data&&data[prevDate]?data[prevDate].max:null;
+    return `<div class="refWxDay"><span><b>${date.slice(5)} ${wk[new Date(date+'T00:00:00').getDay()]}</b> · ${esc(refWxFmt(date,wx))} · <b>${esc(tag.label)}</b></span><small>${esc(refWxAdvice(wx,tag,prevMax))}</small></div>`;
+  }).join('');
+  modal(`<div class="sectionTitle"><div><div class="eyebrow">${esc(storeName)} 报货整周</div><h2>天气 · 节日 · 建议</h2><span class="templateHint">天气按门店城市拉取预报，拿不到显未录入；建议只提醒不改量</span></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="refAnaDay">${rows}</div>`);
+};
 function refLightsHtml(){
   const board=state.refBoard;if(!board||!board.products.length)return '';
   const a=refAnalyzeDay(board,state.refDayIdx??0);
   const short=l=>l.key==='loss'?'损耗'+l.label:l.key==='taste'?(l.cls==='grey'?'试吃未录入':l.label==='没试吃'?'没试吃':l.cls==='green'?'试吃>报损':l.cls==='yellow'?'试吃≈报损':'报损>试吃'):(l.cls==='grey'?'热卖未录入':a.stockouts.length?'热卖'+a.stockouts.length+'款断货':'热卖不断货');
-  return `<div class="refLights" role="group" aria-label="报货三条标准">${a.lights.map((l,i)=>`<button type="button" class="refLight ${l.cls}" title="${l.title} · ${esc(l.label)}" onclick="refLightDetail(${i})"><span class="refLightDot"></span><b>${esc(short(l))}</b></button>`).join('')}</div>`+refEstimateHtml(board,state.refDayIdx??0);
+  return `<div class="refLights" role="group" aria-label="报货三条标准">${a.lights.map((l,i)=>`<button type="button" class="refLight ${l.cls}" title="${l.title} · ${esc(l.label)}" onclick="refLightDetail(${i})"><span class="refLightDot"></span><b>${esc(short(l))}</b></button>`).join('')}</div>`+refEstimateHtml(board,state.refDayIdx??0)+refWxHtml();
 }
 window.refLightDetail=i=>{
   const board=state.refBoard;if(!board)return;const a=refAnalyzeDay(board,state.refDayIdx??0);const l=a.lights[i];
@@ -3863,7 +3954,7 @@ function normalizeAnalytics(a){const d={totals:{revenue:0,received:0,discounts:0
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;try{const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#f7f5fa')}catch(e){}s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},200);return true}
 function afterSplash(fn){const s=document.getElementById('splash');const done=()=>{fn();requestAnimationFrame(()=>{try{window.OneiraNative&&window.OneiraNative.pageReady&&window.OneiraNative.pageReady()}catch(e){}})};if(!s||window.__splashDone){done();return}const wait=window.__nativeSplash?0:Math.max(0,1000-(Date.now()-(window.__splashAt||0)));setTimeout(()=>{hideSplash();setTimeout(done,window.__nativeSplash?0:60)},wait)}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.170</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.171</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 /* V5.3.58 · 图标窄条名称提示改 fixed 独立元素：原 ::after 提示在侧栏层叠上下文内，被内容区卡片（动画 transform 建层）盖住，平板悬停看不到。
    现在提示元素挂在 body 上、position:fixed 按图标 getBoundingClientRect 定位、z-index 9999，不受父容器 overflow/层叠裁剪。
@@ -5831,7 +5922,7 @@ document.addEventListener('visibilitychange',function(){document.documentElement
 
 <script>/* V5.3.164 更新检查:修复更新公告不弹(旧包无版号接口从未写标记,更新后被当首次使用);下载进度直接在弹窗体现(logo描边+%+大小);APK/网站公告合并只弹一次;已更新用户补弹一次 */
 (function(){
-var WEB_VER='5.3.170';
+var WEB_VER='5.3.171';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function ls(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
