@@ -958,6 +958,17 @@ async function migrateAndSeed() {
   /* V5.3.65 · 迁移 020：门店名改成客如云门店名（防导入匹配错；只改 name，业务按 store_id 关联） */
   const [[storeNameMigration]] = await pool.query('SELECT id FROM schema_migrations WHERE id=?', ['020_store_names_keruyun']);
   if (!storeNameMigration) { const sql = await (await import('fs/promises')).readFile(path.join(__dirname, 'db/migrations/020_store_names_keruyun.sql'), 'utf8'); for (const statement of sql.split(';').map(x => x.trim()).filter(Boolean)) { try { await execSql(statement); } catch (error) { if (!/Duplicate/i.test(error.message)) throw error; } } await execSql('INSERT INTO schema_migrations(id) VALUES(?)', ['020_store_names_keruyun']); }
+  /* V5.3.168 · 报货分析存档：提交后三条标准达标情况，运营看各店 */
+  await execSql(`CREATE TABLE IF NOT EXISTS order_analysis_archive (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    store_id INT NOT NULL,
+    order_date DATE NOT NULL,
+    submitted_by_name VARCHAR(120) NULL,
+    payload JSON NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_store_date (store_id, order_date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await seedTownBuildings();
   await seedOrderingCatalog();
 }
@@ -3660,6 +3671,25 @@ app.put('/api/ordering/orders/:date', auth(['store','ops','admin']), async (req,
   } catch(e){return res.status(400).json({error:'报货保存失败，未保存任何修改'});}
   try { await log(req,orderId.updated?'update':'create','daily_orders',orderId.id,{storeId:store.id,date,status,totalQty,totalAmount}); } catch(e){ console.error('order audit log failed',e); }
   changed(); res.json({order:(await q('SELECT * FROM daily_orders WHERE id=?',[orderId.id]))[0],items:await q('SELECT * FROM daily_order_items WHERE order_id=? ORDER BY category_name,sort_order,id',[orderId.id])});
+});
+
+/* V5.3.168 · 报货分析存档：店长提交后前端算好三灯存档，运营/管理员看各店达标，店长只看本店 */
+app.post('/api/ordering/analysis', auth(['store','ops','admin']), async (req,res)=>{
+  const store=await requireOrderStore(req,res,req.body?.storeId); if(!store)return;
+  const date=String(req.body?.date||'');
+  if(!REF_DATE_RE.test(date))return res.status(400).json({error:'日期格式应为 YYYY-MM-DD'});
+  const payload=req.body?.payload;
+  if(!payload||!Array.isArray(payload.lights))return res.status(400).json({error:'分析内容不完整'});
+  await execSql('INSERT INTO order_analysis_archive(store_id,order_date,submitted_by_name,payload) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE submitted_by_name=VALUES(submitted_by_name),payload=VALUES(payload)',[store.id,date,req.user.name||null,JSON.stringify(payload)]);
+  res.json({ok:true});
+});
+app.get('/api/ordering/analysis', auth(['store','ops','admin']), async (req,res)=>{
+  const month=String(req.query.month||currentMonth());
+  if(!/^\d{4}-\d{2}$/.test(month))return res.status(400).json({error:'月份格式应为 YYYY-MM'});
+  if(req.user.role==='store'){
+    return res.json(await q('SELECT a.*,s.name AS store_name FROM order_analysis_archive a JOIN stores s ON s.id=a.store_id WHERE a.store_id=? AND DATE_FORMAT(a.order_date,\'%Y-%m\')=? ORDER BY a.order_date DESC',[req.user.storeId,month]));
+  }
+  res.json(await q('SELECT a.*,s.name AS store_name FROM order_analysis_archive a JOIN stores s ON s.id=a.store_id WHERE DATE_FORMAT(a.order_date,\'%Y-%m\')=? ORDER BY s.id,a.order_date DESC',[month]));
 });
 app.delete('/api/ordering/orders/:date', auth(['store','ops','admin']), verifyActionPassword, async (req,res)=>{const store=await requireOrderStore(req,res,req.body?.storeId||req.query.storeId);if(!store)return;const rows=await q('SELECT id FROM daily_orders WHERE store_id=? AND order_date=?',[store.id,req.params.date]);if(!rows.length)return res.status(404).json({error:'报货单不存在'});await execSql('DELETE FROM daily_orders WHERE id=?',[rows[0].id]);await log(req,'delete','daily_orders',rows[0].id,{storeId:store.id,date:req.params.date});changed();res.json({ok:true});});
 
