@@ -2651,7 +2651,7 @@ const ORDER_PDF_PURPLE = '#7657d9';
 
 function buildOrdersPdfBuffer(model) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 12, info: { Title: model.title, Author: 'ONEIRA' } });
+    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 6, info: { Title: model.title, Author: 'ONEIRA' } });
     const chunks = [];
     doc.on('data', c => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -2668,22 +2668,23 @@ function buildOrdersPdfBuffer(model) {
 
 function renderOrderSheetPdf(doc, model) {
   const { dates, data } = model.sheet;
-  const M=18, W=841.89-M*2, TOP=M, BOTTOM=595.28-M;
+  const M=12, W=841.89-M*2, TOP=M, BOTTOM=595.28-M;
   const DARK='#17191d';
   const fit=(text,width,size)=>{doc.fontSize(size);let t=String(text??'');if(doc.widthOfString(t)<=width)return t;while(t.length>1&&doc.widthOfString(t+'…')>width)t=t.slice(0,-1);return t+'…';};
   let y=TOP;
-  doc.fontSize(15).fillColor(DARK).text(model.title,M,y,{width:W,lineBreak:false}); y+=20;
-  if(model.meta){doc.fontSize(8.5).fillColor('#555555').text(fit(model.meta,W,8.5),M,y,{width:W,lineBreak:false});y+=14;}
+  doc.fontSize(14).fillColor(DARK).text(model.title,M,y,{width:W,lineBreak:false}); y+=17;
+  if(model.meta){doc.fontSize(8).fillColor('#555555').text(fit(model.meta,W,8),M,y,{width:W,lineBreak:false});y+=11;}
   const rows=[]; for(const sec of data.sections) sec.rows.forEach((r,i)=>rows.push({sec,r,first:i===0,span:sec.rows.length}));
   const summary=orderSheetSummaryRows(dates,data);
   const cw=orderSheetColWidths(dates,W);
   const catW=cw.cat, nameW=cw.name, priceW=cw.price, qtyW=cw.qty, amtW=cw.amt;
   const dateW=qtyW+amtW, grandW=cw.grandQty+cw.grandAmt;
   const X0=M+Math.max(0,(W-cw.total)/2);
-  const headH=30;
-  const avail=BOTTOM-y-headH-13;
-  const rowH=Math.max(5.2,Math.min(20,avail/Math.max(1,rows.length+summary.length)));
-  const fs=rowH>=16?9:rowH>=12?8:rowH>=9?7:6;
+  const headH=28;
+  const subH=12;
+  const avail=BOTTOM-y-headH-subH;
+  const rowH=Math.max(5.2,Math.min(22,avail/Math.max(1,rows.length+summary.length)));
+  const fs=rowH>=15?10:rowH>=12?9:rowH>=10?8.5:rowH>=8.5?7.5:rowH>=7?7:6;
   const cell=(x,yy,w,h,text,opt={})=>{ if(opt.fill)doc.rect(x,yy,w,h).fill(opt.fill); doc.strokeColor('#8a8a8a').lineWidth(0.4).rect(x,yy,w,h).stroke(); if(text!==''&&text!==null&&text!==undefined){doc.fontSize(opt.size||fs).fillColor(opt.color||DARK);doc.text(fit(text,w-4,opt.size||fs),x+2,yy+Math.max(1,(h-(opt.size||fs))/2-1),{width:w-4,align:opt.align||'center',lineBreak:false});} };
   // header row1
   let x=X0;
@@ -2694,7 +2695,6 @@ function renderOrderSheetPdf(doc, model) {
   cell(x,y,grandW,headH/2,'合计',{fill:'#a9d18e',size:fs+1}); cell(x,y+headH/2,grandW,headH/2,'整周',{fill:'#c6e0b4',size:fs});
   y+=headH;
   // header row2 qty/amt
-  const subH=Math.min(13,rowH+2);
   x=X0; cell(x,y,catW+nameW+priceW,subH,'',{fill:'#f2f2f2'}); x+=catW+nameW+priceW;
   for(let i=0;i<dates.length;i++){cell(x,y,qtyW,subH,'数量',{fill:'#e2efda',size:fs});cell(x+qtyW,y,amtW,subH,'金额',{fill:'#e2efda',size:fs});x+=dateW;}
   cell(x,y,cw.grandQty,subH,'数量',{fill:'#e2efda',size:fs});cell(x+cw.grandQty,y,cw.grandAmt,subH,'金额',{fill:'#e2efda',size:fs});
@@ -3137,17 +3137,17 @@ function buildOrderSheetJpeg({ title, subtitle, dates, data }) {
     }
   };
   // 版式与打印页一致：1123×794 白底、绿头、列宽同 orderSheetColWidths
-  drawText(title, 18, 14 + 17, 19, DARK, { bold: true, maxWidth: 1087 });
-  if (subtitle) drawText(subtitle, 18, 14 + 17 + 15, 9, '#555555', { maxWidth: 1087 });
-  fillRect(18, 14 + 17 + 15 + 6, 1087, 2, '#548235');
+  drawText(title, 18, 10 + 17, 18, DARK, { bold: true, maxWidth: 1087 });
+  if (subtitle) drawText(subtitle, 18, 10 + 17 + 14, 9, '#555555', { maxWidth: 1087 });
+  fillRect(18, 10 + 17 + 14 + 5, 1087, 2, '#548235');
   const rows = []; for (const sec of data.sections) sec.rows.forEach((r, i) => rows.push({ sec, r, first: i === 0, span: sec.rows.length }));
   const summary = orderSheetSummaryRows(dates, data);
-  const totalRows = rows.length + summary.length + 2;
-  const rowH = Math.max(10, Math.min(24, Math.floor((794 - 120) / Math.max(1, totalRows))));
-  const fsize = rowH >= 18 ? 11 : rowH >= 14 ? 10 : 8.5;
+  const totalRows = rows.length + summary.length + 3;
+  const rowH = Math.max(10, Math.min(26, Math.floor((794 - 52) / Math.max(1, totalRows) * 10) / 10));
+  const fsize = rowH >= 20 ? 12 : rowH >= 16 ? 11 : rowH >= 13 ? 10.5 : rowH >= 11 ? 10 : 9;
   const cw = orderSheetColWidths(dates, 1087);
   const X0 = 18 + Math.max(0, (1087 - cw.total) / 2);
-  let y = 14 + 17 + 15 + 6 + 2 + 6;
+  let y = 10 + 17 + 14 + 5 + 2 + 4;
   const headH = rowH * 2;
   let x = X0;
   cell(x, y, cw.cat, headH, '大类', { fill: '#fbe5d6', size: fsize, bold: true }); x += cw.cat;
@@ -3180,7 +3180,7 @@ function buildOrderSheetJpeg({ title, subtitle, dates, data }) {
   if (!rows.length) cell(X0, y, cw.total, rowH, '所选日期没有报货明细', { size: fsize });
   rows.forEach(({ sec, r, first, span }, ri) => {
     const yy = y + ri * rowH; let xx = X0 + cw.cat;
-    if (first) cell(X0, yy, cw.cat, rowH * span, sec.category, { fill: '#f4b183', size: fsize, bold: true, vertical: true });
+    if (first) cell(X0, yy, cw.cat, rowH * span, sec.category, { fill: '#f4b183', size: fsize, bold: true });
     cell(xx, yy, cw.name, rowH, r.name, { fill: '#9dc3e6', size: fsize, bold: true }); xx += cw.name;
     cell(xx, yy, cw.price, rowH, fmtAmtSheet(r.price), { fill: '#8ea9db', size: fsize }); xx += cw.price;
     dates.forEach((d, i) => {
@@ -3337,7 +3337,7 @@ ${summary ? `<div class="summary">${summary}</div>` : ''}
 <script>
 function busyBtn(b,label){if(!b||b.disabled)return null;const old=b.innerHTML;b.disabled=true;b.innerHTML='<span class="btnSpin"></span>'+label;return()=>{b.disabled=false;b.innerHTML=old}}
 function doPrint(b){const r=busyBtn(b,"正在打开打印…");if(!r)return;setTimeout(()=>{try{window.print()}catch(e){alert("打印打开失败，请重试")}finally{r()}},60)}
-function goExport(b,url,label){const r=busyBtn(b,label);if(b&&!r)return;setTimeout(()=>r&&r(),4000);window.location.href=url}
+function goExport(b,url,label){const r=busyBtn(b,label);if(b&&!r)return;setTimeout(()=>r&&r(),15000);try{window.location.href=url}catch(e){r&&r();alert("导出打开失败，请重试")}}
 </script>`;
 }
 
@@ -3353,17 +3353,20 @@ function singleDateSheetData(date, data) {
    各约 200px。改为按内容刚好够显示的固定列宽（大类竖排 34、品名 124、
    单价 52、数量 40、金额 54、合计 44/58），日期多时先收品名再收数量/金额，
    表格总宽不超过可用宽、不再把数量列挤出页面；打印 HTML/PDF/Excel 同口径。 */
+/* V5.3.165 导出排版（用户拷问定版）：大类列 34 加宽到 100 横排全显（旧版
+   PDF 截成「马…欧…丹…」），品名列不缩；4 天表总宽本就只占可用宽六成多，
+   余量整表等比放大（上限 1.18）让每行字不贴边；日期多时先收品名/单价/合计
+   再收数量/金额，大类保底 88 始终全显。打印/PDF/图片/Excel 同口径。 */
 function orderSheetColWidths(dates, avail) {
   const n = Math.max(1, dates.length);
   const k = avail / 1087; // 以打印 HTML 可用宽 1087px 为基准，PDF 按比例缩放
-  let cat = 34 * k, name = 124 * k, price = 52 * k, grandQty = 44 * k, grandAmt = 58 * k;
-  let qty = 40 * k, amt = 54 * k;
+  let cat = 100 * k, name = 132 * k, price = 54 * k, grandQty = 52 * k, grandAmt = 68 * k;
+  let qty = 48 * k, amt = 64 * k;
   let total = cat + name + price + n * (qty + amt) + grandQty + grandAmt;
   if (total > avail) {
-    // 日期多：先收品名/大类/单价/合计，再按比例收数量/金额
-    const cuts = [[() => name, v => name = v, 96 * k], [() => cat, v => cat = v, 30 * k],
-      [() => price, v => price = v, 46 * k], [() => grandAmt, v => grandAmt = v, 52 * k],
-      [() => grandQty, v => grandQty = v, 40 * k]];
+    const cuts = [[() => name, v => name = v, 110 * k], [() => price, v => price = v, 48 * k],
+      [() => grandAmt, v => grandAmt = v, 60 * k], [() => grandQty, v => grandQty = v, 46 * k],
+      [() => cat, v => cat = v, 88 * k]];
     for (const [get, set, min] of cuts) {
       if (total <= avail) break;
       const cut = Math.min(get() - min, total - avail);
@@ -3371,13 +3374,13 @@ function orderSheetColWidths(dates, avail) {
     }
     if (total > avail) {
       const pair = Math.max(56 * k, (avail - (cat + name + price + grandQty + grandAmt)) / n);
-      qty = Math.max(26 * k, pair * 0.42); amt = pair - qty;
+      qty = Math.max(26 * k, pair * 0.43); amt = pair - qty;
       total = cat + name + price + n * pair + grandQty + grandAmt;
     }
   } else if (total < avail) {
-    // 日期少：品名最多放到 150，多余留白，不把数字列撑宽
-    const grow = Math.min(150 * k - name, avail - total);
-    if (grow > 0) { name += grow; total += grow; }
+    const scale = Math.min(1.18, avail / total);
+    cat *= scale; name *= scale; price *= scale; qty *= scale; amt *= scale;
+    grandQty *= scale; grandAmt *= scale; total *= scale;
   }
   const r = v => Math.round(v * 10) / 10;
   return { cat: r(cat), name: r(name), price: r(price), qty: r(qty), amt: r(amt), grandQty: r(grandQty), grandAmt: r(grandAmt), total: r(total) };
@@ -3385,9 +3388,9 @@ function orderSheetColWidths(dates, avail) {
 function printOrderSheetHtml({ title, subtitle, dates, data, toolbarHtml }) {
   const rows=[]; for(const sec of data.sections) sec.rows.forEach((r,i)=>rows.push({sec,r,first:i===0,span:sec.rows.length}));
   const summary=orderSheetSummaryRows(dates,data);
-  const totalRows=rows.length+summary.length+2;
-  const rowH=Math.max(10,Math.min(24,Math.floor((794-120)/Math.max(1,totalRows))));
-  const font=rowH>=18?11:rowH>=14?10:8.5;
+  const totalRows=rows.length+summary.length+3;
+  const rowH=Math.max(10,Math.min(26,Math.floor((794-60)/Math.max(1,totalRows)*10)/10));
+  const font=rowH>=20?12:rowH>=16?11:rowH>=13?10.5:rowH>=11?10:9;
   const cw=orderSheetColWidths(dates,1087);
   const colgroup=`<colgroup><col style="width:${cw.cat}px"><col style="width:${cw.name}px"><col style="width:${cw.price}px">${dates.map(()=>`<col style="width:${cw.qty}px"><col style="width:${cw.amt}px">`).join('')}<col style="width:${cw.grandQty}px"><col style="width:${cw.grandAmt}px"></colgroup>`;
   const head1=`<tr><th class="hCat" rowspan="2">大类</th><th class="hName" rowspan="2">系统品项名称</th><th class="hPrice" rowspan="2">销售单价</th>${dates.map(d=>{const dt=new Date(d+'T00:00:00');return `<th class="hDate" colspan="2">${dt.getMonth()+1}月${dt.getDate()}日<br><small>星期${weekNamesPdf[dt.getDay()]}</small></th>`;}).join('')}<th class="hDate" colspan="2">合计<br><small>整周</small></th></tr>`;
@@ -3396,13 +3399,13 @@ function printOrderSheetHtml({ title, subtitle, dates, data, toolbarHtml }) {
   const foot=summary.map(sr=>`<tr class="${sr.cls}"><td class="sumLabel" colspan="2">${sr.label}</td><td>${sr.label==='总计'?'总计':''}</td>${sr.cells.map((c,i)=>`<td class="${i%2?'amt':'qty'}">${escPrintHtml(c)}</td>`).join('')}<td class="qty">${escPrintHtml(sr.grand[0])}</td><td class="amt">${escPrintHtml(sr.grand[1])}</td></tr>`).join('');
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=1123"><title>${escPrintHtml(title)}</title><style>
 @page{size:A4 landscape;margin:5mm}*{box-sizing:border-box}body{font-family:Arial,'Microsoft YaHei',sans-serif;margin:0;color:#17191d;background:#eceaf2}
-.print-sheet{width:1123px;height:794px;margin:0 auto;padding:14px 18px;background:#fff;display:flex;flex-direction:column}
-header{border-bottom:2px solid #548235;padding-bottom:5px}h1{font-size:19px;margin:0}header p{margin:2px 0 0;color:#555;font-size:9px}
-table{width:auto;margin:6px auto 0;border-collapse:collapse;table-layout:fixed}
-th,td{border:1px solid #8a8a8a;padding:0 3px;text-align:center;height:${rowH}px;font-size:${font}px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.print-sheet{width:1123px;height:794px;margin:0 auto;padding:10px 14px;background:#fff;display:flex;flex-direction:column}
+header{border-bottom:2px solid #548235;padding-bottom:4px}h1{font-size:18px;margin:0}header p{margin:1px 0 0;color:#555;font-size:9px}
+table{width:auto;margin:4px auto 0;border-collapse:collapse;table-layout:fixed}
+th,td{border:1px solid #8a8a8a;padding:0 5px;text-align:center;vertical-align:middle;height:${rowH}px;line-height:1.25;font-size:${font}px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .hCat{background:#fbe5d6}.hName{background:#fbe5d6}.hPrice{background:#fbe5d6}
 .hDate{background:#a9d18e;font-size:${font+1}px}.hDate small{font-size:${font-1}px}.hSub{background:#e2efda}
-td.cat{background:#f4b183;font-weight:700;writing-mode:vertical-rl;letter-spacing:2px}
+td.cat{background:#f4b183;font-weight:700;letter-spacing:.5px}
 td.name{background:#9dc3e6;font-weight:600}td.price{background:#8ea9db}
 td.qty{font-weight:800}td.grand{background:#fff2cc}
 tr.sumTotal td{background:#d9d9d9;font-weight:800}tr.sumEst td{background:#ffff00}tr.sumPastry td{background:#c6e0b4}tr.sumShare td{background:#ffff00}
@@ -3418,7 +3421,7 @@ td.sumLabel{text-align:right;font-weight:700}
 <script>
 function busyBtn(b,label){if(!b||b.disabled)return null;const old=b.innerHTML;b.disabled=true;b.innerHTML='<span class="btnSpin"></span>'+label;return()=>{b.disabled=false;b.innerHTML=old}}
 function doPrint(b){const r=busyBtn(b,"正在打开打印…");if(!r)return;setTimeout(()=>{try{window.print()}catch(e){alert("打印打开失败，请重试")}finally{r()}},60)}
-function goExport(b,url,label){const r=busyBtn(b,label);if(b&&!r)return;setTimeout(()=>r&&r(),4000);window.location.href=url}
+function goExport(b,url,label){const r=busyBtn(b,label);if(b&&!r)return;setTimeout(()=>r&&r(),15000);try{window.location.href=url}catch(e){r&&r();alert("导出打开失败，请重试")}}
 </script>`;
 }
 
@@ -3487,8 +3490,8 @@ app.get('/api/ordering/print.xlsx', authQuery(['store','ops','admin']), async (r
   ws['!pageSetup']={orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:1};
   ws['!printOptions']={horizontalCentered:true};
   ws['!merges']=merges;
-  ws['!cols']=[{wch:7},{wch:18},{wch:8},...dates.flatMap(()=>[{wch:6},{wch:8}]),{wch:7},{wch:9}];
-  ws['!rows']=output.map((_,i)=>({hpt:i<3?16:13}));
+  ws['!cols']=[{wch:16},{wch:20},{wch:9},...dates.flatMap(()=>[{wch:7.5},{wch:10}]),{wch:8},{wch:11}];
+  ws['!rows']=output.map((_,i)=>({hpt:i<3?18:15.5}));
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'多日期报货');
   const buffer=XLSX.write(wb,{type:'buffer',bookType:'xlsx'});
   res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
