@@ -3958,24 +3958,24 @@ window.saveRefBoard=async(status,button)=>{
   refSyncInputs();
   const restore=busy(button,status==='submitted'?'提交中…':'保存中…');
   try{
-    const batch=refBatchInfo().dates;
-    let saved=0;
+    /* V5.3.180 整周提交(用户2027-01-02:店长改了报货管理员没看到变化):原只交待报批次+选中日,整周其他天改动被静默跳过。
+       改为整周7天有数量的都提交;没填数量的天不提交,绝不拿空单覆盖已有报货;提示列清交了哪几天。 */
+    let saved=0;const savedDates=[],skippedEmpty=[];
     for(let i=0;i<7;i++){
       const date=board.dates[i];
       const items=board.products.map(p=>({productId:p.id,quantity:Number(p.days[i].orderQty||0)}));
       const hasQty=items.some(x=>x.quantity>0);
       const existing=board.orders[i];
       if(status==='draft'){if(!hasQty&&!existing.status)continue}
-      else{if(!batch.includes(date)&&date!==state.orderDate)continue;if(!hasQty&&!existing.status)continue}
+      else if(!hasQty){if(existing.status)skippedEmpty.push(date);continue}
       await api(`/ordering/orders/${date}`,{method:'PUT',body:JSON.stringify({storeId:state.orderStoreId,targetValue:Number(existing.targetValue||0),status,items})});
-      saved++;
+      saved++;savedDates.push(date);
     }
-    if(!saved)return toast(status==='submitted'?'待报批次还没有填数量':'还没有填数量');
-    toast(status==='submitted'?`已提交 ${saved} 天报货给后厨`:`已保存 ${saved} 天报货草稿`);
+    if(!saved)return toast(status==='submitted'?'整周还没有填数量':'还没有填数量');
+    toast(status==='submitted'?`已提交 ${saved} 天报货给后厨：${savedDates.map(missingDateLabel).join('、')}${skippedEmpty.length?'；'+skippedEmpty.map(missingDateLabel).join('、')+'没填数量未提交(不覆盖原单)':''}`:`已保存 ${saved} 天报货草稿：${savedDates.map(missingDateLabel).join('、')}`);
     let analysis=null;
     if(status==='submitted'){
-      const batch2=refBatchInfo().dates;
-      const idxs=[];for(let i=0;i<7;i++){const date=board.dates[i];const hasQty=board.products.some(p=>Number(p.days[i].orderQty||0)>0);if((batch2.includes(date)||date===state.orderDate)&&(hasQty||board.orders[i].status))idxs.push(i)}
+      const idxs=savedDates.map(d=>board.dates.indexOf(d)).filter(i=>i>=0);
       analysis=idxs.map(i=>refAnalyzeDay(board,i));
       for(const a of analysis){try{await api('/ordering/analysis',{method:'POST',body:JSON.stringify({storeId:state.orderStoreId,date:a.date,payload:a})})}catch(e){console.error('analysis archive failed',e)}}
     }
@@ -5861,6 +5861,7 @@ window.dayDetail=date=>{const rows=state.reports.filter(r=>r.report_date===date)
    版式配色与打印导出 printOrderSheetHtml 一致；西点标记由服务端 is_pastry 给（与打印同口径）；
    管理员/运营可看各店，店长服务端强制本店（requireOrderStore）；关闭/返回回当日弹窗。 */
 window.calOrderDetail=async(date,storeId)=>{
+  state.__calOrderDetail={date,storeId};
   const back=`<button class="btn light small" onclick="dayDetail('${date}')">‹ 返回</button>`;
   modal(`<div class="calOrderDetail"><div class="codHead"><div><div class="eyebrow">${date}</div><h2>报货详情</h2></div><div class="codBtns">${back}<button class="btn light small" onclick="closeModal()">关闭</button></div></div><div class="codLoading">${logoDrawHTML('codLogo')}<div>正在加载报货详情…</div></div></div>`);
   try{
@@ -5902,7 +5903,7 @@ window.calOrderDetail=async(date,storeId)=>{
       return `<td class="${cls}" title="上周同日销售${fmt(lw.qty)}+试吃${partial?'未导入':fmt(lw.tasting)}+报损${partial?'未导入':fmt(lw.loss)}">${fmt(sub)}${partial?'<sup>*</sup>':''}</td><td class="${lateCls}">${esc(lw.latest||'—')}${lw.latest&&lw.latest<'20:00'?'⚠':''}</td><td class="${cls}">${diff>0?'+':''}${fmt(diff)}</td>`;
     };
     const body=groups.map(([cat,list])=>list.map((x,i)=>`<tr>${i===0?`<td class="cat" rowspan="${list.length}">${esc(cat)}</td>`:''}<td class="name" title="${esc(x.product_name||'')}">${esc(x.product_name||'')}${hotIds.has(Number(x.product_id))?'<span class="codHot">热卖</span>':''}</td><td class="price">${fmt(x.unit_price)}</td><td class="qty">${fmt(x.quantity)}</td><td>${fmt(x.amount)}</td>${cmpCells(x)}</tr>`).join('')).join('');
-    modal(`<div class="calOrderDetail"><div class="codHead"><div><div class="eyebrow">${date} · 星期${week}</div><h2>${esc(o.store_name||'本店')} · 报货详情</h2><div class="codMeta">${o.status==='submitted'?'已提交':'草稿'}${o.submitted_by_name?' · '+esc(o.submitted_by_name):''} · 共 <b>${fmt(totQty)} 件</b> · <b>${money2(totAmt)}</b> · 西点占比 <b>${share}</b></div></div><div class="codBtns">${back}<button class="btn violet small" onclick="printOrderHistory('${date}',${Number(storeId)},this)">打印</button><button class="btn light small" onclick="closeModal()">关闭</button></div></div><div class="codWrap"><table class="codTable"><colgroup><col class="cCat"><col class="cName"><col class="cPrice"><col class="cQty"><col class="cAmt"><col class="cSub"><col class="cLate"><col class="cDiff"></colgroup><thead><tr><th class="hCat" rowspan="2">大类</th><th class="hName" rowspan="2">品名</th><th class="hPrice" rowspan="2">单价</th><th class="hDate" colspan="2">${dt.getMonth()+1}月${dt.getDate()}日 <small>星期${week}</small></th><th class="hCmp" colspan="3">上周同日对比</th></tr><tr><th class="hSub">数量</th><th class="hSub">金额</th><th class="hCmpSub">上周</th><th class="hCmpSub">售罄</th><th class="hCmpSub">差异</th></tr></thead><tbody>${body||'<tr><td colspan="8" class="empty">当天没有报货明细</td></tr>'}</tbody><tfoot><tr class="sumTotal"><td class="sumLabel" colspan="2">总计</td><td>总计</td><td>${fmt(totQty)}</td><td>${fmt(totAmt)}</td><td colspan="3"></td></tr><tr class="sumPastry"><td class="sumLabel" colspan="2">西点金额</td><td></td><td></td><td>${fmt(pastryAmt)}</td><td colspan="3"></td></tr><tr class="sumShare"><td class="sumLabel" colspan="2">西点占比</td><td></td><td></td><td>${share}</td><td colspan="3"></td></tr></tfoot></table></div><div class="codHint">上周小计=上周同日销售+试吃+报损（*试吃报损未导入暂按销售）；报量差异=本次报量−上周小计。<span class="codHot">热卖</span>=上周同日销量前10。红=上周20:00前售罄这次还没加够；黄=上周报损多这次还多报。一页看全不用横滑，打印版不带对比。</div></div>`);
+    modal(`<div class="calOrderDetail"><div class="codHead"><div><div class="eyebrow">${date} · 星期${week}</div><h2>${esc(o.store_name||'本店')} · 报货详情</h2><div class="codMeta">${o.status==='submitted'?'已提交':'草稿'}${o.submitted_by_name?' · '+esc(o.submitted_by_name):''}${o.updated_at?' · 最后提交 '+esc(String(o.updated_at).slice(5,16).replace('T',' ')):''} · 共 <b>${fmt(totQty)} 件</b> · <b>${money2(totAmt)}</b> · 西点占比 <b>${share}</b></div></div><div class="codBtns">${back}<button class="btn violet small" onclick="printOrderHistory('${date}',${Number(storeId)},this)">打印</button><button class="btn light small" onclick="closeModal()">关闭</button></div></div><div class="codWrap"><table class="codTable"><colgroup><col class="cCat"><col class="cName"><col class="cPrice"><col class="cQty"><col class="cAmt"><col class="cSub"><col class="cLate"><col class="cDiff"></colgroup><thead><tr><th class="hCat" rowspan="2">大类</th><th class="hName" rowspan="2">品名</th><th class="hPrice" rowspan="2">单价</th><th class="hDate" colspan="2">${dt.getMonth()+1}月${dt.getDate()}日 <small>星期${week}</small></th><th class="hCmp" colspan="3">上周同日对比</th></tr><tr><th class="hSub">数量</th><th class="hSub">金额</th><th class="hCmpSub">上周</th><th class="hCmpSub">售罄</th><th class="hCmpSub">差异</th></tr></thead><tbody>${body||'<tr><td colspan="8" class="empty">当天没有报货明细</td></tr>'}</tbody><tfoot><tr class="sumTotal"><td class="sumLabel" colspan="2">总计</td><td>总计</td><td>${fmt(totQty)}</td><td>${fmt(totAmt)}</td><td colspan="3"></td></tr><tr class="sumPastry"><td class="sumLabel" colspan="2">西点金额</td><td></td><td></td><td>${fmt(pastryAmt)}</td><td colspan="3"></td></tr><tr class="sumShare"><td class="sumLabel" colspan="2">西点占比</td><td></td><td></td><td>${share}</td><td colspan="3"></td></tr></tfoot></table></div><div class="codHint">上周小计=上周同日销售+试吃+报损（*试吃报损未导入暂按销售）；报量差异=本次报量−上周小计。<span class="codHot">热卖</span>=上周同日销量前10。红=上周20:00前售罄这次还没加够；黄=上周报损多这次还多报。一页看全不用横滑，打印版不带对比。</div></div>`);
   }catch(e){modal(`<div class="calOrderDetail"><div class="codHead"><div><div class="eyebrow">${date}</div><h2>报货详情</h2></div><div class="codBtns">${back}<button class="btn light small" onclick="closeModal()">关闭</button></div></div><div class="empty">详情加载失败：${esc(e.message||'请重试')}<br><button class="btn violet small" style="margin-top:14px" onclick="calOrderDetail('${date}',${Number(storeId)})">重试</button></div></div>`)}
 };
 
@@ -6042,7 +6043,7 @@ window.submitBackupImport=async button=>{
   }catch(e){if(error)error.textContent=e.message||'导入失败';else toast('导入失败：'+(e.message||'请重试'))}
   finally{restore()}
 };
-let syncReloadTimer=0;function initSocket(){if(window.__socketInit||typeof io!=='function')return;window.__socketInit=true;const socket=io({auth:{token:localStorage.token||''}});socket.on('data:changed',()=>{if(!localStorage.token)return;if(document.querySelector('.modal.show')){state.__pendingRemoteSync=true;if(state.orderConfig?.dirty?.size)toast('有新的数据更新，当前修改未保存；关闭弹窗后会同步');return}clearTimeout(syncReloadTimer);syncReloadTimer=setTimeout(()=>{if(document.hidden){state.__pendingRemoteSync=true;return}load(true).catch(()=>{})},500)})}initSocket();addEventListener('load',initSocket);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.__pendingRemoteSync&&localStorage.token&&!document.querySelector('.modal.show')){state.__pendingRemoteSync=false;load(true).catch(()=>{})}});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});/* V5.3.155 有登录态+本地缓存:先用缓存进总览,后台同步覆盖(同步提示照常);无缓存深紫开场等核心数据,管理员接口已后台化。 */
+let syncReloadTimer=0;function initSocket(){if(window.__socketInit||typeof io!=='function')return;window.__socketInit=true;const socket=io({auth:{token:localStorage.token||''}});socket.on('data:changed',()=>{if(!localStorage.token)return;/* V5.3.180 管理员报货详情弹窗开着收到更新自动刷新(原暂停同步,店长改提交了管理员看不到变化) */if(document.querySelector('.calOrderDetail')&&state.__calOrderDetail){clearTimeout(window.__codRefreshTimer);window.__codRefreshTimer=setTimeout(()=>{if(document.querySelector('.calOrderDetail')&&state.__calOrderDetail){toast('报货有更新，详情已刷新');calOrderDetail(state.__calOrderDetail.date,state.__calOrderDetail.storeId)}},800);return}if(document.querySelector('.modal.show')){state.__pendingRemoteSync=true;if(state.orderConfig?.dirty?.size)toast('有新的数据更新，当前修改未保存；关闭弹窗后会同步');return}clearTimeout(syncReloadTimer);syncReloadTimer=setTimeout(()=>{if(document.hidden){state.__pendingRemoteSync=true;return}load(true).catch(()=>{})},500)})}initSocket();addEventListener('load',initSocket);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.__pendingRemoteSync&&localStorage.token&&!document.querySelector('.modal.show')){state.__pendingRemoteSync=false;load(true).catch(()=>{})}});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});/* V5.3.155 有登录态+本地缓存:先用缓存进总览,后台同步覆盖(同步提示照常);无缓存深紫开场等核心数据,管理员接口已后台化。 */
 if(localStorage.token){if(restoreBootCache()){try{render()}catch(e){}}load().catch(e=>{localStorage.removeItem('token');try{window.OneiraNative&&window.OneiraNative.saveToken('')}catch(_e){};try{localStorage.removeItem('oneiraBootCache')}catch(_){}try{login();toast(e.message||'登录已失效，请重新登录')}catch(_){location.reload()}})}else login();
 </script><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <filter id="lensDrop" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feImage id="lensMapDrop" x="-20%" y="-20%" width="140%" height="140%" result="map" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="map" scale="-180" xChannelSelector="R" yChannelSelector="G"/></filter>
@@ -6074,7 +6075,7 @@ document.addEventListener('visibilitychange',function(){document.documentElement
 
 <script>/* V5.3.164 更新检查:修复更新公告不弹(旧包无版号接口从未写标记,更新后被当首次使用);下载进度直接在弹窗体现(logo描边+%+大小);APK/网站公告合并只弹一次;已更新用户补弹一次 */
 (function(){
-var WEB_VER='5.3.179';
+var WEB_VER='5.3.180';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function ls(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
