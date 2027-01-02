@@ -976,8 +976,8 @@ button.calStoreRow:focus-visible{outline:3px solid rgba(104,39,138,.3);outline-o
 .codTable th.hCat,.codTable td.cat,.codTable th.hName,.codTable td.name{position:static;box-shadow:none}
 .codWrap{overflow-x:hidden}
 .codTable col.cCat{width:7%}
-/* V5.3.190 面包/西点分区排序(用户拷问定版):面包区在前西点区在后,各区按销量件数降序,蛋挞算面包;导出打印分类不变 */
-.codTable tr.codSection td{background:#68278A;color:#fff;font-weight:800;text-align:left;font-size:12px;padding:5px 8px;letter-spacing:1px}.codTable tr.codSection.pastry td{background:#c2187a}
+/* V5.3.191 分区标题标注按两周整周销量件数排序(保留整周口径,只改标注); V5.3.190 面包/西点分区排序(用户拷问定版):面包区在前西点区在后,各区按销量件数降序,蛋挞算面包;导出打印分类不变 */
+.codTable tr.codSection td{background:#68278A;color:#fff;font-weight:800;text-align:left;font-size:12px;padding:5px 8px;letter-spacing:1px;white-space:normal;overflow:visible;text-overflow:clip}.codTable tr.codSection.pastry td{background:#c2187a}
 .refTable tr.refSection td{background:#68278A!important;color:#fff;font-weight:800;font-size:12px;padding:5px 8px;letter-spacing:1px}.refTable tr.refSection.pastry td{background:#c2187a!important}.refTable tr.refSection td.refStickyName{background:#68278A!important;color:#fff}.refTable tr.refSection.pastry td.refStickyName{background:#c2187a!important}
 /* V5.3.189 详情去大类列按销量排序,品名列加宽补满 */.codTable col.cName{width:32%}.codTable col.cName{width:25%}.codTable col.cPrice{width:10%}
 .codTable col.cQty{width:9%}.codTable col.cAmt{width:13%}.codTable col.cSub{width:10%}
@@ -4045,7 +4045,7 @@ function ordering(c){
     const rows=[];const hotByDay=visibleDays.map(i=>refHotIds(board,i));
     const sortedP=refSortBreadPastry(board.products,x=>x,p=>refIsPastryP(p));const breadN=sortedP.filter(p=>!refIsPastryP(p)).length,pastryN=sortedP.length-breadN;let curSec=null;
     for(const p of sortedP){
-      const sec=refIsPastryP(p)?'西点':'面包';if(sec!==curSec){curSec=sec;rows.push(`<tr class="refSection${sec==='西点'?' pastry':''}"><td class="refStickyName">${sec}区</td><td colspan="${1+visibleDays.length*colsPerDay}">${sec==='西点'?pastryN:breadN} 款 · 按销量件数排序${sec==='面包'?'（蛋挞在内）':''}</td></tr>`) }
+      const sec=refIsPastryP(p)?'西点':'面包';if(sec!==curSec){curSec=sec;rows.push(`<tr class="refSection${sec==='西点'?' pastry':''}"><td class="refStickyName">${sec}区</td><td colspan="${1+visibleDays.length*colsPerDay}">${sec==='西点'?pastryN:breadN} 款 · 按两周整周销量件数排序${sec==='面包'?'（蛋挞在内）':''}</td></tr>`) }
       const cells=visibleDays.map(i=>{const day=p.days[i];
         const q=day.orderQty;
         const hl=refHighLow(day);const lmSub=refSubtotal(day.lastMonth);
@@ -5972,7 +5972,7 @@ window.calOrderDetail=async(date,storeId,source)=>{
     const isPastryItem=x=>x.is_pastry!==undefined&&x.is_pastry!==null?!!Number(x.is_pastry):(typeof refGroupOf==='function'&&refGroupOf(x.category_name||x.category,x.product_name)==='西点');
     const sortedItems=items.map((x,i)=>({x,i,g:isPastryItem(x)?1:0,s:salesById.get(Number(x.product_id))||salesByName.get(x.product_name)||{tot:0,lw:0}})).sort((a,b)=>a.g-b.g||b.s.tot-a.s.tot||b.s.lw-a.s.lw||Number(b.x.quantity||0)-Number(a.x.quantity||0)||a.i-b.i).map(o=>o.x);
     const breadItems=sortedItems.filter(x=>!isPastryItem(x)),pastryItems=sortedItems.filter(x=>isPastryItem(x));let codSec=null;
-    const body=sortedItems.map(x=>{const sec=isPastryItem(x)?'西点':'面包';const head=sec!==codSec?(codSec=sec,`<tr class="codSection${sec==='西点'?' pastry':''}"><td colspan="7">${sec}区 · ${sec==='西点'?pastryItems.length:breadItems.length} 款 · 按销量件数排序${sec==='面包'?'（蛋挞在内）':''}</td></tr>`):'';return head+`<tr><td class="name" title="${esc(x.product_name||'')}">${esc(x.product_name||'')}${hotIds.has(Number(x.product_id))?'<span class="codHot">热卖</span>':''}</td><td class="price">${fmt(x.unit_price)}</td><td class="qty">${fmt(x.quantity)}</td><td>${fmt(x.amount)}</td>${cmpCells(x)}</tr>`}).join('');
+    const body=sortedItems.map(x=>{const sec=isPastryItem(x)?'西点':'面包';const head=sec!==codSec?(codSec=sec,`<tr class="codSection${sec==='西点'?' pastry':''}"><td colspan="7">${sec}区 · ${sec==='西点'?pastryItems.length:breadItems.length} 款 · 按两周整周销量件数排序${sec==='面包'?'（蛋挞在内）':''}</td></tr>`):'';return head+`<tr><td class="name" title="${esc(x.product_name||'')}">${esc(x.product_name||'')}${hotIds.has(Number(x.product_id))?'<span class="codHot">热卖</span>':''}</td><td class="price">${fmt(x.unit_price)}</td><td class="qty">${fmt(x.quantity)}</td><td>${fmt(x.amount)}</td>${cmpCells(x)}</tr>`}).join('');
     modal(`<div class="calOrderDetail"><div class="codHead"><div><div class="eyebrow">${date} · 星期${week}</div><h2>${esc(o.store_name||'本店')} · 报货详情</h2><div class="codMeta">${o.status==='submitted'?'已提交':'草稿'}${o.submitted_by_name?' · '+esc(o.submitted_by_name):''}${o.updated_at?' · 最后提交 '+esc(String(o.updated_at).slice(5,16).replace('T',' ')):''} · 共 <b>${fmt(totQty)} 件</b> · <b>${money2(totAmt)}</b> · 西点占比 <b>${share}</b></div></div><div class="codBtns">${back}<button class="btn violet small" onclick="printOrderHistory('${date}',${Number(storeId)},this)">打印</button><button class="btn light small" onclick="closeModal()">关闭</button></div></div><div class="codWrap"><table class="codTable"><colgroup><col class="cName"><col class="cPrice"><col class="cQty"><col class="cAmt"><col class="cSub"><col class="cLate"><col class="cDiff"></colgroup><thead><tr><th class="hName" rowspan="2">品名 / 面包·西点分区</th><th class="hPrice" rowspan="2">单价</th><th class="hDate" colspan="2">${dt.getMonth()+1}月${dt.getDate()}日 <small>星期${week}</small></th><th class="hCmp" colspan="3">上周同日对比</th></tr><tr><th class="hSub">数量</th><th class="hSub">金额</th><th class="hCmpSub">上周</th><th class="hCmpSub">售罄</th><th class="hCmpSub">差异</th></tr></thead><tbody>${body||'<tr><td colspan="7" class="empty">当天没有报货明细</td></tr>'}</tbody><tfoot>${tlRows}<tr class="sumTotal"><td class="sumLabel">总计</td><td>总计</td><td>${fmt(totQty)}</td><td>${fmt(totAmt)}</td>${totCmpCells}</tr><tr class="sumPastry"><td class="sumLabel">西点金额</td><td></td><td>${fmt(pastryQty)}</td><td>${fmt(pastryAmt)}</td>${pastryCmpCells}</tr><tr class="sumShare"><td class="sumLabel">西点占比</td><td></td><td></td><td>${share}</td>${shareCmpCells}</tr></tfoot></table></div></div>`);
   }catch(e){modal(`<div class="calOrderDetail"><div class="codHead"><div><div class="eyebrow">${date}</div><h2>报货详情</h2></div><div class="codBtns">${back}<button class="btn light small" onclick="closeModal()">关闭</button></div></div><div class="empty">详情加载失败：${esc(e.message||'请重试')}<br><button class="btn violet small" style="margin-top:14px" onclick="calOrderDetail('${date}',${Number(storeId)},'${source||''}')">重试</button></div></div>`)}
 };
@@ -6150,7 +6150,7 @@ document.addEventListener('visibilitychange',function(){document.documentElement
 
 <script>/* V5.3.164 更新检查:修复更新公告不弹(旧包无版号接口从未写标记,更新后被当首次使用);下载进度直接在弹窗体现(logo描边+%+大小);APK/网站公告合并只弹一次;已更新用户补弹一次 */
 (function(){
-var WEB_VER='5.3.190';
+var WEB_VER='5.3.191';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function ls(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
