@@ -3010,7 +3010,9 @@ body:not(.refWide) .shell{padding-bottom:68px!important}
 .refAnaAdj li{font-size:12.5px;padding:5px 8px;border-radius:8px;margin:4px 0;background:#f6f2fd;line-height:1.5}
 .refAnaAdj li.up{background:#fdecec}.refAnaAdj li.down{background:#eef6ee}
 .refAnaAdj b{color:#68278A}
-@media print{.refLights{display:none!important}}
+.refEstimate{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;margin:5px 0 2px;border:1px solid #e3d5f2;background:linear-gradient(90deg,#f7f0ff,#fff5fa);border-radius:999px;padding:6px 8px;cursor:pointer;color:#4a1d66;white-space:nowrap;overflow:hidden;font-size:12px}
+.refEstimate b{font-size:13px;color:#68278A}.refEstimate span{overflow:hidden;text-overflow:ellipsis}
+@media print{.refLights,.refEstimate{display:none!important}}
 </style>
 <script>/* V5.3.154 紧急修复:153把主样式移到body里后,login/render的document.body.innerHTML会把样式元素一并删掉,主界面变无样式深紫底+巨大图标。样式解析完、主脚本运行前,把body里的style全部搬回head(顺序不变、级联不变),开场首帧保留,之后body.innerHTML删不到样式。 */(function(){try{var st=document.querySelectorAll('body > style');for(var i=0;i<st.length;i++)document.head.appendChild(st[i])}catch(e){}})();</script>
 <div id="app"></div><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>
@@ -3438,11 +3440,61 @@ function refAnalyzeDay(board,dayIdx){
     :{cls:'red',label:stockouts.length+'款热卖有断货风险',detail:stockouts.slice(0,3).map(x=>x.name+'上周'+x.latest+'就卖完').join('；')+'等，晚高峰没货卖最亏'};
   return{date,dayIdx,lossRate,tasteQty,lossQty,saleAmt,tasteAmt,lossAmt,hasRef,hasTl,lights:[{key:'loss',title:'损耗≤营业额10%',...l1},{key:'taste',title:'试吃>报损',...l2},{key:'stock',title:'热卖20:00不断货',...l3}],stockouts,reduces,lossTop:lossTop.slice(0,5)};
 }
+
+/* V5.3.170 预估报货金额(用户拷问定版):上周同星期小计金额为基准,热卖20:00前断货加量(同三灯建议量)、报损>=3尾部减到销售+试吃;
+   试吃+报损预算按预估营业额的合适比例(沿用上周损耗率、夹在5%~10%之间,不硬凑满10%),试吃占大头(至少六成)保证试吃>报损。整数金额,只给参考不预填报货格。 */
+function refEstimateDay(board,dayIdx){
+  const a=refAnalyzeDay(board,dayIdx);const hot=refHotIds(board,dayIdx);
+  let baseAmt=0,addAmt=0,cutAmt=0;const adds=[],cuts=[];
+  for(const p of board.products){
+    const lw=p.days[dayIdx].lastWeek;if(!lw||lw.future)continue;
+    const sub=refSubtotal(lw);baseAmt+=sub*p.price;
+    const tlKnown=lw.tasting!==null&&lw.tasting!==undefined&&lw.loss!==null&&lw.loss!==undefined;
+    if(hot.has(p.id)&&lw.latest&&lw.latest<'20:00'){
+      const need=Math.max(sub+2,Math.ceil(sub*1.1));const add=Math.max(0,need-sub);
+      if(add>0){addAmt+=add*p.price;adds.push({name:p.name,latest:lw.latest,sub,suggest:need,add,amt:add*p.price});}
+    }else if(tlKnown&&Number(lw.loss)>=3){
+      const keep=Number(lw.qty||0)+Number(lw.tasting||0);const cut=Math.max(0,sub-keep);
+      if(cut>0){cutAmt+=cut*p.price;cuts.push({name:p.name,loss:Number(lw.loss),sub,suggest:keep,cut,amt:cut*p.price});}
+    }
+  }
+  if(!a.hasRef||baseAmt<=0)return{...a,estimate:null};
+  const total=Math.round(baseAmt+addAmt-cutAmt);
+  const predSale=a.saleAmt+addAmt;
+  let tasteBudget=null,lossBudget=null,tlRate=null;
+  if(a.hasTl&&predSale>0){
+    tlRate=Math.min(10,Math.max(5,a.lossRate??8));
+    const tlTotal=predSale*tlRate/100;
+    const lastShare=(a.tasteAmt+a.lossAmt)>0?a.tasteAmt/(a.tasteAmt+a.lossAmt):0.6;
+    const tasteShare=Math.min(0.75,Math.max(0.6,lastShare));
+    tasteBudget=Math.round(tlTotal*tasteShare);lossBudget=Math.max(0,Math.round(tlTotal)-tasteBudget);
+    if(lossBudget>=tasteBudget){lossBudget=Math.max(0,tasteBudget-1);}
+  }
+  adds.sort((x,y)=>y.amt-x.amt);cuts.sort((x,y)=>y.amt-x.amt);
+  return{...a,estimate:{total,baseAmt:Math.round(baseAmt),addAmt:Math.round(addAmt),cutAmt:Math.round(cutAmt),predSale:Math.round(predSale),tasteBudget,lossBudget,tlRate,adds,cuts}};
+}
+function refEstimateHtml(board,dayIdx){
+  const e=refEstimateDay(board,dayIdx).estimate;
+  if(!e)return `<button type="button" class="refEstimate" onclick="refEstimateDetail()"><span>预估报货 <b>未录入</b> · 上周同星期数据还没导入 ›</span></button>`;
+  const tl=e.tasteBudget===null?'试吃/报损未录入':`试吃约<b>¥${e.tasteBudget.toLocaleString()}</b> · 报损≤<b>¥${e.lossBudget.toLocaleString()}</b>`;
+  return `<button type="button" class="refEstimate" title="点开看预估依据" onclick="refEstimateDetail()"><span>预估报货 <b>¥${e.total.toLocaleString()}</b> · ${tl} ›</span></button>`;
+}
+window.refEstimateDetail=()=>{
+  const board=state.refBoard;if(!board)return;const r=refEstimateDay(board,state.refDayIdx??0);const e=r.estimate;
+  if(!e){modal(`<div class="sectionTitle"><div><div class="eyebrow">${r.date} 报货预估</div><h2>未录入</h2></div><button class="btn light small" onclick="closeModal()">关闭</button></div><div class="refAnaDay"><p>上周同星期参考数据还没导入，算不出预估。导入后自动显示。</p></div>`);return;}
+  const tl=e.tasteBudget===null?'<p>试吃报损还没导入，试吃/报损预算算不出；记住合计压在营业额10%以内、试吃比报损高。</p>'
+    :`<p>预估营业额约 <b>¥${e.predSale.toLocaleString()}</b>，试吃+报损按约 ${e.tlRate.toFixed(1)}% 控制（红线10%）：<b>试吃约 ¥${e.tasteBudget.toLocaleString()}</b>、<b>报损控制在 ¥${e.lossBudget.toLocaleString()} 以内</b>，试吃占大头——宁可试吃卖掉，不能报损扔掉。</p>`;
+  modal(`<div class="sectionTitle"><div><div class="eyebrow">${r.date} 报货预估</div><h2>预估报货 ¥${e.total.toLocaleString()}</h2></div><button class="btn light small" onclick="closeModal()">关闭</button></div>
+  <div class="refAnaDay"><p>算法：上周同星期小计约 ¥${e.baseAmt.toLocaleString()}${e.addAmt?`，热卖20:00前断货加量 +¥${e.addAmt.toLocaleString()}`:''}${e.cutAmt?`，报损高尾部减量 −¥${e.cutAmt.toLocaleString()}`:''}，预估约 <b>¥${e.total.toLocaleString()}</b>。只是参考，不预填报货格，店长按现场定。</p>${tl}
+  ${e.adds.length?`<ul class="refAnaAdj">${e.adds.slice(0,6).map(x=>`<li class="up">加：<b>${esc(x.name)}</b> 上周${x.latest}卖完，建议${x.suggest}个（比上周小计多${x.add}个，约+¥${Math.round(x.amt).toLocaleString()}）</li>`).join('')}</ul>`:''}
+  ${e.cuts.length?`<ul class="refAnaAdj">${e.cuts.slice(0,6).map(x=>`<li class="down">减：<b>${esc(x.name)}</b> 上周报损${refFmtQty(x.loss)}个，建议${x.suggest}个（比上周小计少${x.cut}个，约−¥${Math.round(x.amt).toLocaleString()}）</li>`).join('')}</ul>`:''}
+  </div>`);
+};
 function refLightsHtml(){
   const board=state.refBoard;if(!board||!board.products.length)return '';
   const a=refAnalyzeDay(board,state.refDayIdx??0);
   const short=l=>l.key==='loss'?'损耗'+l.label:l.key==='taste'?(l.cls==='grey'?'试吃未录入':l.label==='没试吃'?'没试吃':l.cls==='green'?'试吃>报损':l.cls==='yellow'?'试吃≈报损':'报损>试吃'):(l.cls==='grey'?'热卖未录入':a.stockouts.length?'热卖'+a.stockouts.length+'款断货':'热卖不断货');
-  return `<div class="refLights" role="group" aria-label="报货三条标准">${a.lights.map((l,i)=>`<button type="button" class="refLight ${l.cls}" title="${l.title} · ${esc(l.label)}" onclick="refLightDetail(${i})"><span class="refLightDot"></span><b>${esc(short(l))}</b></button>`).join('')}</div>`;
+  return `<div class="refLights" role="group" aria-label="报货三条标准">${a.lights.map((l,i)=>`<button type="button" class="refLight ${l.cls}" title="${l.title} · ${esc(l.label)}" onclick="refLightDetail(${i})"><span class="refLightDot"></span><b>${esc(short(l))}</b></button>`).join('')}</div>`+refEstimateHtml(board,state.refDayIdx??0);
 }
 window.refLightDetail=i=>{
   const board=state.refBoard;if(!board)return;const a=refAnalyzeDay(board,state.refDayIdx??0);const l=a.lights[i];
@@ -3811,7 +3863,7 @@ function normalizeAnalytics(a){const d={totals:{revenue:0,received:0,discounts:0
 /* V5.3.13 · 启动屏：首次渲染/登录时淡出（只执行一次，淡出约 380ms）；后续渲染直接走 */
 function hideSplash(){const s=document.getElementById('splash');if(!s||window.__splashDone)return false;window.__splashDone=true;try{const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#f7f5fa')}catch(e){}s.classList.add('splash-hide');setTimeout(()=>{if(s.parentNode)s.parentNode.removeChild(s)},200);return true}
 function afterSplash(fn){const s=document.getElementById('splash');const done=()=>{fn();requestAnimationFrame(()=>{try{window.OneiraNative&&window.OneiraNative.pageReady&&window.OneiraNative.pageReady()}catch(e){}})};if(!s||window.__splashDone){done();return}const wait=window.__nativeSplash?0:Math.max(0,1000-(Date.now()-(window.__splashAt||0)));setTimeout(()=>{hideSplash();setTimeout(done,window.__nativeSplash?0:60)},wait)}
-function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.169</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
+function login(){afterSplash(loginBody)}function loginBody(){document.body.innerHTML=`<main class="login"><section class="loginbox"><div class="loginBrand"><div class="logoMark"><span class="logoIcon">${icon('store')}</span>ONEIRA</div><div class="eyebrow" style="margin-top:12px">OPERATIONS OS · V5.3.170</div><h1>让每一家门店<br><span style="color:var(--orange)">经营得更清楚。</span></h1></div><div class="loginForm"><div class="tabs"><button class="on" id="ts">店长</button><button id="to">运营</button><button id="ta">管理员</button></div><div id="lf" class="form"></div><div id="loginNotice" class="loginNotice" role="status" aria-live="polite"></div><button class="btn light installBtn" style="display:none" onclick="installApp()">添加到手机桌面</button></div></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div id="toast" class="toast"></div>`;let mode='store';let storeOpts='<option value="">请选择门店</option>';const draw=()=>{$('#lf').innerHTML=mode==='store'?`<select class="input" id="store">${storeOpts}</select><input class="input" id="name" placeholder="本次提交姓名（可任意填写）"><input class="input" id="code" placeholder="门店口令"><button id="loginBtn" class="btn orange" onclick="doLogin('store')">进入工作台 ${icon('arrow')}</button>`:`<input class="input" id="name" placeholder="账号"><input class="input" id="password" type="password" placeholder="密码"><button id="loginBtn" class="btn orange" onclick="doLogin('${mode}')">登录 ${icon('arrow')}</button>`};draw();api('/public/stores').then(stores=>{storeOpts='<option value="">请选择门店</option>'+stores.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');const select=$('#store');if(select)select.innerHTML=storeOpts}).catch(()=>{storeOpts='<option value="">门店列表加载失败，请刷新</option>';const select=$('#store');if(select)select.innerHTML=storeOpts});[['ts','store'],['to','ops'],['ta','admin']].forEach(([id,m])=>{$('#'+id).onclick=()=>{mode=m;['ts','to','ta'].forEach(x=>$('#'+x).classList.remove('on'));$('#'+id).classList.add('on');draw()}});refreshInstallButtons()}
 window.doLogin=async role=>{const notice=$('#loginNotice'),button=$('#loginBtn');if(button?.disabled)return;if(notice){notice.className='loginNotice';notice.textContent=''}if(button){button.disabled=true;button.style.opacity='.65'}try{const body=role==='store'?{storeName:$('#store').value,name:$('#name').value,code:$('#code').value}:{name:$('#name').value,password:$('#password').value,role};const d=await api('/auth/'+(role==='store'?'store-login':'staff-login'),{method:'POST',body:JSON.stringify(body)});if(notice){notice.className='loginNotice success';notice.textContent='登录成功，正在进入工作台…'}localStorage.token=d.token;await new Promise(r=>setTimeout(r,350));await load()}catch(e){if(notice){notice.className='loginNotice error';notice.textContent='登录失败：'+(e.message||'账号或密码错误')}if(button){button.disabled=false;button.style.opacity='1'}}};
 /* V5.3.58 · 图标窄条名称提示改 fixed 独立元素：原 ::after 提示在侧栏层叠上下文内，被内容区卡片（动画 transform 建层）盖住，平板悬停看不到。
    现在提示元素挂在 body 上、position:fixed 按图标 getBoundingClientRect 定位、z-index 9999，不受父容器 overflow/层叠裁剪。
@@ -5779,7 +5831,7 @@ document.addEventListener('visibilitychange',function(){document.documentElement
 
 <script>/* V5.3.164 更新检查:修复更新公告不弹(旧包无版号接口从未写标记,更新后被当首次使用);下载进度直接在弹窗体现(logo描边+%+大小);APK/网站公告合并只弹一次;已更新用户补弹一次 */
 (function(){
-var WEB_VER='5.3.169';
+var WEB_VER='5.3.170';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function ls(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
